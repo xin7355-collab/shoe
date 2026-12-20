@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項）單獨驗證。
+/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺）單獨驗證。
  * 用法：node tests/selftest.js　（不需網路、不需安裝套件） */
 'use strict';
 const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -327,4 +327,65 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const st=[];let bad=false;for(const q of x.matchAll(/<(\/?)([A-Za-z_][\w:.-]*)[^>]*?(\/?)>/g)){if(q[3])continue;if(q[1]){if(st.pop()!==q[2])bad=true}else st.push(q[2])}ok(!bad&&!st.length,'XML 標籤正確配對');
   let threw=false;try{DAE.write({name:'空',children:[{name:'x',parts:[{c:'#FFFFFF',p:[],i:[]}]}]})}catch(e){threw=true}ok(threw,'整棵樹沒有幾何時丟出錯誤（不交出空檔案）');
   ok(DAE.nc('12 牆')==='_12_牆'&&DAE.nc('外牆（北）')==='外牆_北'&&DAE.nc('')==='_'&&DAE.nc('-a')==='_-a','名稱轉 NCName 的邊界情況')}
+// ===== 無線電固定臺：設備清洗、編號、單位、搜尋、匯入合併 =====
+{const now='2026-12-20T03:00:00.000Z';
+  // 數字：空白是 null（沒量），不是 0；全形、逗號小數點都收；看不懂回 NaN
+  ok(RA.num('')===null&&RA.num(null)===null&&RA.num('  ')===null,'空白數字 → null（不可當成 0）');
+  ok(RA.num('13.6')===13.6&&RA.num('１３．６')===13.6&&RA.num('13,6')===13.6&&RA.num('0')===0,'數字：半形、全形、逗號小數點、0');
+  ok(Number.isNaN(RA.num('12V'))&&Number.isNaN(RA.num('1,000.5'))&&Number.isNaN(RA.num('abc')),'看不懂的數字 → NaN');
+  ok(RA.parse('bat.vNom','12').v===12&&RA.parse('bat.vNom','').v===null,'額定電壓：數字與空白');
+  ok(/數字/.test(RA.parse('bat.vNom','十二').err)&&/0～1000/.test(RA.parse('bat.vNom','1001').err)&&/0～1000/.test(RA.parse('bat.vNom','-1').err),'額定電壓：非數字、超出上限、負數都擋下並說明');
+  ok(RA.parse('installed','2026-02-30').err&&RA.parse('installed','').v===''&&RA.parse('installed','2025-03-01').v==='2025-03-01','日期：不存在的日期擋下、空白可以');
+  ok(RA.parse('code','  APX6500-001\n').v==='APX6500-001'&&RA.parse('code','x'.repeat(99)).v.length===40,'單行文字去頭尾空白與換行、長度上限');
+  ok(RA.parse('note','第一行\n第二行\u0007').v==='第一行\n第二行 ','多行備註保留換行、去控制字元');
+  ok(RA.parse('nope','1').err,'不認得的欄位回錯誤');
+  ok(RA.parseMHz('156.8').v===156.8&&RA.parseMHz('').v===null&&RA.parseMHz('0').err&&RA.parseMHz('abc').err&&RA.parseMHz('100001').err,'頻率 MHz：正常、空白、0、非數字、超過上限');
+  // 新設備：預設型號、沒有預設任何量測數值
+  const b=RA.blank('s1',now);ok(b.model==='Motorola APX 6500'&&b.bat.vNom===null&&b.bat.ah===null&&b.ant.h===null&&b.fdr.len===null,'新設備不預填任何電壓、容量等數值');
+  // 清洗：惡意／壞掉的匯入資料
+  const evil=RA.cleanStation({id:'<img src=x>',code:'<script>alert(1)</script>',unit:'不是物件',bat:{vNom:'9e99',ah:-5,installed:'昨天'},
+    freqs:[{mhz:'156.8',use:'主頻'},{mhz:'abc'},{mhz:null,use:''},...Array(80).fill({mhz:1})],kind:'__proto__',tpl:'x',created:'nope',extra:{a:1},__proto__:{polluted:1}},'fresh1');
+  ok(evil.id==='fresh1','不合法的 id 換成新 id');
+  ok(evil.code==='<script>alert(1)</script>'.slice(0,40),'文字原樣保存（畫面輸出時由 esc() 處理），只限長度');
+  ok(evil.unit.br===''&&evil.bat.vNom===null&&evil.bat.ah===null&&evil.bat.installed==='','壞掉的單位、超大數字、負數、亂寫的日期都清成空白');
+  ok(evil.freqs.length===50&&evil.freqs[0].mhz===156.8&&evil.freqs[0].use==='主頻'&&evil.freqs[1].mhz===1,'頻率清單最多 50 筆、壞值清成空白、清完全空的列丟掉');
+  ok(RA.cleanStation({freqs:[{mhz:'abc',use:'備用'}]},'z').freqs[0].mhz===null,'頻率看不懂但有用途：保留列、頻率空白');
+  ok(RA.parse('installed','2024-02-29').v==='2024-02-29'&&RA.parse('installed','2025-02-29').err&&RA.parse('installed','2026-13-01').err,'閏年 2/29、平年 2/29、13 月');
+  ok(evil.kind==='fixed'&&evil.tpl==='apx6500-fixed-v1'&&evil.created===''&&!('extra' in evil)&&({}).polluted===undefined,'未知類別、範本、時間與多餘欄位不收；不會污染原型');
+  ok(RA.cleanStation(null,'z').id==='z'&&RA.cleanStation({id:7},'z').id==='z'&&RA.cleanStation({model:''},'z').model==='Motorola APX 6500','null 與空型號');
+  const good=RA.cleanStation({...b,code:'APX6500-001',bat:{...b.bat,vNom:12,ah:100,type:'鉛酸（VRLA／AGM）'}},'x');
+  ok(good.id==='s1'&&good.bat.vNom===12&&good.bat.ah===100&&good.created===now&&good.updated===now,'正常資料清洗後不變');
+  ok(JSON.stringify(RA.cleanStation(good,'x'))===JSON.stringify(good),'清洗兩次結果相同');
+  // 編號：全形半形、大小寫、空白視為相同
+  const L=[{...b,id:'a',code:'APX6500-001',sn:'SN123'},{...b,id:'b',code:'APX6500-009'},{...b,id:'c',code:'其他-5'}];
+  ok(RA.dupCode(L,'ａｐｘ6500－001','x')&&RA.dupCode(L,' apx6500-001 ','x').id==='a','重複編號：全形、小寫、空白都抓得到');
+  ok(!RA.dupCode(L,'APX6500-001','a')&&!RA.dupCode(L,'','x')&&!RA.dupCode(L,'APX6500-002','x'),'自己不算重複、空白不比對');
+  ok(RA.dupSn(L,'sn123','x').id==='a'&&!RA.dupSn(L,'','x'),'重複序號');
+  ok(RA.nextCode(L)==='APX6500-010'&&RA.nextCode([])==='APX6500-001'&&RA.nextCode([{code:'APX6500-1000'}])==='APX6500-1001','自動編號取最大號 +1');
+  // 單位
+  const U=[{br:'甲分署',grp:'一隊',post:'A所'},{br:'甲分署',grp:'一隊',post:'B所'},{br:'甲分署',grp:'二隊',post:'C所'},{br:'乙分署',grp:'三隊',post:'D所'}];
+  ok(RA.mergeUnits(U,[{br:'甲分署 ',grp:'一隊',post:'A所'},{br:'',grp:'',post:''},{br:'丙分署'}]).length===5,'單位合併：去重複、全空的不收');
+  ok(RA.mergeUnits(Array.from({length:600},(_,i)=>({br:'分署'+i})),[]).length===500,'單位最多 500 筆');
+  ok(RA.opts(U,'br',{}).length===2&&RA.opts(U,'grp',{br:'甲分署'}).join()==='一隊,二隊'&&RA.opts(U,'post',{br:'甲分署',grp:'一隊'}).join()==='A所,B所','下拉建議依上一層篩選');
+  ok(RA.opts(U,'post',{}).length===4,'上一層沒填就全列');
+  const ST=[{...b,id:'p',code:'X1',unit:{...U[0]}},{...b,id:'q',code:'X2',unit:{...U[0]}},{...b,id:'r',code:'X3',unit:{br:'',grp:'',post:''}}];
+  const us=RA.units(U,ST);ok(us.length===4&&us.find(u=>u.post==='A所').n===2&&us.find(u=>u.post==='D所').n===0,'單位清單含設備數');
+  const rn=RA.renameUnit(U,ST,U[0],{br:'甲分署',grp:'一隊',post:'A所（新）'});
+  ok(rn.changed.length===2&&ST[0].unit.post==='A所（新）'&&rn.units.some(u=>u.post==='A所（新）')&&!rn.units.some(u=>u.post==='A所'),'單位改名：設定與設備一起改');
+  ok(RA.renameUnit(U,ST,U[1],{br:'',grp:'',post:''}).err,'單位不能改成全空白');
+  ok(RA.cleanCfg({units:'x'}).units.length===0&&RA.cleanCfg(null).v===1,'設定清洗');
+  // 分組與搜尋
+  const G=RA.group(ST);ok(G.length===2&&G[G.length-1].label==='未填單位'&&G[0].label==='甲分署 › 一隊','分組：未填單位排最後');
+  ok(RA.search(ST,'x2').length===1&&RA.search(ST,'甲分署 x1').length===1&&RA.search(ST,'甲分署 x3').length===0&&RA.search(ST,'').length===3,'搜尋：大小寫不分、多關鍵字全部符合');
+  // 使用年限
+  ok(RA.ageText('2024-09-20','2026-12-20')==='2 年 3 個月'&&RA.ageText('2026-12-01','2026-12-20')==='未滿 1 個月'&&RA.ageText('2026-01-21','2026-12-20')==='10 個月','使用年限');
+  ok(RA.ageText('2025-12-20','2026-12-20')==='1 年'&&RA.ageText('2027-01-01','2026-12-20')==='安裝日期在未來，請確認'&&RA.ageText('','2026-12-20')==='','整年、未來日期、沒填');
+  // 匯入合併：較新的覆蓋、手機上較新的保留、同編號不同 id 回報
+  const loc=[{...b,id:'a',code:'K1',updated:'2026-12-10T00:00:00.000Z'},{...b,id:'b',code:'K2',updated:'2026-12-15T00:00:00.000Z'}];
+  const mg=RA.mergeStations(loc,[{...b,id:'a',code:'K1',note:'新',updated:'2026-12-12T00:00:00.000Z'},{...b,id:'b',code:'K2',note:'舊',updated:'2026-12-01T00:00:00.000Z'},{...b,id:'c',code:'k1'},{...b,id:'d',code:'K9'}]);
+  ok(mg.add===2&&mg.upd===1&&mg.skip===1&&mg.dup===1&&mg.list.length===4,'匯入合併計數');
+  ok(mg.list.find(s=>s.id==='a').note==='新'&&mg.list.find(s=>s.id==='b').note===''&&loc[0].note==='','較新的覆蓋、較舊的略過、不改到原陣列');
+  ok(mg.changed.map(s=>s.id).join()==='a,c,d','只回報要寫入的設備');
+  ok(RA.K.st==='radio:st:'&&RA.K.cfg==='radio:cfg'&&!'photo:'.startsWith(RA.K.st),'key 前綴不和照片、案場衝突');
+}
 console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0);
