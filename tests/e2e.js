@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸。
+/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製。
  * 用法：node tests/e2e.js
  *   需要 playwright（require('playwright') 找得到）與 Chromium；git 找得到 v8（49ce210）時才跑退版測試。
  *   環境變數：JSPDF=jspdf.umd.min.js 的本機路徑（沒給就跳過 PDF 測試，因為 CDN 可能連不到）
  *            SHOTS=資料夾（給了就存 iPhone 尺寸截圖，淺色＋深色）
+ *            ONLY=段落編號（例：ONLY=1,7），只跑這幾段（第 4 段接在第 3 段裡）；各段互不相干，可以同時開幾個程序分頭跑
  *            OLD_REF=舊版 commit（預設 49ce210，v8：加入無線電模組前的最後一版）
  * 為什麼自己起伺服器：要能在同一個網址切換「新版／舊版」HTML，才測得到退版後舊資料還在。 */
 'use strict';
@@ -11,6 +12,7 @@ const fs=require('fs'),path=require('path'),http=require('http'),os=require('os'
 const {chromium}=require('playwright');
 const ROOT=path.join(__dirname,'..');
 const OLD_REF=process.env.OLD_REF||'49ce210',JSPDF=process.env.JSPDF||'',SHOTS=process.env.SHOTS||'';
+const ONLY=(process.env.ONLY||'').split(',').filter(Boolean),want=n=>!ONLY.length||ONLY.includes(String(n));
 let pass=0,fail=0;const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const skip=msg=>console.log('－ 略過：'+msg);
 
@@ -41,6 +43,14 @@ async function download(pg,click){const [d]=await Promise.all([pg.waitForEvent('
 async function setField(pg,sel,v){await pg.fill(sel,String(v));await pg.$eval(sel,e=>e.dispatchEvent(new Event('change',{bubbles:true})))}
 /* 固定臺入口藏在標題：2.5 秒內連點 5 下才打開／關閉 */
 async function radioOn(pg){for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.waitForSelector('[data-act="homeMode"]')}
+/* 一張真的看得出內容的測試照片：左半是 4 像素寬的黑白直條（測馬賽克有沒有真的打散），右半灰色 */
+function photoPNG(w,h){const zlib=require('zlib'),raw=Buffer.alloc((w*3+1)*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=x<w/2?((x>>2)&1?255:0):150,o=y*(w*3+1)+1+x*3;raw[o]=raw[o+1]=raw[o+2]=v}
+  const crc=b=>{let c=~0;for(const v of b){c^=v;for(let k=0;k<8;k++)c=c&1?c>>>1^0xEDB88320:c>>>1}return ~c>>>0},ck=(t,d)=>{const b=Buffer.concat([Buffer.from(t),d]),l=Buffer.alloc(4),e=Buffer.alloc(4);l.writeUInt32BE(d.length);e.writeUInt32BE(crc(b));return Buffer.concat([l,b,e])};
+  const I=Buffer.alloc(13);I.writeUInt32BE(w,0);I.writeUInt32BE(h,4);I[8]=8;I[9]=2;return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ck('IHDR',I),ck('IDAT',zlib.deflateSync(raw)),ck('IEND',Buffer.alloc(0))])}
+/* 刪除要確認兩次；新視窗 0.45 秒內不收點擊（防連點），所以要等一下 */
+async function kill2(pg){await sleep(480);await pg.click('.sheet [data-r="1"]');await pg.waitForSelector('.sheet .kill');await sleep(480);await pg.click('.sheet .kill')}
+/* 照片上某個範圍的平均色差（相鄰像素），用來看細節還在不在 */
+const detail=(pg,src,[x,y,w,h])=>pg.evaluate(async([src,x,y,w,h])=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const d=g.getImageData(x,y,w,h).data;let s=0,n=0;for(let k=4;k<d.length;k+=4){s+=Math.abs(d[k]-d[k-4]);n++}return s/n},[src,x,y,w,h]);
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQKADxFP8F5DU6vAAAAAElFTkSuQmCC','base64');
 
 async function main(){
@@ -51,7 +61,7 @@ async function main(){
   let old=null;try{old=execFileSync('git',['show',OLD_REF+':index.html'],{cwd:ROOT,maxBuffer:64<<20}).toString()}catch(e){}
 
   // ===== 1. 舊資料相容與退版 =====
-  if(!old)skip(`找不到舊版 ${OLD_REF}（沒有 git 或歷史不完整），不跑相容與退版測試`);else{
+  if(!want(1));else if(!old)skip(`找不到舊版 ${OLD_REF}（沒有 git 或歷史不完整），不跑相容與退版測試`);else{
     const ctx=await newCtx(browser);oldHtml=old;let pg=await open(ctx,URL0);
     await pg.click('[data-act="newProject"]');await pg.fill('[data-pf="name"]','王先生');await pg.setInputFiles('#photoIn',{name:'a.png',mimeType:'image/png',buffer:PNG});
     await pg.waitForSelector('.ph img');await pg.click('[data-act="addItem"][data-t="slide"]');await sleep(600);
@@ -73,7 +83,7 @@ async function main(){
     await ctx.close()}
 
   // ===== 2. 開庫被擋：等不到就改用記憶體，之後就算開好也不接上（不可用空資料蓋掉真資料） =====
-  {const ctx=await newCtx(browser);let pg=await open(ctx,URL0);await pg.click('[data-act="newProject"]');await pg.fill('[data-pf="name"]','真資料');await sleep(600);
+  if(want(2)){const ctx=await newCtx(browser);let pg=await open(ctx,URL0);await pg.click('[data-act="newProject"]');await pg.fill('[data-pf="name"]','真資料');await sleep(600);
     await ctx.addInitScript(()=>{if(!location.search.includes('fakeblock'))return;const real=indexedDB.open.bind(indexedDB);
       indexedDB.open=function(n,v){if(n!=='mw-measure')return real(n,v);const q={};setTimeout(()=>q.onblocked&&q.onblocked(),10);
         setTimeout(()=>{const r=real(n,v);r.onsuccess=()=>{q.result=r.result;q.onsuccess&&q.onsuccess();window.__lateClosed=()=>{try{r.result.transaction('kv');return false}catch(e){return true}}}},10600);return q}});
@@ -86,7 +96,7 @@ async function main(){
     await ctx.close()}
 
   // ===== 3. 固定臺設備清冊 =====
-  {const ctx=await newCtx(browser);let pg=await open(ctx,URL0);
+  if(want(3)){const ctx=await newCtx(browser);let pg=await open(ctx,URL0);
     await radioOn(pg);
     ok(await pg.isVisible('text=請從主畫面開啟'),'用瀏覽器分頁開：顯示加入主畫面警告');
     ok(await pg.isVisible('text=還沒有固定臺'),'空清單說明');
@@ -124,14 +134,13 @@ async function main(){
     ok(Object.values(await kv(pg,'radio:st:')).filter(x=>x.unit.post==='A安檢所（新）').length===5,'改名後設備資料已更新');
     ok(await pg.isDisabled('.urow:has-text("A安檢所（新）") [data-act="unitDel"]'),'有設備的單位不能刪');
     await pg.click('.urow:has-text("B安檢所") [data-act="unitDel"]');ok(!(await pg.isVisible('text=乙分署 › B安檢所')),'刪除沒用到的單位');
-    // 刪除設備：要輸入編號
+    // 刪除設備：確認兩次
     await pg.click('[data-act="home"]');await pg.click('[data-act="openStation"]:has-text("APX6500-001")');await pg.click('[data-act="stDel"]');
-    await pg.fill('#askIn','APX6500-999');await pg.click('.sheet [data-r="1"]');ok(/不符/.test(await toast(pg))&&await pg.isVisible('.sheet'),'編號打錯不能刪');
-    ok(await pg.$eval('#askIn',e=>!/\d/.test(e.placeholder)),'刪除確認框的提示字不像已經填好的編號');await pg.fill('#askIn','');await pg.click('.sheet [data-r="1"]');ok(/還沒輸入/.test(await toast(pg))&&await pg.isVisible('.sheet'),'沒輸入就按刪除：說明要先輸入什麼');
-    await pg.fill('#askIn','apx6500-001');await pg.click('.sheet [data-r="1"]');await sleep(300);
-    ok(Object.values(await kv(pg,'radio:st:')).length===4&&!(await pg.isVisible('[data-act="openStation"]:has-text("APX6500-001")')),'輸入編號後刪除，資料庫也刪掉');
+    await sleep(480);await pg.click('.sheet [data-r="1"]');await pg.waitForSelector('.sheet .kill');await sleep(480);await pg.click('.sheet [data-r="0"]');ok(Object.values(await kv(pg,'radio:st:')).length===5&&await pg.isVisible('[data-act="stDel"]'),'刪除固定臺：第二次確認按取消就不刪、不用打字');
+    await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(300);
+    ok(Object.values(await kv(pg,'radio:st:')).length===4&&!(await pg.isVisible('[data-act="openStation"]:has-text("APX6500-001")')),'確認兩次後刪除，資料庫也刪掉');
     await pg.click('[data-act="newStation"]');const c5=await pg.inputValue('[data-rs="code"]');await setField(pg,'[data-rs="unit.post"]','C安檢所');await sleep(400);
-    await pg.click('[data-act="stDel"]');await pg.fill('#askIn',c5);await pg.click('.sheet [data-r="1"]');await sleep(300);
+    await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(300);
     await pg.click('[data-act="units"]');ok(await pg.isVisible('text=甲分署 › 一隊 › C安檢所・0 臺'),'刪掉某單位的最後一臺：單位仍留在清單');await pg.click('[data-act="home"]');
     if(SHOTS){fs.mkdirSync(SHOTS,{recursive:true});for(const cs of ['light','dark']){const c2=await newCtx(browser,{colorScheme:cs});const p=await c2.newPage();await p.goto(URL0);
       await p.evaluate(d=>new Promise(r=>{const q=indexedDB.open('mw-measure',1);q.onsuccess=()=>{const tx=q.result.transaction('kv','readwrite');for(const [k,v] of d)tx.objectStore('kv').put(v,k);tx.oncomplete=r}}),Object.entries(await kv(pg)));
@@ -162,7 +171,7 @@ async function main(){
     await ctx.close()}
 
   // ===== 5. 門窗回歸 =====
-  {const ctx=await newCtx(browser);const pg=await open(ctx,URL0);
+  if(want(5)){const ctx=await newCtx(browser);const pg=await open(ctx,URL0);
     ok(!(await pg.$('[data-act="homeMode"]'))&&await pg.isVisible('[data-act="newProject"]'),'預設只有門窗案場、看不到固定臺分頁');
     await pg.click('[data-act="newProject"]');await pg.fill('[data-pf="name"]','李小姐');await pg.click('[data-act="addItem"][data-t="slide"]');
     await setField(pg,'[data-f="W"]','200');await setField(pg,'[data-f="H"]','150');await pg.click('[data-act="toProject"]');
@@ -176,14 +185,18 @@ async function main(){
     await ctx.close()}
 
   // ===== 6. 固定臺會勘：隱藏入口、會勘照片、掃描場景檔匯入、配線與材料、刪除連動 =====
-  {const ctx=await newCtx(browser);const pg=await open(ctx,URL0);
+  if(want(6)){const ctx=await newCtx(browser);const pg=await open(ctx,URL0);
     ok(!(await pg.$('[data-act="homeMode"]')),'預設看不到固定臺');
     for(let i=0;i<4;i++)await pg.click('[data-act="logo"]');ok(!(await pg.$('[data-act="homeMode"]')),'點 4 下不會打開');
     await pg.click('[data-act="logo"]');await pg.waitForSelector('[data-act="newStation"]');ok(/已開啟/.test(await toast(pg)),'點第 5 下打開，直接到固定臺首頁');
     await pg.click('[data-act="newStation"]');ok(await pg.isVisible('text=會勘（安裝規劃）')&&await pg.isVisible('[data-act="svPlan"]'),'固定臺頁有會勘區');
-    await pg.setInputFiles('#stPhotoIn',{name:'s.png',mimeType:'image/png',buffer:PNG});await pg.waitForSelector('[data-act="stPhoto"] img[src^="data:image"]');
+    await pg.setInputFiles('#stPhotoIn',{name:'s.png',mimeType:'image/png',buffer:photoPNG(800,600)});await pg.waitForSelector('[data-act="stPhoto"] img[src^="data:image"]');
     await sleep(600);let D=await kv(pg);const sid=Object.values(D).find(x=>x&&x.code==='APX6500-001').id,sp=(D.projects||[]).find(p=>p.radio===sid);
     ok(sp&&sp.photos.length===1&&D['photo:'+sp.photos[0]],'會勘照片存在連結的會勘案場裡');
+    /* 會勘照片點進去可以畫 */
+    await pg.click('[data-act="stPhoto"]');await pg.waitForFunction(()=>{const c=document.querySelector('.pe canvas');return c&&c.width>0});await pg.click('.pe-tools [data-v="arrow"]');
+    {const r=await pg.$eval('.pe canvas',e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});await pg.mouse.move(r[0]+r[2]*.2,r[1]+r[3]*.3);await pg.mouse.down();await pg.mouse.move(r[0]+r[2]*.7,r[1]+r[3]*.6,{steps:3});await pg.mouse.up()}
+    await pg.click('[data-e="done"]');await pg.waitForSelector('.pe',{state:'detached'});{const E=await kv(pg),k=sp.photos[0];ok(E['pe:'+k]&&E['pe:'+k].m[0].t==='arrow'&&await pg.$eval('[data-act="stPhoto"] img',(e,x)=>e.src===x,E['photo:'+k]),'會勘照片可以點進去畫箭頭，存好回到固定臺頁、縮圖更新')}
     await setField(pg,'[data-rs="sv.floors"]','4');await setField(pg,'[data-rs="sv.fh"]','3.2');ok(await pg.isVisible('text=12.8 m'),'樓層數 × 樓高 → 饋線垂直段 12.8 m');
     await setField(pg,'[data-rs="sv.host"]','二樓值班臺旁');await sleep(600);ok(Object.values(await kv(pg,'radio:st:'))[0].sv.host==='二樓值班臺旁','會勘紀錄存檔');
     await pg.click('[data-act="home"]');await pg.click('[data-act="homeMode"][data-m="proj"]');ok(await pg.isVisible('text=還沒有案場'),'會勘案場不出現在門窗案場清單');
@@ -254,9 +267,65 @@ async function main(){
     await pg.click('[data-act="home"]');
     for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await sleep(200);ok(!(await pg.$('[data-act="homeMode"]'))&&Object.keys(await kv(pg,'radio:st:')).length===1,'再點 5 下隱藏：資料還在');
     for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.click('[data-act="openStation"]');
-    await pg.click('[data-act="stDel"]');await pg.fill('#askIn','001');await pg.click('[data-r="1"]');await sleep(700);D=await kv(pg);
-    ok(!D.projects.some(p=>p.radio===sid)&&!Object.keys(D).some(k=>k.startsWith('photo:'))&&!Object.keys(D).some(k=>k.startsWith('radio:st:')),'刪除固定臺：連會勘案場與照片一起刪');
+    /* 整臺複製：會勘案場、平面圖、照片各有一份；序號不帶過去；刪複本不影響原本的 */
+    await setField(pg,'[data-rs="sn"]','ABC123');await pg.click('[data-act="stCopy"]');ok(/APX6500-002/.test(await pg.innerText('.sheet')),'複製前先說會變成哪個編號');await pg.click('.sheet [data-r="1"]');await pg.waitForFunction(()=>document.querySelector('.title').textContent==='APX6500-002');await sleep(600);D=await kv(pg);
+    {const X=Object.values(D).filter(x=>x&&x.code&&x.unit),a=X.find(x=>x.code==='APX6500-001'),b=X.find(x=>x.code==='APX6500-002'),pa=D.projects.find(p=>p.radio===a.id),pb=D.projects.find(p=>p.radio===b.id),f=p=>p.items.find(i=>i.type==='floor').p;
+      ok(b.sn===''&&a.sn==='ABC123'&&b.sv.host===a.sv.host&&pb&&pb.id!==pa.id&&JSON.stringify(f(pb).routes)===JSON.stringify(f(pa).routes)&&f(pb).routes.length>3,'複製固定臺：會勘紀錄、平面圖與配線都在，主機序號留空');ok(pb.photos.length===1&&pb.photos[0]!==pa.photos[0]&&D['pe:'+pb.photos[0]],'會勘照片（含標註）另存一份');
+      await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(700);D=await kv(pg);ok(D.projects.some(p=>p.id===pa.id)&&!D.projects.some(p=>p.id===pb.id)&&D['photo:'+pa.photos[0]]&&!D['photo:'+pb.photos[0]]&&!D['pe:'+pb.photos[0]],'刪掉複本：原本那臺的會勘資料與照片還在')}
+    await pg.click('[data-act="openStation"]');await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(700);D=await kv(pg);
+    ok(!D.projects.some(p=>p.radio===sid)&&!Object.keys(D).some(k=>/^(photo|pe|radio:st):/.test(k)),'刪除固定臺：連會勘案場與照片一起刪');
     if(SHOTS)await pg.screenshot({path:path.join(SHOTS,'survey-home.png')});
+    await ctx.close()}
+
+  // ===== 7. 照片編輯、案場複製、刪除確認兩次 =====
+  if(want(7)){const ctx=await newCtx(browser);let pg=await open(ctx,URL0);pg.setDefaultTimeout(8000);
+    await pg.click('[data-act="newProject"]');await pg.fill('[data-pf="name"]','王先生');await pg.click('[data-act="addItem"][data-t="slide"]');await pg.click('[data-act="toProject"]');
+    const pic=(n,w,h)=>({name:n,mimeType:'image/png',buffer:photoPNG(w,h)});await pg.setInputFiles('#photoIn',[pic('a.png',800,600),pic('b.png',600,800)]);await pg.waitForSelector('.ph:nth-child(2) img[src]');await sleep(500);
+    const D0=await kv(pg),[A,B]=D0.projects[0].photos,src0=D0['photo:'+A];
+    const at=async(x,y)=>{const r=await pg.$eval('.pe canvas',e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});return [r[0]+x*r[2],r[1]+y*r[3]]};
+    const drag=async(a,b)=>{const p=await at(...a),q=await at(...b);await pg.mouse.move(...p);await pg.mouse.down();await pg.mouse.move((p[0]+q[0])/2,(p[1]+q[1])/2);await pg.mouse.move(...q);await pg.mouse.up();await sleep(60)},tap=async(x,y)=>{await pg.mouse.click(...await at(x,y));await sleep(60)};
+    const tool=k=>pg.click(`.pe-tools [data-v="${k}"]`),info=()=>pg.$eval('.pe-info',e=>e.innerText),openPh=async n=>{await pg.click(`.photos .ph:nth-child(${n})`);await pg.waitForFunction(()=>{const c=document.querySelector('.pe canvas');return c&&c.width>0})},done=async()=>{await pg.click('[data-e="done"]');await pg.waitForSelector('.pe',{state:'detached'})};
+    await openPh(1);ok(/1\/2/.test(await info())&&!(await pg.$('.sheet')),'點照片：打開編輯器，不再直接問要不要刪除');
+    await tool('dim');await drag([.6,.5],[.9,.5]);ok(await pg.isVisible('.sheet #peVal'),'拉完尺寸線就跳出輸入框');await pg.fill('#peVal','30');await pg.press('#peVal','Enter');
+    await tool('mos');await drag([.05,.1],[.45,.5]);await tool('text');await tap(.75,.8);await sleep(480);await pg.fill('#peVal','<b>主機</b>放這裡');await pg.click('.sheet [data-r="1"]');
+    await tool('arrow');await drag([.75,.7],[.6,.6]);await tool('line');await tap(.5,.9);
+    await pg.click('[data-e="undo"]');await pg.click('[data-e="redo"]');ok(await pg.$eval('[data-e="redo"]',e=>e.disabled),'復原、重做；點一下沒拉線不會留下東西');await done();
+    let D=await kv(pg),r=D['pe:'+A];ok(r&&r.src===src0&&r.m.map(m=>m.t).join()==='dim,mos,text,arrow'&&r.m[0].s==='30 cm'&&r.m[2].s==='<b>主機</b>放這裡','存檔：原圖與標註分開保存');
+    ok(D['photo:'+A]!==src0&&D['photo:'+A].startsWith('data:image/jpeg')&&D['photo:'+B]===D0['photo:'+B]&&!D['pe:'+B],'照片換成有標註的成品，沒動的那張不變');
+    const m0=await detail(pg,src0,[60,80,280,200]),m1=await detail(pg,D['photo:'+A],[60,80,280,200]),m2=await detail(pg,D['photo:'+A],[60,400,280,150]);ok(m0>40&&m1<6&&m2>40,`馬賽克範圍內原本的細節真的不見了，範圍外還在（${m0.toFixed(0)}→${m1.toFixed(1)}）`);
+    ok(await pg.$eval('.photos .ph img',(e,s)=>e.src===s,D['photo:'+A]),'縮圖馬上換成有標註的');
+    /* 再打開：可以繼續改 */
+    await pg.reload();await pg.waitForSelector('main');await pg.click('[data-act="openProject"]');await openPh(1);await tap(.75,.5);ok(/已選：尺寸線/.test(await info()),'重新開啟後點得到之前畫的尺寸線');
+    await pg.click('[data-e="edit"]');ok(await pg.inputValue('#peVal')==='30'&&await pg.inputValue('#peUn')==='cm','改尺寸：帶出原本的數字與單位');await pg.selectOption('#peUn','mm');await pg.fill('#peVal','305');await sleep(480);await pg.click('.sheet [data-r="1"]');
+    await drag([.75,.5],[.75,.3]);await drag([.9,.3],[.95,.3]);await pg.click('.pe-col [data-v="3"]');await done();r=(await kv(pg))['pe:'+A].m[0];ok(r.s==='305 mm'&&r.c===3&&JSON.stringify(r.p)==='[[480,180],[760,180]]',`改數字、移動、拉端點、換顏色都存進去（${JSON.stringify(r)}）`);
+    /* 取消與換張 */
+    await openPh(1);await tool('rect');await drag([.1,.6],[.4,.9]);await pg.click('[data-e="cancel"]');ok(/還沒存/.test(await pg.innerText('.sheet')),'有沒存的標註，按取消會先問');await pg.keyboard.press('Escape');ok(await pg.$('.pe')&&!(await pg.$('.sheet')),'Esc 只關掉詢問視窗，不會連編輯器一起關');
+    await pg.click('[data-e="cancel"]');await pg.click('.sheet [data-r="1"]');ok(!(await pg.$('.pe'))&&(await kv(pg))['pe:'+A].m.length===4,'放棄：沒存的不會寫進去');
+    await openPh(1);await drag([.8,.9],[.2,.9]);await pg.waitForFunction(()=>/2\/2/.test(document.querySelector('.pe-info').innerText));ok(true,'左右滑動切換照片');await tool('pen');await drag([.2,.2],[.8,.8]);await pg.click('[data-e="prev"]');await sleep(200);await tool('oval');await drag([.6,.7],[.8,.9]);await done();
+    D=await kv(pg);ok(D['pe:'+A].m.length===5&&D['pe:'+B].m.length===1&&D['pe:'+B].m[0].t==='pen','兩張都改了，按一次完成就都存起來');
+    /* 全部刪掉＝還原原圖 */
+    await openPh(2);await tool('');await tap(.5,.5);await pg.click('[data-e="mdel"]');await done();D=await kv(pg);ok(D['photo:'+B]===D0['photo:'+B]&&!D['pe:'+B],'標註全部刪掉：照片還原成原圖');
+    /* 兩指縮放（觸控） */
+    {const c2=await newCtx(browser,{hasTouch:true,isMobile:true});const g2=await open(c2,URL0);await g2.tap('[data-act="newProject"]');await g2.setInputFiles('#photoIn',pic('a.png',800,600));await g2.waitForSelector('.ph img[src]');await g2.tap('.ph');await g2.waitForFunction(()=>{const c=document.querySelector('.pe canvas');return c&&c.width>0});await g2.tap('.pe-tools [data-v="pen"]');
+      const cdp=await c2.newCDPSession(g2),w=()=>g2.$eval('.pe canvas',e=>e.getBoundingClientRect().width),T=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p.map(([x,y],id)=>({x,y,id}))}),w0=await w();
+      await T('touchStart',[[150,400]]);await T('touchMove',[[155,405]]);await T('touchStart',[[155,405],[235,405]]);await T('touchMove',[[115,405],[275,405]]);await T('touchEnd',[]);await sleep(100);ok(Math.abs(await w()/w0-2)<0.1,'兩指張開放大照片');ok(await g2.$eval('[data-e="undo"]',e=>e.disabled),'縮放時不會多畫一筆');
+      await T('touchStart',[[100,400]]);for(let i=1;i<6;i++)await T('touchMove',[[100+i*30,400]]);await T('touchEnd',[]);await g2.tap('.pe-col [data-v="4"]');ok(await g2.$eval('.pe-col [data-v="4"]',e=>e.classList.contains('on'))&&!(await g2.$eval('[data-e="undo"]',e=>e.disabled)),'剛畫完馬上點顏色，那一下不會被吃掉');await c2.close()}
+    /* 案場複製 */
+    await pg.click('[data-act="copyProject"]');await pg.click('.sheet [data-r="1"]');await pg.waitForFunction(()=>document.querySelector('.title').textContent==='王先生（複本）');await sleep(500);D=await kv(pg);let q=D.projects.find(p=>p.name==='王先生（複本）'),o=D.projects.find(p=>p.name==='王先生');
+    ok(q&&q.id!==o.id&&q.items.length===1&&q.items[0].id!==o.items[0].id&&q.photos.length===2&&!q.photos.some(x=>o.photos.includes(x))&&D['photo:'+q.photos[0]]===D['photo:'+A]&&D['pe:'+q.photos[0]].m.length===5,'複製案場：項目與照片（含可再改的標註）都有自己的一份');
+    await openPh(1);await pg.click('[data-e="pdel"]');await sleep(480);await pg.click('.sheet [data-r="1"]');await pg.waitForSelector('.sheet .kill');await pg.click('.sheet .kill');ok(await pg.$('.sheet .kill'),'連點兩下不會直接刪掉：第二個視窗剛出來時不收點擊');
+    await sleep(480);await pg.click('.sheet .kill');await pg.waitForFunction(()=>/1\/1/.test(document.querySelector('.pe-info').innerText));await pg.click('[data-e="cancel"]');await sleep(500);D=await kv(pg);q=D.projects.find(p=>p.name==='王先生（複本）');ok(q.photos.length===1&&D['photo:'+A]&&D['pe:'+A]&&Object.keys(D).filter(k=>k.startsWith('photo:')).length===3,'刪複本的照片：原案場的照片還在');
+    await pg.click('[data-act="copyProject"]');await pg.click('.sheet [data-r="0"]');await pg.waitForFunction(()=>document.querySelector('.title').textContent==='王先生（複本 2）');await sleep(500);D=await kv(pg);ok(D.projects.find(p=>p.name==='王先生（複本 2）').photos.length===0&&Object.keys(D).filter(k=>k.startsWith('photo:')).length===3,'只複製資料：不帶照片');
+    /* 刪除確認兩次 */
+    await pg.click('[data-act="delProject"]');await sleep(480);await pg.click('.sheet [data-r="1"]');await pg.waitForSelector('.sheet .kill');await sleep(480);await pg.click('.sheet [data-r="0"]');ok((await kv(pg)).projects.length===3,'第二次按取消：不刪');
+    await pg.click('[data-act="delProject"]');await kill2(pg);await pg.waitForSelector('[data-act="openProject"]');await sleep(200);ok((await kv(pg)).projects.length===2,'確認兩次才刪案場');
+    /* 備份還原：標註還能再改；舊備份蓋回來時清掉對不起來的標註 */
+    await pg.click('[data-act="settings"]');const bk=await download(pg,()=>pg.click('[data-act="backupAll"]')),J=JSON.parse(bk.buf);ok(J.edits[A].m.length===5&&J.edits[A].src===src0,'備份含編輯紀錄');
+    {const c3=await newCtx(browser),g=await open(c3,URL0);await g.click('[data-act="settings"]');await g.setInputFiles('#importIn',{name:'b.json',mimeType:'application/json',buffer:bk.buf});await g.waitForSelector('[data-act="openProject"]');await sleep(300);let K=await kv(g);ok(K['photo:'+A]===J.photos[A]&&JSON.stringify(K['pe:'+A])===JSON.stringify(D['pe:'+A]),'換手機匯入備份：照片與標註都還原');
+      const old2={...J,edits:undefined,photos:{...J.photos,[A]:src0}};await g.click('[data-act="settings"]');await g.setInputFiles('#importIn',{name:'c.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old2))});await g.waitForSelector('[data-act="openProject"]');await sleep(300);K=await kv(g);ok(K['photo:'+A]===src0&&!K['pe:'+A],'匯入舊備份：照片回到舊的、不留對不起來的標註');await c3.close()}
+    await pg.click('[data-act="home"]');await pg.click('[data-act="openProject"]:not(:has-text("複本"))');
+    await pg.click('[data-act="openItem"]');await pg.click('[data-act="delItem"]');await kill2(pg);await pg.waitForSelector('[data-act="delProject"]');await pg.click('[data-act="delProject"]');await kill2(pg);await pg.waitForSelector('[data-act="openProject"]');await sleep(300);D=await kv(pg);
+    ok(D.projects.length===1&&!D['photo:'+A]&&!D['pe:'+A]&&Object.keys(D).filter(k=>/^(photo|pe):/.test(k)).every(k=>D.projects[0].photos.includes(k.split(':')[1])),'刪除案場：照片和編輯紀錄一起刪，不留孤兒');
     await ctx.close()}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
