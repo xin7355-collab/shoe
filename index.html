@@ -819,6 +819,18 @@ const FLOOR=(()=>{
     cut.N=run(nx,i=>at(cx(i),cy(0)),i=>xs[i],j=>xs[j],0,b.W,b.x0,b.x1);cut.S=run(nx,i=>at(cx(i),cy(ny-1)),i=>xs[i],j=>xs[j],0,b.W,b.x0,b.x1);
     cut.W=run(ny,j=>at(cx(0),cy(j)),j=>ys[j],j=>ys[j],b.e,b.D-b.e,b.y0,b.y1);cut.E=run(ny,j=>at(cx(nx-1),cy(j)),j=>ys[j],j=>ys[j],b.e,b.D-b.e,b.y0,b.y1);
     return cut}
+  /* 外牆真的有蓋的區段（沿牆中心線的座標）：貼著「非室內」的那段不蓋，點選、選取框也不能算進去，
+     否則點在空地上會選到看不見的外牆 */
+  function extSpans(p){const b=bounds(p),VC=voidCuts(p,b),o={};
+    for(const id of EXT){const hz=id==='N'||id==='S';let seg=[hz?[b.x0,b.x1]:[b.y0,b.y1]];
+      for(const [a,c] of VC[id])seg=seg.flatMap(([u,v])=>c<=u||a>=v?[[u,v]]:[...(a>u?[[u,a]]:[]),...(c<v?[[c,v]]:[])]);/* 凹口貼到轉角時，東西牆會剩半個牆厚的一小段，實際上沒蓋，丟掉 */
+      o[id]=seg.filter(([u,v])=>v-u>b.e/2+1)}
+    return o}
+  /* 這條線是不是整條都壓在現有的牆裡：是的話畫了也看不到（外牆蓋在上面），只會留下找不到的牆 */
+  function covered(p,w){const hz=Math.abs(w.y2-w.y1)<1,c=hz?w.y1:w.x1,lo=hz?w.x1:w.y1,hi=hz?w.x2:w.y2,sp=extSpans(p),iv=[];
+    for(const q of allWalls(p)){if(!q||q.virt||q.id===w.id||Math.abs(q.y2-q.y1)<1!==hz||Math.abs((hz?q.y1:q.x1)-c)>q.t/2)continue;
+      if(q.ext)iv.push(...sp[q.id]);else iv.push(hz?[q.x1,q.x2]:[q.y1,q.y2])}
+    let at=lo;for(const [u,v] of iv.sort((a,b)=>a[0]-b[0]))if(u<=at+1&&v>at)at=v;return at>=hi-1}
   function wallPieces(p){const b=bounds(p),Hd=+p.RH||2800,out=[],VC=voidCuts(p,b);
     for(const w of allWalls(p)){if(!w||w.virt)continue;const L=wlen(w);if(L<1)continue;const hz=Math.abs(w.y2-w.y1)<1,Hw=+((p.wallH||{})[w.id])||Hd,ex=!!(w.ext||w.outer);let a0,a1,c0,c1;
       if(w.ext){if(w.id==='N'){a0=0;a1=b.W;c0=0;c1=b.e}else if(w.id==='S'){a0=0;a1=b.W;c0=b.D-b.e;c1=b.D}else if(w.id==='W'){a0=b.e;a1=b.D-b.e;c0=0;c1=b.e}else{a0=b.e;a1=b.D-b.e;c0=b.W-b.e;c1=b.W}}
@@ -1147,7 +1159,7 @@ const FLOOR=(()=>{
     const R=rooms(plan),E0=edges[0],main=R.at((E0.a[0]+E0.c[0])/2+E0.ni[0]*Math.min(300,S.W/4,S.D/4),(E0.a[1]+E0.c[1])/2+E0.ni[1]*Math.min(300,S.W/4,S.D/4));
     for(const r of R.regs){const m=r.i===main;plan.labels.push({id:oid(),name:m?(String((sv&&sv.name)||'').slice(0,20)||'室內'):'非室內',type:m?'other':'void',x:Math.round(r.pt[0]),y:Math.round(r.pt[1])})}
     return {plan,warn:S.warn,S,notch:plan.walls.length,voids:R.regs.length-1}}
-  return {RT,OPK,isDoor,bounds,wallById,allWalls,wlen,normWall,opGeom,nearestWall,rooms,opSides,check,wallPieces,toItems,summary,gen,parseIdea,furnishRoom,g5,EXT,survey,fromSurvey,isVoidReg};
+  return {RT,OPK,isDoor,bounds,wallById,allWalls,wlen,normWall,opGeom,nearestWall,rooms,opSides,check,wallPieces,extSpans,covered,toItems,summary,gen,parseIdea,furnishRoom,g5,EXT,survey,fromSurvey,isVoidReg};
 })();
 
 /* ---------- DAE（COLLADA 1.4.1）寫出：給 SketchUp／Blender／Rhino 匯入 ----------
@@ -2544,7 +2556,7 @@ function bFloor(it,opt){opt=opt||{};const p=it.p,b=FLOOR.bounds(p),k=Math.max(b.
   if(opt.routes!==false)drawRoutes(d,p,fs);
   const sel=opt.sel;if(sel){const SL='FSEL';
     if(sel.k==='rt'){const r=(p.routes||[]).find(x=>x.id===sel.id);if(r&&r.pts.length){if(r.pts.length>1)d.poly(r.pts,SL,null,false,2.4);for(const q of r.pts)d.circle(q[0],q[1],fs*0.32,SL,'fbg')}}
-    else if(sel.k==='wall'){const w=FLOOR.wallById(p,sel.id);if(w){const m=w.t/2+fs*0.3;d.poly(Math.abs(w.y2-w.y1)<1?[[w.x1,w.y1-m],[w.x2,w.y1-m],[w.x2,w.y1+m],[w.x1,w.y1+m]]:[[w.x1-m,w.y1],[w.x1+m,w.y1],[w.x1+m,w.y2],[w.x1-m,w.y2]],SL,null,true,1)}}
+    else if(sel.k==='wall'){const w=FLOOR.wallById(p,sel.id);if(w){const m=w.t/2+fs*0.3,hz=Math.abs(w.y2-w.y1)<1;for(const [a,c] of w.ext?FLOOR.extSpans(p)[w.id]:[hz?[w.x1,w.x2]:[w.y1,w.y2]])d.poly(hz?[[a,w.y1-m],[c,w.y1-m],[c,w.y1+m],[a,w.y1+m]]:[[w.x1-m,a],[w.x1+m,a],[w.x1+m,c],[w.x1-m,c]],SL,null,true,1)}}
     else if(sel.k==='op'){const o=(p.openings||[]).find(x=>x.id===sel.id),g=o&&FLOOR.opGeom(p,o);if(g){const m=g.w.t/2+fs*0.5,P=(a,n)=>[g.x+g.ux*a+g.nx*n,g.y+g.uy*a+g.ny*n];d.poly([P(-g.hw-fs*0.4,-m),P(g.hw+fs*0.4,-m),P(g.hw+fs*0.4,m),P(-g.hw-fs*0.4,m)],SL,null,true,1)}}
     else if(sel.k==='obj'){const o=(p.objs||[]).find(x=>x.id===sel.id);if(o){const {w,d:dd}=objSize(o),m=fs*0.3,hw=Math.max(w/2,fs)+m,hd=Math.max(dd/2,fs)+m,P=(x,y)=>{const [a,c]=ROOM.rot(+o.r||0,x,y);return [o.x+a,o.y+c]};d.poly([P(-hw,-hd),P(hw,-hd),P(hw,hd),P(-hw,hd)],SL,null,true,1)}}
     else if(sel.k==='lab'){const l=(p.labels||[]).find(x=>x.id===sel.id);if(l)d.circle(l.x,l.y+fs*0.4,fs*2.2,SL,null)}}
@@ -3499,8 +3511,11 @@ function fPick(p,x,y,tol){const fs=Math.max(+p.FW||0,+p.FD||0)*0.021;let best=nu
       ox=Math.max(0,Math.abs(lx)-w/2),oy=Math.max(0,Math.abs(ly)-d/2);if(ox<=m&&oy<=m)cand(Math.hypot(ox,oy)+w*d*1e-9,{k:'obj',id:o.id})}
   for(const r of p.routes||[])for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy,t=L2?clamp(((x-a[0])*dx+(y-a[1])*dy)/L2,0,1):0,dd=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);
     if(dd<=tol)cand(dd*0.9,{k:'rt',id:r.id})}
-  for(const w of FLOOR.allWalls(p)){if(!w)continue;const L=FLOOR.wlen(w);if(L<1)continue;const ux=(w.x2-w.x1)/L,uy=(w.y2-w.y1)/L,s=clamp((x-w.x1)*ux+(y-w.y1)*uy,0,L),d=Math.hypot(x-(w.x1+ux*s),y-(w.y1+uy*s));
-    if(d<=w.t/2+tol)cand(Math.max(0,d-w.t/2)+0.5,{k:'wall',id:w.id})}
+  /* 外牆讓內牆優先：內牆疊在外牆線上時兩者一樣近，選到外牆的話那道內牆就永遠刪不掉（外牆不能刪） */
+  const sp=FLOOR.extSpans(p);
+  for(const w of FLOOR.allWalls(p)){if(!w)continue;const L=FLOOR.wlen(w);if(L<1)continue;const ux=(w.x2-w.x1)/L,uy=(w.y2-w.y1)/L,s0=(x-w.x1)*ux+(y-w.y1)*uy,o0=w.x1*ux+w.y1*uy;
+    for(const [a,b] of w.ext?sp[w.id].map(q=>[q[0]-o0,q[1]-o0]):[[0,L]]){const s=clamp(s0,a,b),d=Math.hypot(x-(w.x1+ux*s),y-(w.y1+uy*s));
+      if(d<=w.t/2+tol)cand(Math.max(0,d-w.t/2)+(w.ext?0.6:0.5),{k:'wall',id:w.id})}}
   return best}
 /* 吸附：先對齊既有牆線與端點，其次 5 公分格點 */
 function fSnapAxis(p,axis,v,tol,skip){let best=null,bd=tol;for(const w of FLOOR.allWalls(p)){if(!w||w.id===skip)continue;const hz=Math.abs(w.y2-w.y1)<1;
@@ -3511,8 +3526,9 @@ function fOrtho(p,a,w,tol){const b=FLOOR.bounds(p),dx=w[0]-a[0],dy=w[1]-a[1];ret
 function fGhost(a,b,virt){const sv=$('#fcan svg');if(!sv)return;let g=sv.querySelector('#fghost');if(!a){if(g)g.remove();return}
   if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','line');g.id='fghost';sv.appendChild(g)}const k=fGetVB()[2];
   for(const [n,v] of [['x1',a[0]],['y1',a[1]],['x2',b[0]],['y2',b[1]],['stroke',virt?'#8EC5FF':'#FF6B3D'],['stroke-width',k*0.006],['stroke-dasharray',virt?`${k*0.012} ${k*0.008}`:'none'],['stroke-linecap','round']])g.setAttribute(n,v)}
-function fAddWall(it,a,b,virt){if(Math.hypot(b[0]-a[0],b[1]-a[1])<300){toast('牆太短（至少 30 公分），請拖長一點');return false}fUndoPush(it);
-  const w=FLOOR.normWall({id:uid(),x1:a[0],y1:a[1],x2:b[0],y2:b[1],...(virt?{virt:true}:{})});it.p.walls.push(w);view.fsel={k:'wall',id:w.id};return true}
+function fAddWall(it,a,b,virt){if(Math.hypot(b[0]-a[0],b[1]-a[1])<300){toast('牆太短（至少 30 公分），請拖長一點');return false}
+  const w=FLOOR.normWall({id:uid(),x1:a[0],y1:a[1],x2:b[0],y2:b[1],...(virt?{virt:true}:{})});if(FLOOR.covered(it.p,w)){toast('這裡已經有牆了，不用再畫');return false}
+  fUndoPush(it);it.p.walls.push(w);view.fsel={k:'wall',id:w.id};return true}
 function fTap(it,w,tol){const p=it.p,tool=view.ftool||'sel',b=FLOOR.bounds(p);
   if(tool==='door'||tool==='win'){const nw=FLOOR.nearestWall(p,w[0],w[1]);if(!nw||nw.d>Math.max(tol*1.5,nw.w.t))return toast('請點在牆線上');
     const k=tool==='door'?'door':'win',D=FLOOR.OPK[k],L=nw.L;if(L<D.w+100)return toast('這道牆太短，放不下');

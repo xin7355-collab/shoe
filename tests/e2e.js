@@ -205,6 +205,16 @@ async function main(){
     ok(await pg.$$eval('#fcan svg text',ts=>ts.some(t=>/^饋線 \d/.test(t.textContent))),'平面圖上標出饋線長度');
     await pg.click('[data-act="fTool"][data-v="route"]');await pg.click('[data-act="rtKind"][data-v="gnd"]');await tapW(800,800);await pg.click('[data-act="fAct"][data-v="rtDone"]');await sleep(500);
     ok((await kv(pg)).projects.find(p=>p.radio===sid).items.find(i=>i.type==='floor').p.routes.length===1&&/至少要點兩個點/.test(await toast(pg)),'只點一下就完成：不留下空路線');
+    /* 內牆疊在外牆線上：以前永遠選到外牆（外牆不能刪），那道內牆刪不掉 */
+    const flP=async()=>{await sleep(500);return (await kv(pg)).projects.find(p=>p.radio===sid).items.find(i=>i.type==='floor').p};
+    const dragW=async(x1,y1,x2,y2)=>{const scr=(x,y)=>pg.$eval('#fcan svg',(sv,[x,y])=>{const m=sv.getScreenCTM(),q=sv.createSVGPoint();q.x=x;q.y=y;const r=q.matrixTransform(m);return [r.x,r.y]},[x,y]);
+      await pg.$eval('#fcan',e=>e.scrollIntoView({block:'center'}));const a=await scr(x1,y1),c=await scr(x2,y2);await pg.mouse.move(...a);await pg.mouse.down();await pg.mouse.move(...c,{steps:6});await pg.mouse.up();await sleep(100)};
+    const fp0=await flP(),n0=fp0.walls.length,ex=fp0.ext/2,panel=()=>pg.$eval('#fpanel',e=>e.innerText);
+    await pg.click('[data-act="fTool"][data-v="wall"]');await dragW(ex,1500,ex,3000);ok((await flP()).walls.length===n0&&/已經有牆/.test(await toast(pg)),'整條疊在外牆上的內牆不給畫，會說明原因');
+    await dragW(1800,1500,1800,2700);ok((await flP()).walls.length===n0+1,'室內照常畫得出內牆');
+    await pg.click('[data-act="fTool"][data-v="sel"]');await dragW(1800,2100,ex,2100);const wl=(await flP()).walls.slice(-1)[0];ok(wl.x1===ex,'內牆拖到外牆線上');
+    await tapW(ex,3700);ok(/外牆/.test(await panel()),'沒疊到的地方照常選到外牆');await tapW(ex,2000);ok(/內牆/.test(await panel())&&!/外牆（/.test(await panel()),'點重疊處選到內牆，不是外牆');
+    await pg.click('[data-act="fAct"][data-v="del"]');ok((await flP()).walls.length===n0,'疊在外牆上的內牆刪得掉');
     await pg.click('[data-act="fTool"][data-v="sel"]');
     const dx=await download(pg,()=>pg.click('[data-act="dxfOne"]'));ok(/T-COMM-FEED|RT_FEED/.test(dx.buf.toString()),'DXF 匯出含配線圖層');
     ok(await pg.$eval('details[data-sec="froute"]',e=>e.open),'有配線時「配線與材料」自動展開');ok(await pg.isVisible('#frt td:has-text("同軸饋線")')&&await pg.isVisible('#frt td:has-text("同軸避雷器")'),'材料清單：饋線、避雷器');

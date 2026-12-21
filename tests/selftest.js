@@ -176,6 +176,13 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const dr=ops.filter(o=>o.k==='door');ok(dr.length===2&&dr.filter(o=>o.entry).length===1&&dr[0].side===1&&P.walls.some(w=>w.id===dr[0].wall),'凹口牆上的大門往室內開、大門只會有一個');
   const pcs=FL.wallPieces(P);ok(Math.max(...pcs.filter(q=>q.wall==='N').map(q=>q.x1))===6400&&Math.min(...pcs.filter(q=>q.wall==='E').map(q=>q.y0))===3000,'外框貼著非室內的那段牆不蓋，退到凹口牆外緣');
   ok(pcs.filter(q=>P.walls.some(w=>w.id===q.wall)).every(q=>q.ext),'凹口牆照外牆畫（外牆顏色與剖面線）');
+  const sp=FL.extSpans(P);ok(JSON.stringify(sp.N)==='[[100,6400]]'&&JSON.stringify(sp.E)==='[[3000,8300]]'&&JSON.stringify(sp.S)==='[[100,10300]]'&&JSON.stringify(sp.W)==='[[100,8300]]','外牆實際有蓋的區段：貼著非室內的那段不算');
+  const cv=(x1,y1,x2,y2,q=P)=>FL.covered(q,{id:'t',x1,y1,x2,y2});
+  ok(cv(10300,4000,10300,8000)&&cv(10250,4000,10250,8000),'整條疊在外牆上的內牆：判定重複');
+  ok(!cv(10300,500,10300,2500)&&!cv(10300,2000,10300,6000),'外牆沒蓋到的地方（非室內邊）可以畫牆，只疊到一部分也可以');
+  ok(!cv(5000,4000,5000,8000)&&!cv(9000,5000,10300,5000),'室內的內牆、垂直接到外牆的內牆不受影響');
+  const P2={...P,walls:[...P.walls,{id:'a',x1:2000,y1:5000,x2:4000,y2:5000},{id:'v',x1:2000,y1:6000,x2:4000,y2:6000,virt:true}]};
+  ok(cv(2500,5000,3500,5000,P2)&&!cv(2500,5000,4500,5000,P2)&&!cv(2500,6000,3500,6000,P2),'疊在內牆上算重複；超出去或只疊在分區線上不算');
   ok(FL.toItems(P).every(x=>!x.loc.includes('非室內'))&&FL.toItems(P).some(x=>x.loc==='入口玄關'),'門窗轉丈量項目時位置不會寫成「非室內」');
   const rr=FL.fromSurvey(R4(3000,2500),{ext:150});ok(!rr.err&&rr.plan.FW===3300&&rr.plan.FD===2800&&rr.notch===0&&rr.voids===0,'小房間（3×2.5m）也能建立，不被最小尺寸卡住');
   ok(FL.fromSurvey({walls:[]},{}).err,'無效的丈量不會產生平面')}
