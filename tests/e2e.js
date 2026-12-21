@@ -127,6 +127,7 @@ async function main(){
     // 刪除設備：要輸入編號
     await pg.click('[data-act="home"]');await pg.click('[data-act="openStation"]:has-text("APX6500-001")');await pg.click('[data-act="stDel"]');
     await pg.fill('#askIn','APX6500-999');await pg.click('.sheet [data-r="1"]');ok(/不符/.test(await toast(pg))&&await pg.isVisible('.sheet'),'編號打錯不能刪');
+    ok(await pg.$eval('#askIn',e=>!/\d/.test(e.placeholder)),'刪除確認框的提示字不像已經填好的編號');await pg.fill('#askIn','');await pg.click('.sheet [data-r="1"]');ok(/還沒輸入/.test(await toast(pg))&&await pg.isVisible('.sheet'),'沒輸入就按刪除：說明要先輸入什麼');
     await pg.fill('#askIn','apx6500-001');await pg.click('.sheet [data-r="1"]');await sleep(300);
     ok(Object.values(await kv(pg,'radio:st:')).length===4&&!(await pg.isVisible('[data-act="openStation"]:has-text("APX6500-001")')),'輸入編號後刪除，資料庫也刪掉');
     await pg.click('[data-act="newStation"]');const c5=await pg.inputValue('[data-rs="code"]');await setField(pg,'[data-rs="unit.post"]','C安檢所');await sleep(400);
@@ -215,6 +216,16 @@ async function main(){
     await pg.click('[data-act="fTool"][data-v="sel"]');await dragW(1800,2100,ex,2100);const wl=(await flP()).walls.slice(-1)[0];ok(wl.x1===ex,'內牆拖到外牆線上');
     await tapW(ex,3700);ok(/外牆/.test(await panel()),'沒疊到的地方照常選到外牆');await tapW(ex,2000);ok(/內牆/.test(await panel())&&!/外牆（/.test(await panel()),'點重疊處選到內牆，不是外牆');
     await pg.click('[data-act="fAct"][data-v="del"]');ok((await flP()).walls.length===n0,'疊在外牆上的內牆刪得掉');
+    /* 方向鍵微調：家具一格一格移、按住連續移、復原一次回到原位；配線可只移一個轉折點 */
+    ok(!await pg.isVisible('[data-nud]'),'沒選東西時不顯示方向鍵');
+    const ho=()=>flP().then(p=>p.objs.find(o=>o.k==='rhost')),h0=await ho();/* 房名剛好疊在正中央，點家具靠邊的地方 */await tapW(h0.x-180,h0.y);ok(await pg.isVisible('[data-nud="1,0"]'),'選到家具後出現方向鍵');
+    await pg.click('[data-nud="1,0"]');await pg.click('[data-nud="1,0"]');await pg.click('[data-nud="0,-1"]');let h1=await ho();ok(h1.x===h0.x+100&&h1.y===h0.y-50,`每按一下 5 公分（${h1.x-h0.x},${h1.y-h0.y}）`);
+    await pg.selectOption('[data-nus]','10');await pg.click('[data-nud="0,1"]');h1=await ho();ok(h1.y===h0.y-40,'改成每按一下 1 公分');
+    {const bb=await (await pg.$('[data-nud="-1,0"]')).boundingBox();ok(bb.width>=44&&bb.height>=44,'按鈕夠大，手指按得到');await pg.mouse.move(bb.x+9,bb.y+9);await pg.mouse.down();await sleep(900);await pg.mouse.up();const h2=await ho();ok(h1.x-h2.x>=30&&h1.x-h2.x<=100,`按住連續移（移了 ${h1.x-h2.x} mm）`);await sleep(300);ok((await ho()).x===h2.x,'放開就停')}
+    await pg.click('[data-act="fAct"][data-v="undo"]');ok((await ho()).x===h0.x,'連續微調只算一步復原');
+    const r0=(await flP()).routes[0];await pg.click('#frt [data-act="fSel"]');await pg.selectOption('[data-nuv]','1');await pg.click('[data-nud="1,0"]');const rr=(await flP()).routes[0];
+    ok(rr.pts[1][0]===r0.pts[1][0]+10&&rr.pts[0][0]===r0.pts[0][0]+10&&rr.pts[1][1]===r0.pts[1][1]&&rr.pts[2][0]===r0.pts[2][0],'配線只移第 2 點：同一段垂直線一起走、線不變斜');
+    await pg.click('[data-act="fAct"][data-v="undo"]');await pg.click('[data-act="fTool"][data-v="sel"]');
     await pg.click('[data-act="fTool"][data-v="sel"]');
     const dx=await download(pg,()=>pg.click('[data-act="dxfOne"]'));ok(/T-COMM-FEED|RT_FEED/.test(dx.buf.toString()),'DXF 匯出含配線圖層');
     ok(await pg.$eval('details[data-sec="froute"]',e=>e.open),'有配線時「配線與材料」自動展開');ok(await pg.isVisible('#frt td:has-text("同軸饋線")')&&await pg.isVisible('#frt td:has-text("同軸避雷器")'),'材料清單：饋線、避雷器');
@@ -226,7 +237,7 @@ async function main(){
     await pg.click('[data-act="home"]');
     for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await sleep(200);ok(!(await pg.$('[data-act="homeMode"]'))&&Object.keys(await kv(pg,'radio:st:')).length===1,'再點 5 下隱藏：資料還在');
     for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.click('[data-act="openStation"]');
-    await pg.click('[data-act="stDel"]');await pg.fill('#askIn','APX6500-001');await pg.click('[data-r="1"]');await sleep(700);D=await kv(pg);
+    await pg.click('[data-act="stDel"]');await pg.fill('#askIn','001');await pg.click('[data-r="1"]');await sleep(700);D=await kv(pg);
     ok(!D.projects.some(p=>p.radio===sid)&&!Object.keys(D).some(k=>k.startsWith('photo:'))&&!Object.keys(D).some(k=>k.startsWith('radio:st:')),'刪除固定臺：連會勘案場與照片一起刪');
     if(SHOTS)await pg.screenshot({path:path.join(SHOTS,'survey-home.png')});
     await ctx.close()}
