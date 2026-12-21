@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -307,6 +307,28 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
     ok(!U.err&&U.walls.length===4&&U.doors.length===1&&U.windows.length===2&&U.sections[0].label==='bedroom','USDA：讀出 4 牆、1 門、2 窗、房間類型');
     ok(!r5.err&&r5.plan.FW===3600&&r5.plan.RH===2800&&r5.plan.openings.some(o=>o.k==='fwin')&&r5.plan.labels[0].name==='臥室','USDA 轉出的平面跟 RoomPlan JSON 一樣');
     ok(CADIN.fromUSDA(['#usda 1.0\n']).err&&CADIN.fromUSDA([]).err,'讀不出東西的 USDZ 回錯誤')}
+  /* OpenPlan3D render-scene：合成 5×4 m（牆中心線）、牆厚 12 cm、東北角 40 cm 凹口、中間一道有門的隔間；
+     門＝只有過梁的牆段、窗＝窗台矮牆＋過梁，家具是轉 30° 的方塊 */
+  {const T=0.12,wb=(x1,z1,x2,z2,y0,y1,name)=>{const L=Math.hypot(x2-x1,z2-z1),u=[(x2-x1)/L,(z2-z1)/L],n=[-u[1],u[0]],o=[-n[0]*T/2,-n[1]*T/2],
+      p=(x,z,y,k)=>[x+o[0]+n[0]*T*k,y,z+o[1]+n[1]*T*k];return {name,material:'wall',vertices:[p(x1,z1,y0,0),p(x2,z2,y0,0),p(x2,z2,y1,0),p(x1,z1,y1,0),p(x1,z1,y0,1),p(x2,z2,y0,1),p(x2,z2,y1,1),p(x1,z1,y1,1)],faces:[]}};
+    const H=2.4,full=(a,b,c,d)=>wb(a,b,c,d,0,H,'w');
+    const pc=[[0,0],[4.6,0],[4.6,0.4],[5,0.4],[5,4],[0,4]],th=30*Math.PI/180,bx=(cx,cz,w,d,h)=>{const u=[Math.cos(th),Math.sin(th)],n=[-u[1],u[0]],q=(a,b,y)=>[cx+u[0]*a+n[0]*b,y,cz+u[1]*a+n[1]*b];
+      return {name:'proxy-1',material:'proxy',vertices:[q(-w/2,-d/2,0),q(w/2,-d/2,0),q(w/2,-d/2,h),q(-w/2,-d/2,h),q(-w/2,d/2,0),q(w/2,d/2,0),q(w/2,d/2,h),q(-w/2,d/2,h)],faces:[]}};
+    const scene={schema:'openplan3d-render-scene',coordinates:'arkit-metres-y-up',version:1,meshes:[
+      full(0,0,1,0),wb(1,0,1.9,0,2.0,H),full(1.9,0,4.6,0),full(4.6,0,4.6,0.4),full(4.6,0.4,5,0.4),
+      full(5,0.4,5,1.5),wb(5,1.5,5,3,0,0.9),wb(5,1.5,5,3,2.1,H),full(5,3,5,4),full(5,4,0,4),full(0,4,0,0),
+      full(2.5,0,2.5,1.5),wb(2.5,1.5,2.5,2.3,2.0,H),full(2.5,2.3,2.5,4),bx(1.2,3.0,1.0,0.5,0.8),
+      {name:'floor',material:'floor',vertices:[...pc.map(([x,z])=>[x,0,z]),...pc.map(([x,z])=>[x,-0.1,z])],faces:[]}]};
+    const Sc=CADIN.fromScene(scene),r=CADIN.fromRP(scene,{ext:200}),P=r.plan||{},O=P.openings||[],iw=(P.walls||[]).filter(w=>!w.virt&&!w.outer),ob=(P.objs||[])[0]||{};
+    ok(!Sc.err&&Sc.doors.length===2&&Sc.windows.length===1&&Sc.objects.length===1&&Sc.floors.length===1,'場景檔：不滿高的牆段還原成 2 門 1 窗，家具 1 件、地板 1 塊');
+    ok(!r.err&&P.FW===5120&&P.FD===4120&&P.RH===2400&&!r.info.dup,'外框＝中心線 5×4 m 加半個牆厚（外牆面 5.12×4.12 m），天花板 2.4 m，不會誤判成重複掃描');
+    ok((P.walls||[]).every(w=>w.virt||+w.t<=130),'40 cm 凹口不會被配成 40 cm 厚的假牆（每道牆都是掃到的 12 cm）');
+    ok(iw.some(w=>w.x1===w.x2&&Math.abs(w.x1-2560)<=5),'中間的隔間牆在 x＝2.56 m（外牆面起算）');
+    ok(O.some(o=>o.k==='door'&&o.wall==='N'&&o.w===900&&o.h===2000)&&O.some(o=>o.k==='door'&&o.w===800&&o.h===2000&&o.wall!=='N'),'只剩過梁的牆段＝門（北牆 90×200、隔間 80×200）');
+    ok(O.some(o=>o.k==='win'&&o.wall==='E'&&o.w===1500&&o.h===1200&&o.sill===900),'窗台矮牆＋過梁＝窗 150×120、窗台 90');
+    ok(P.labels.filter(l=>l.type!=='void').length===2,'隔間把它分成兩個空間');
+    ok(P.objs.length===1&&ob.k==='scanobj'&&Math.abs(Math.max(ob.w,ob.d)-1000)<=20&&Math.abs(Math.min(ob.w,ob.d)-500)<=20&&ob.h===800,'掃到的方塊家具照大小擺成「掃描到的物件」');
+    ok(CADIN.fromRP({schema:'openplan3d-render-scene',meshes:[]}).err&&CADIN.fromRP({meshes:[{material:'wall',vertices:'壞掉'}]}).err,'場景檔沒有牆、頂點壞掉：回清楚的錯誤')}
   ok(['A-WALL-EXTR:wall','A-WALL-PATT:skip','A-DOOR-SWNG:door','A-GLAZ:window','Floor:floor','A-ANNO-TTLB:skip','0:other','窗:window','Furniture:skip'].every(x=>{const [l,r]=x.split(':');return CADIN.roleOf(l)===r}),'圖層名稱判斷用途')}
 // DAE（COLLADA 1.4.1）寫出：結構、參照、數量、名稱合法性
 {const sq={c:'#C8955E',mat:'木地板',p:[0,0,0,1,0,0,1,0,1,0,0,1],n:[0,1,0,0,1,0,0,1,0,0,1,0],i:[0,1,2,0,2,3]};
@@ -387,5 +409,26 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(mg.list.find(s=>s.id==='a').note==='新'&&mg.list.find(s=>s.id==='b').note===''&&loc[0].note==='','較新的覆蓋、較舊的略過、不改到原陣列');
   ok(mg.changed.map(s=>s.id).join()==='a,c,d','只回報要寫入的設備');
   ok(RA.K.st==='radio:st:'&&RA.K.cfg==='radio:cfg'&&!'photo:'.startsWith(RA.K.st),'key 前綴不和照片、案場衝突');
+  /* 會勘紀錄 */
+  const sv=RA.cleanStation({sv:{date:'2026-12-21',host:'二樓值班臺旁',floors:'4',fh:'3.2',feed:'沿樓梯間\r\n上頂樓',gnd:'<b>x</b>',wifi:'x'.repeat(200),bogus:1}},'v').sv;
+  ok(sv.date==='2026-12-21'&&sv.host==='二樓值班臺旁'&&sv.floors===4&&sv.fh===3.2&&sv.feed==='沿樓梯間\n上頂樓'&&sv.wifi.length===80&&!('bogus' in sv),'會勘欄位：數字轉型、多行保留換行、限長、不收未知欄位');
+  ok(RA.cleanStation({sv:{floors:-1,fh:'abc',date:'2026-02-30'}},'v').sv.floors===null&&RA.cleanStation({sv:{fh:'abc'}},'v').sv.fh===null&&RA.cleanStation({sv:{date:'2026-02-30'}},'v').sv.date==='','會勘欄位：負數、看不懂、不存在的日期 → 空白');
+  ok(RA.cleanStation({sv:'壞掉'},'v').sv.host===''&&RA.blank('q').sv.floors===null,'舊資料沒有會勘欄位：補空白');
+  ok(RA.rise({floors:4,fh:3.2})===12.8&&RA.rise({floors:4,fh:null})===null&&RA.rise(null)===null,'饋線垂直段＝樓層數 × 樓高，缺一個就不估');
+}
+// 配線：清洗、長度、材料清單
+{let n=0;const nid=()=>'r'+(++n),B={x0:0,y0:0,x1:10000,y1:8000};
+  const L=RT.clean([{k:'feed',pts:[[0,0],[3000,0],[3000,4000],[3000,4000],[99999,4000]],up:12.8,ext:6},{k:'pwr',pts:[[100,100],[1100,100]],via:'壞',upVia:'pvc'},
+    {k:'gnd',pts:[[0,0],[0,2000]],up:'12.8',ext:2,via:'none'},{k:'蛇'},null,{k:'lan',id:'<x>',pts:'x',spec:'Cat6\u0007',note:'a'.repeat(300)}],B,nid);
+  ok(L.length===4&&L[0].pts.length===4&&L[0].pts[3][0]===10000&&L[0].pts[3][1]===4000,'不認得的種類丟掉、重複點合併、點夾回外框內');
+  ok(L[1].via==='tray'&&L[1].upVia==='pvc'&&L[2].up===12.8&&L[3].id!=='<x>'&&/^r\d+$/.test(L[3].id)&&L[3].pts.length===0&&L[3].spec==='Cat6'&&L[3].note.length===120,'管槽白名單、數字轉型、id 不合法換新、文字去控制字元與限長');
+  const f=RT.len(L[0]);ok(f.plan===14&&f.tot===32.8&&f.buy===37,'長度：平面 3+4+7 m＋垂直 12.8＋延伸 6 ＝ 32.8 m，採購含一成餘裕進位 37 m');
+  const Bm=RT.bom(L),g=nm=>Bm.find(b=>b.name===nm)||{};
+  ok(g('同軸饋線').n===37&&g('電源線（專用迴路）').n===2&&g('接地線').n===19&&!Bm.some(b=>b.name==='網路線'),'線材依種類合計；沒畫路線的網路線不列');
+  ok(g('室內線槽').n===Math.ceil((14+1)*1.1)&&g('戶外 PVC 管').n===Math.ceil((12.8+6+12.8+2)*1.1),'線槽＝平面段（via 室內）、PVC＝垂直＋延伸段；選「不另加」的不算');
+  ok(g('同軸避雷器').n===1&&g('N 型接頭').n===2,'每條饋線配 1 組避雷器、2 個 N 型接頭');
+  ok(RT.toWork(L).every(w=>w.cat==='無線電'&&WK.find(w.name)&&WK.find(w.name).unit===w.unit),'轉成工項：品名與單位都在工項庫「無線電」類');
+  ok(RT.clean(Array(80).fill({k:'pwr',pts:[[0,0],[1,1]]}),B,nid).length===RT.MAXR&&RT.clean([{k:'pwr',pts:Array.from({length:500},(_,i)=>[i,i])}],B,nid)[0].pts.length===RT.MAXP,'路線數與點數有上限');
+  ok(RT.clean('壞掉',B,nid).length===0&&RT.make('feed','z',[[0,0],[100,0]]).id==='z','壞資料回空陣列；make 建新路線');
 }
 console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0);

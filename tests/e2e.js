@@ -39,6 +39,8 @@ const kv=(pg,prefix='')=>pg.evaluate(p=>new Promise((res,rej)=>{const r=indexedD
 async function download(pg,click){const [d]=await Promise.all([pg.waitForEvent('download'),click()]);return {name:d.suggestedFilename(),buf:fs.readFileSync(await d.path())}}
 /* 改欄位並觸發 change（模擬離開欄位） */
 async function setField(pg,sel,v){await pg.fill(sel,String(v));await pg.$eval(sel,e=>e.dispatchEvent(new Event('change',{bubbles:true})))}
+/* 固定臺入口藏在標題：2.5 秒內連點 5 下才打開／關閉 */
+async function radioOn(pg){for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.waitForSelector('[data-act="homeMode"]')}
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQKADxFP8F5DU6vAAAAAElFTkSuQmCC','base64');
 
 async function main(){
@@ -60,7 +62,7 @@ async function main(){
     ok(JSON.stringify(after.projects)===JSON.stringify(before.projects),'新版開舊資料：projects 一個字都沒變');
     ok(Object.keys(before).filter(k=>k.startsWith('photo:')).every(k=>after[k]===before[k]),'新版開舊資料：照片完全一樣');
     ok(Object.keys(before.settings||{}).every(k=>JSON.stringify(after.settings&&after.settings[k])===JSON.stringify(before.settings[k])),'新版開舊資料：原有設定不變');
-    await pg.click('[data-act="homeMode"][data-m="radio"]');await pg.click('[data-act="newStation"]');await sleep(600);
+    await radioOn(pg);await pg.click('[data-act="newStation"]');await sleep(600);
     ok(Object.keys(await kv(pg,'radio:st:')).length===1,'新版建立一臺固定臺');
     oldHtml=old;await pg.reload();await pg.waitForSelector('main');await sleep(300);
     ok(await pg.isVisible('text=王先生')&&!(await pg.isVisible('text=這個瀏覽器無法儲存資料')),'退回舊版：門窗資料照常、資料庫正常開啟');
@@ -85,7 +87,7 @@ async function main(){
 
   // ===== 3. 固定臺設備清冊 =====
   {const ctx=await newCtx(browser);let pg=await open(ctx,URL0);
-    await pg.click('[data-act="homeMode"][data-m="radio"]');
+    await radioOn(pg);
     ok(await pg.isVisible('text=請從主畫面開啟'),'用瀏覽器分頁開：顯示加入主畫面警告');
     ok(await pg.isVisible('text=還沒有固定臺'),'空清單說明');
     await pg.click('[data-act="newStation"]');
@@ -140,7 +142,7 @@ async function main(){
     const bk=await download(pg,()=>pg.click('main [data-act="backupAll"]'));const B=JSON.parse(bk.buf.toString());
     ok(/全部備份/.test(bk.name)&&B.app==='mw-measure'&&B.v===3&&B.radio.stations.length===4&&B.radio.cfg.units.length>=1&&Array.isArray(B.projects),'全部備份含固定臺（v3）');
     await pg.evaluate(()=>new Promise(r=>{const q=indexedDB.open('mw-measure',1);q.onsuccess=()=>{const tx=q.result.transaction('kv','readwrite');tx.objectStore('kv').clear();tx.oncomplete=()=>{q.result.close();r()}}}));
-    await pg.reload();await pg.waitForSelector('main');await pg.click('[data-act="homeMode"][data-m="radio"]');ok(await pg.isVisible('text=還沒有固定臺'),'清空後沒有設備');
+    await pg.reload();await pg.waitForSelector('main');await radioOn(pg);ok(await pg.isVisible('text=還沒有固定臺'),'清空後沒有設備');
     await pg.click('[data-act="settings"]');await pg.setInputFiles('#importIn',{name:'b.json',mimeType:'application/json',buffer:bk.buf});await sleep(300);
     ok(/固定臺新增 4、更新 0 臺/.test(await toast(pg)),'還原：固定臺 4 臺');
     const back=await kv(pg,'radio:');ok(Object.keys(back).filter(k=>k.startsWith('radio:st:')).length===4&&JSON.stringify(B.radio.stations.map(x=>x.id).sort())===JSON.stringify(Object.values(back).filter(x=>x.code).map(x=>x.id).sort()),'還原後設備逐筆一致');
@@ -160,7 +162,7 @@ async function main(){
 
   // ===== 5. 門窗回歸 =====
   {const ctx=await newCtx(browser);const pg=await open(ctx,URL0);
-    ok(await pg.isVisible('[data-act="homeMode"][data-m="proj"].on'),'預設停在門窗案場');
+    ok(!(await pg.$('[data-act="homeMode"]'))&&await pg.isVisible('[data-act="newProject"]'),'預設只有門窗案場、看不到固定臺分頁');
     await pg.click('[data-act="newProject"]');await pg.fill('[data-pf="name"]','李小姐');await pg.click('[data-act="addItem"][data-t="slide"]');
     await setField(pg,'[data-f="W"]','200');await setField(pg,'[data-f="H"]','150');await pg.click('[data-act="toProject"]');
     ok(await pg.isVisible('.tot b:has-text("32.7")'),'橫拉窗 200×150 cm = 32.7 才');
@@ -168,8 +170,55 @@ async function main(){
     if(JSPDF){const pdf=await download(pg,()=>pg.click('[data-act="pdf"]'));ok(pdf.buf.slice(0,5).toString()==='%PDF-'&&pdf.buf.length>20000,'PDF 匯出')}else skip('沒有設定 JSPDF，不測 PDF');
     const one=await download(pg,()=>pg.click('[data-act="backupOne"]'));const O=JSON.parse(one.buf.toString());
     ok(O.projects.length===1&&O.radio===undefined&&O.settings===undefined&&/李小姐/.test(one.name),'單一案場備份不含固定臺與設定');
-    await pg.click('[data-act="home"]');await pg.click('[data-act="homeMode"][data-m="radio"]');await pg.click('[data-act="homeMode"][data-m="proj"]');
+    await pg.click('[data-act="home"]');await radioOn(pg);await pg.click('[data-act="homeMode"][data-m="proj"]');
     ok(await pg.isVisible('text=李小姐'),'切換首頁後案場還在');
+    await ctx.close()}
+
+  // ===== 6. 固定臺會勘：隱藏入口、會勘照片、掃描場景檔匯入、配線與材料、刪除連動 =====
+  {const ctx=await newCtx(browser);const pg=await open(ctx,URL0);
+    ok(!(await pg.$('[data-act="homeMode"]')),'預設看不到固定臺');
+    for(let i=0;i<4;i++)await pg.click('[data-act="logo"]');ok(!(await pg.$('[data-act="homeMode"]')),'點 4 下不會打開');
+    await pg.click('[data-act="logo"]');await pg.waitForSelector('[data-act="newStation"]');ok(/已開啟/.test(await toast(pg)),'點第 5 下打開，直接到固定臺首頁');
+    await pg.click('[data-act="newStation"]');ok(await pg.isVisible('text=會勘（安裝規劃）')&&await pg.isVisible('[data-act="svPlan"]'),'固定臺頁有會勘區');
+    await pg.setInputFiles('#stPhotoIn',{name:'s.png',mimeType:'image/png',buffer:PNG});await pg.waitForSelector('[data-act="stPhoto"] img[src^="data:image"]');
+    await sleep(600);let D=await kv(pg);const sid=Object.values(D).find(x=>x&&x.code==='APX6500-001').id,sp=(D.projects||[]).find(p=>p.radio===sid);
+    ok(sp&&sp.photos.length===1&&D['photo:'+sp.photos[0]],'會勘照片存在連結的會勘案場裡');
+    await setField(pg,'[data-rs="sv.floors"]','4');await setField(pg,'[data-rs="sv.fh"]','3.2');ok(await pg.isVisible('text=12.8 m'),'樓層數 × 樓高 → 饋線垂直段 12.8 m');
+    await setField(pg,'[data-rs="sv.host"]','二樓值班臺旁');await sleep(600);ok(Object.values(await kv(pg,'radio:st:'))[0].sv.host==='二樓值班臺旁','會勘紀錄存檔');
+    await pg.click('[data-act="home"]');await pg.click('[data-act="homeMode"][data-m="proj"]');ok(await pg.isVisible('text=還沒有案場'),'會勘案場不出現在門窗案場清單');
+    await pg.click('[data-act="homeMode"][data-m="radio"]');await pg.click('[data-act="openStation"]');
+    /* 合成場景檔：5×4 m（中心線）、牆厚 12 cm，北牆一樘門（只剩過梁）、東牆一樘窗（窗台＋過梁） */
+    const T=0.12,H=2.4,wb=(x1,z1,x2,z2,y0,y1)=>{const L=Math.hypot(x2-x1,z2-z1),u=[(x2-x1)/L,(z2-z1)/L],n=[-u[1],u[0]],p=(x,z,y,k)=>[x-n[0]*T/2+n[0]*T*k,y,z-n[1]*T/2+n[1]*T*k];
+      return {material:'wall',vertices:[p(x1,z1,y0,0),p(x2,z2,y0,0),p(x2,z2,y1,0),p(x1,z1,y1,0),p(x1,z1,y0,1),p(x2,z2,y0,1),p(x2,z2,y1,1),p(x1,z1,y1,1)]}};
+    const sc={schema:'openplan3d-render-scene',meshes:[wb(0,0,1,0,0,H),wb(1,0,1.9,0,2,H),wb(1.9,0,5,0,0,H),wb(5,0,5,1.5,0,H),wb(5,1.5,5,3,0,0.9),wb(5,1.5,5,3,2.1,H),wb(5,3,5,4,0,H),wb(5,4,0,4,0,H),wb(0,4,0,0,0,H),
+      {material:'floor',vertices:[[0,0,0],[5,0,0],[5,0,4],[0,0,4]]}]};
+    await pg.click('[data-act="svPlan"]');await pg.setInputFiles('#dxfIn',{name:'floor-0-scene.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(sc))});
+    await pg.waitForSelector('[data-act="dxfUse"]');ok(await pg.isVisible('text=門窗 2 樘'),'場景檔匯入預覽：門窗 2 樘');await pg.click('[data-act="dxfUse"]');await pg.waitForSelector('#fcan svg');
+    /* 搜尋家具後第一下就要點得到（以前離開搜尋框會重畫清單，那一下落空） */
+    await pg.click('details[data-sec="fcat"] summary');await pg.fill('#catQ','無線電主機');await sleep(100);await pg.click('[data-act="fAdd"][data-k="rhost"]',{timeout:3000}).catch(()=>{});await sleep(600);
+    ok(((await kv(pg)).projects.find(p=>p.radio===sid).items.find(i=>i.type==='floor').p.objs||[]).some(o=>o.k==='rhost'),'搜尋後第一下就加入「無線電主機＋電源供應器」');
+    await pg.click('[data-act="fTool"][data-v="route"]');ok(await pg.isVisible('text=畫配線'),'配線工具：先選種類');
+    const tapW=async(x,y)=>{await pg.$eval('#fcan',e=>e.scrollIntoView({block:'center'}));const [cx,cy]=await pg.$eval('#fcan svg',(sv,[x,y])=>{const m=sv.getScreenCTM(),q=sv.createSVGPoint();q.x=x;q.y=y;const r=q.matrixTransform(m);return [r.x,r.y]},[x,y]);await pg.mouse.click(cx,cy);await sleep(80)};
+    await tapW(800,800);await tapW(820,3000);await tapW(3000,3020);await pg.click('[data-act="fAct"][data-v="rtDone"]');await sleep(600);
+    D=await kv(pg);let fi=D.projects.find(p=>p.radio===sid).items.find(i=>i.type==='floor'),r=(fi.p.routes||[])[0]||{};
+    ok(fi.p.routes.length===1&&r.k==='feed'&&r.pts.length===3&&r.up===12.8&&r.pts[1][0]===r.pts[0][0]&&r.pts[2][1]===r.pts[1][1],'畫出一條饋線：3 點、自動水平垂直、垂直段帶入 12.8 m');
+    ok(await pg.$$eval('#fcan svg text',ts=>ts.some(t=>/^饋線 \d/.test(t.textContent))),'平面圖上標出饋線長度');
+    await pg.click('[data-act="fTool"][data-v="route"]');await pg.click('[data-act="rtKind"][data-v="gnd"]');await tapW(800,800);await pg.click('[data-act="fAct"][data-v="rtDone"]');await sleep(500);
+    ok((await kv(pg)).projects.find(p=>p.radio===sid).items.find(i=>i.type==='floor').p.routes.length===1&&/至少要點兩個點/.test(await toast(pg)),'只點一下就完成：不留下空路線');
+    await pg.click('[data-act="fTool"][data-v="sel"]');
+    const dx=await download(pg,()=>pg.click('[data-act="dxfOne"]'));ok(/T-COMM-FEED|RT_FEED/.test(dx.buf.toString()),'DXF 匯出含配線圖層');
+    ok(await pg.$eval('details[data-sec="froute"]',e=>e.open),'有配線時「配線與材料」自動展開');ok(await pg.isVisible('#frt td:has-text("同軸饋線")')&&await pg.isVisible('#frt td:has-text("同軸避雷器")'),'材料清單：饋線、避雷器');
+    await pg.click('[data-act="fAct"][data-v="rtWork"]');await sleep(600);ok(/新增 \d+ 項、更新 0 項/.test(await toast(pg)),'材料加入報價工項');
+    await pg.click('[data-act="fAct"][data-v="rtWork"]');await sleep(600);ok(/新增 0 項、更新 \d+ 項/.test(await toast(pg)),'再按一次只更新數量，不重複新增');
+    D=await kv(pg);const wk=D.projects.find(p=>p.radio===sid).items.filter(i=>i.type==='work');ok(wk.length>=5&&wk.every(i=>i.p.cat==='無線電')&&wk.find(i=>i.p.name==='同軸饋線').p.n>0,'工項：無線電類、數量正確');
+    await pg.click('[data-act="toProject"]');ok(await pg.isVisible('[data-act="openStation"]:has-text("固定臺")'),'會勘案場的返回鍵回到固定臺');
+    await pg.click('[data-act="openStation"]');ok(await pg.isVisible('td:has-text("同軸饋線")'),'固定臺頁顯示配線材料');
+    await pg.click('[data-act="home"]');
+    for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await sleep(200);ok(!(await pg.$('[data-act="homeMode"]'))&&Object.keys(await kv(pg,'radio:st:')).length===1,'再點 5 下隱藏：資料還在');
+    for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.click('[data-act="openStation"]');
+    await pg.click('[data-act="stDel"]');await pg.fill('#askIn','APX6500-001');await pg.click('[data-r="1"]');await sleep(700);D=await kv(pg);
+    ok(!D.projects.some(p=>p.radio===sid)&&!Object.keys(D).some(k=>k.startsWith('photo:'))&&!Object.keys(D).some(k=>k.startsWith('radio:st:')),'刪除固定臺：連會勘案場與照片一起刪');
+    if(SHOTS)await pg.screenshot({path:path.join(SHOTS,'survey-home.png')});
     await ctx.close()}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
