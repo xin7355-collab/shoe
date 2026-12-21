@@ -668,7 +668,7 @@ const WORK=(()=>{
     ['廚具衛浴',[['一字型廚具（含檯面）','尺'],['L 型廚具（含檯面）','尺'],['抽油煙機＋瓦斯爐安裝','組'],['馬桶','組'],['面盆浴櫃','組'],['淋浴龍頭組','組'],['熱水器安裝','台']]],
     ['燈具',[['崁燈','盞'],['吸頂燈','盞'],['軌道燈','盞'],['LED 燈條（間接照明）','m']]],
     ['門窗雜項',[['紗窗更換','才'],['紗門','樘'],['防盜格子窗','才'],['雨遮','m'],['窗台矽利康重打','式']]],
-    ['無線電',[['同軸饋線','m'],['電源線（專用迴路）','m'],['接地線','m'],['網路線','m'],['室內線槽','m'],['戶外 PVC 管','m'],['同軸避雷器','組'],['N 型接頭','個'],
+    ['無線電',[['同軸饋線','m'],['電源線（專用迴路）','m'],['接地線','m'],['網路線','m'],['室內線槽','m'],['線槽轉角','個'],['戶外 PVC 管','m'],['PVC 彎頭','個'],['同軸避雷器','組'],['N 型接頭','個'],
       ['天線支架（女兒牆）','組'],['無線電專用插座','口'],['接地銅排','組'],['穿牆／穿樓板防水處理','式'],['無線電主機定位安裝','台']]],
     ['清潔',[['完工細部清潔','坪'],['施工中粗清','式']]],
     ['設計監工',[['平面配置設計','坪'],['3D 效果圖','張'],['工程管理費','式']]]];
@@ -1670,12 +1670,19 @@ const RADIO=(()=>{
     return {list,changed,add,upd,skip,dup}}
   return {K,MODEL,TPLS,KINDS,BAT_TYPES,ANT_TYPES,F,num,parse,parseMHz,cleanFreq,blank,cleanStation,codeKey,dupCode,dupSn,nextCode,
     cleanUnit,unitKey,unitLabel,mergeUnits,cleanCfg,units,opts,renameUnit,group,search,ageText,mergeStations,rise}})();
-/* 配線（會勘平面圖上的饋線、電源線、接地線、網路線）：路線是平面上的折線（mm，跟 FLOOR 同座標），
+/* 配線與槽管（會勘平面圖上的饋線、電源線、接地線、網路線，以及裝這些線的室內線槽、戶外 PVC 管）：
+ * 兩者放同一份清單 p.routes，用種類 k 分（K＝線、D＝槽管）。路線是平面上的折線（mm，跟 FLOOR 同座標），
  * 再加上平面圖畫不出來的垂直段（上頂樓）與頂樓／戶外延伸段（公尺）。這裡只算長度與材料，畫圖在畫面端。 */
 const ROUTE=(()=>{
   const K={feed:{n:'饋線（同軸）',cable:'同軸饋線',via:'tray',upVia:'pvc'},pwr:{n:'電源線（專用迴路）',cable:'電源線（專用迴路）',via:'tray',upVia:'none'},
     gnd:{n:'接地線',cable:'接地線',via:'tray',upVia:'pvc'},lan:{n:'網路線（WiFi）',cable:'網路線',via:'tray',upVia:'none'}};
   const VIA={tray:'室內線槽',pvc:'戶外 PVC 管',none:'不另加管槽'};
+  /* 槽管：規格「寬×高」或管徑（mm）決定圖上與 3D 的粗細；z＝預設離地高度（m） */
+  const D={tray:{n:'室內線槽',s:'線槽',bend:'線槽轉角',sizes:['40×25','60×40','80×40','100×50','100×100'],def:'60×40',z:2.4},
+    pvc:{n:'戶外 PVC 管',s:'PVC 管',bend:'PVC 彎頭',sizes:['16 mm','20 mm','28 mm','35 mm','41 mm','52 mm'],def:'28 mm',z:0.3}};
+  const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k),isDuct=r=>has(D,r&&r.k),name=k=>has(K,k)?K[k].n:has(D,k)?D[k].n:'';
+  /* 戶外管線會走在外牆外側，所以可以畫到外框外 3 公尺 */
+  const area=(W,H)=>({x0:-3000,y0:-3000,x1:W+3000,y1:H+3000});
   /* 線材與管槽都多抓 10%：轉角、接頭、預留彎，現場常常不夠 */
   const SLACK=1.1,MAXR=50,MAXP=200;
   const ID=/^[A-Za-z0-9_-]{1,40}$/;
@@ -1683,12 +1690,35 @@ const ROUTE=(()=>{
   const m1=(v,hi)=>{const x=+v;return Number.isFinite(x)&&x>0?Math.min(hi,Math.round(x*10)/10):0};
   /* 匯入的備份不可信：只留已知欄位、點夾在外框內、數量設上限 */
   function clean(list,B,newId){const out=[];B=B||{x0:0,y0:0,x1:1e6,y1:1e6};
-    for(const r of Array.isArray(list)?list:[]){if(out.length>=MAXR)break;if(!r||typeof r!=='object'||!K[r.k])continue;
+    for(const r of Array.isArray(list)?list:[]){if(out.length>=MAXR)break;if(!r||typeof r!=='object'||!has(K,r.k)&&!has(D,r.k))continue;
       const pts=[];for(const q of Array.isArray(r.pts)?r.pts:[]){if(pts.length>=MAXP)break;if(!Array.isArray(q))continue;const x=+q[0],y=+q[1];if(!Number.isFinite(x)||!Number.isFinite(y))continue;
         const p=[Math.round(Math.min(B.x1,Math.max(B.x0,x))),Math.round(Math.min(B.y1,Math.max(B.y0,y)))],l=pts[pts.length-1];if(l&&l[0]===p[0]&&l[1]===p[1])continue;pts.push(p)}
-      out.push({id:typeof r.id==='string'&&ID.test(r.id)?r.id:newId(),k:r.k,via:VIA[r.via]?r.via:K[r.k].via,upVia:VIA[r.upVia]?r.upVia:K[r.k].upVia,
-        pts,up:m1(r.up,500),ext:m1(r.ext,2000),spec:S(r.spec,40),note:S(r.note,120)})}
+      const dk=D[r.k],q={id:typeof r.id==='string'&&ID.test(r.id)?r.id:newId(),k:r.k,via:dk?r.k:has(VIA,r.via)?r.via:K[r.k].via,upVia:dk?r.k:has(VIA,r.upVia)?r.upVia:K[r.k].upVia,
+        pts,up:m1(r.up,500),ext:m1(r.ext,2000),spec:S(r.spec,40),note:S(r.note,120)};
+      if(dk){const z=r.z===''||r.z==null?NaN:+r.z;q.z=Number.isFinite(z)&&z>=0?Math.min(20,Math.round(z*100)/100):dk.z}
+      out.push(q)}
     return out}
+  /* 規格文字 → 寬、高（mm）。看不懂就用預設規格，圖上才不會畫出 0 寬或超大的槽 */
+  function size(r){const f=t=>{const m=String(t).normalize('NFKC').match(/(\d+(?:\.\d+)?)\s*(?:mm|㎜)?\s*(?:[×xX*]\s*(\d+(?:\.\d+)?))?/);if(!m)return null;const w=+m[1],h=+(m[2]||m[1]);return w>=5&&w<=600&&h>=5&&h<=600?{w,h}:null};return f(r.spec)||f(D[r.k].def)}
+  /* 折線往兩側各推半個寬度 → 槽管的外形（轉角用斜接；折返的尖角改用直角，才不會噴出長刺） */
+  function band(pts,w){const P=[];for(const q of pts){const l=P[P.length-1];if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>1)P.push(q)}const n=P.length;if(n<2)return [];
+    const u=[];for(let i=1;i<n;i++){const L=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);u.push([(P[i][0]-P[i-1][0])/L,(P[i][1]-P[i-1][1])/L])}
+    const A=[],C=[];P.forEach((q,i)=>{const a=u[i-1]||u[i],b=u[i]||u[i-1],m=[-a[1]-b[1],a[0]+b[0]],l2=m[0]*m[0]+m[1]*m[1],k=l2<0.2?0:w/l2,o=k?[m[0]*k,m[1]*k]:[-a[1]*w/2,a[0]*w/2];A.push([q[0]+o[0],q[1]+o[1]]);C.push([q[0]-o[0],q[1]-o[1]])});
+    return [...A,...C.reverse()].map(q=>[Math.round(q[0]*10)/10,Math.round(q[1]*10)/10])}
+  const segD=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy,t=L2?Math.min(1,Math.max(0,((x-a[0])*dx+(y-a[1])*dy)/L2)):0;return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)};
+  const dist=(r,x,y)=>{let d=Infinity;for(let i=1;i<r.pts.length;i++)d=Math.min(d,segD(x,y,r.pts[i-1],r.pts[i]));return d};
+  /* 這條線有多長（m）貼著這些槽管走：每 10 公分取一點、離槽管中心 25 公分內就算（線常貼牆中心畫、槽貼牆面畫）。
+     取樣點有上限，匯入的怪檔案也不會算到當掉 */
+  function along(r,ducts){if(!ducts.length)return 0;const tot=planM(r)*1000,st=Math.max(100,tot/4000);let n=0,hit=0;
+    for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.round(L/st));for(let j=0;j<m;j++){const t=(j+0.5)/m,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;n+=L/m;if(ducts.some(d=>dist(d,x,y)<=250))hit+=L/m}}
+    return hit/1000}
+  /* 走在這段槽管裡的線：只是橫越過去的不算（要沿著走 80 公分以上，短槽則要六成以上） */
+  function inside(list,d){const need=Math.min(0.8,planM(d)*0.6);return (list||[]).filter(r=>!isDuct(r)&&r.via===d.k&&along(r,[d])>=need-1e-6)}
+  /* 電源線跟訊號線（饋線、網路線）同一個槽：容易干擾，提醒分開 */
+  const mixed=L=>L.some(r=>r.k==='pwr')&&L.some(r=>r.k==='feed'||r.k==='lan');
+  /* 線設定要走線槽／PVC 管、平面圖上卻沒有畫到槽管的長度（m）；完全沒畫槽管時不算（那時材料是用線的長度估） */
+  function missing(list){const o={};for(const v of Object.keys(D)){const ds=(list||[]).filter(r=>r.k===v&&r.pts.length>1);if(!ds.length)continue;
+      const m=(list||[]).filter(r=>!isDuct(r)&&r.via===v).reduce((a,r)=>a+planM(r)-along(r,ds),0);if(m>=0.5)o[v]=Math.round(m*10)/10}return o}
   function make(k,id,pts,o){return clean([{id,k,pts,...(o||{})}],null,()=>id)[0]||null}
   /* 方向鍵微調：vi 沒給＝整條平移（形狀不變，碰到外框就停）；給了＝只移那個轉折點，
      跟它同一段水平（垂直）線上的點一起上下（左右）移，線才不會變斜 */
@@ -1701,18 +1731,27 @@ const ROUTE=(()=>{
   const planM=r=>{let L=0;for(let i=1;i<r.pts.length;i++)L+=Math.hypot(r.pts[i][0]-r.pts[i-1][0],r.pts[i][1]-r.pts[i-1][1]);return L/1000};
   /* 長度（公尺）：平面段＋垂直段＋延伸段；buy＝含 10% 餘裕、無條件進位 */
   function len(r){const plan=planM(r),tot=plan+r.up+r.ext;return {plan:Math.round(plan*10)/10,up:r.up,ext:r.ext,tot:Math.round(tot*10)/10,buy:Math.ceil(tot*SLACK-1e-9)}}
-  /* 材料清單：線材依種類＋規格合計；管槽依「平面段用 via、垂直＋延伸段用 upVia」分別加總；每條饋線配 1 組避雷器、2 個 N 型接頭 */
-  function bom(list){const cab=new Map(),pipe={tray:0,pvc:0};let feeds=0;
-    for(const r of list||[]){const L=len(r);if(!(L.tot>0))continue;const key=r.k+'\u0001'+r.spec;
-      if(!cab.has(key))cab.set(key,{k:r.k,spec:r.spec,m:0,n:0});const c=cab.get(key);c.m+=L.tot;c.n++;
+  /* 材料清單：線材依種類＋規格合計；每條饋線配 1 組避雷器、2 個 N 型接頭。
+     槽管：有畫就以畫的為準（幾條線共用一段槽只算一次），沒畫才用「平面段走 via、垂直＋延伸段走 upVia」的線長估 */
+  function bom(list){const cab=new Map(),dk=new Map(),pipe={tray:0,pvc:0},out=[];let feeds=0;const r1=v=>Math.round(v*10)/10,up=v=>Math.ceil(v*SLACK-1e-9);
+    for(const r of list||[]){const L=len(r);if(!(L.tot>0))continue;const M=isDuct(r)?dk:cab,key=r.k+'\u0001'+r.spec;
+      if(!M.has(key))M.set(key,{k:r.k,spec:r.spec,m:0,n:0,b:0});const c=M.get(key);c.m+=L.tot;c.n++;
+      if(isDuct(r)){c.b+=bends(r);continue}
       if(r.via!=='none')pipe[r.via]+=L.plan;if(r.upVia!=='none')pipe[r.upVia]+=L.up+L.ext;if(r.k==='feed')feeds++}
-    const out=[];for(const k of Object.keys(K))for(const c of cab.values())if(c.k===k)out.push({name:K[k].cable,spec:c.spec,unit:'m',n:Math.ceil(c.m*SLACK-1e-9),note:`${c.n} 條、實長 ${Math.round(c.m*10)/10} m`});
-    for(const v of ['tray','pvc'])if(pipe[v]>0)out.push({name:VIA[v],spec:'',unit:'m',n:Math.ceil(pipe[v]*SLACK-1e-9),note:`實長 ${Math.round(pipe[v]*10)/10} m`});
+    for(const k of Object.keys(K))for(const c of cab.values())if(c.k===k)out.push({name:K[k].cable,spec:c.spec,unit:'m',n:up(c.m),note:`${c.n} 條、實長 ${r1(c.m)} m`});
+    for(const v of Object.keys(D)){const L=[...dk.values()].filter(c=>c.k===v);
+      if(!L.length){if(pipe[v]>0)out.push({name:VIA[v],spec:'',unit:'m',n:up(pipe[v]),note:`用線長估、實長 ${r1(pipe[v])} m`});continue}
+      for(const c of L){out.push({name:VIA[v],spec:c.spec,unit:'m',n:up(c.m),note:`畫了 ${c.n} 段、實長 ${r1(c.m)} m`});if(c.b)out.push({name:D[v].bend,spec:c.spec,unit:'個',n:c.b,note:'依圖上的轉折點'})}}
     if(feeds){out.push({name:'同軸避雷器',spec:'',unit:'組',n:feeds,note:'每條饋線 1 組'});out.push({name:'N 型接頭',spec:'',unit:'個',n:feeds*2,note:'每條饋線 2 個'})}
     return out}
-  /* 報價工項：同名的工項已經在案場裡就更新數量，不重複新增（呼叫端比對品名） */
+  /* 轉彎數：中間點方向真的有變才算（同方向繼續加點不算轉角） */
+  function bends(r){let n=0;for(let i=1;i<r.pts.length-1;i++){const [a,b,c]=[r.pts[i-1],r.pts[i],r.pts[i+1]],x=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(x)>1e3||(b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1])<0)n++}return n}
   const toWork=list=>bom(list).map(b=>({cat:'無線電',name:b.name,spec:[b.spec,b.note].filter(Boolean).join('；'),unit:b.unit,n:b.n}));
-  return {K,VIA,SLACK,MAXR,MAXP,clean,make,move,len,bom,toWork}})();
+  /* 哪個舊工項要更新：同品名而且規格相同的優先，剩下的依序對同品名的；同一個舊工項只能被用一次——
+     以前只比品名，兩種規格的線槽（或饋線）會互相蓋掉，報價少一筆 */
+  function pair(W,old){const used=new Set(),hit=Array(W.length).fill(null),sp=t=>String(t||'').split('；')[0];
+    for(const same of [true,false])W.forEach((w,i)=>{if(hit[i])return;const o=old.find(x=>!used.has(x)&&x.name===w.name&&(!same||sp(x.spec)===sp(w.spec)));if(o){used.add(o);hit[i]=o}});return hit}
+  return {K,D,VIA,SLACK,MAXR,MAXP,isDuct,name,area,clean,make,move,len,size,band,dist,inside,mixed,missing,bends,bom,toWork,pair}})();
 /*@@PURE-END*/
 
 
@@ -1908,7 +1947,7 @@ function specText(it){const p=it.p,t=TYPES[it.type].n;
 /* ================= 圖面引擎（一份幾何，同時輸出 SVG / DXF） ================= */
 const FONT="'PingFang TC','Heiti TC','Noto Sans TC',sans-serif";
 const FILL={sash:'#F4F6F8',glass:'#E3F0F7',wall:'#CBD2D9',ink:'#1B2430',white:'#FFFFFF',hatch:'#FCEFC2',hole:'#FDE2E2',
-  fwall:'#C9D1DA',fwallI:'#A9B4C0',fsel:'#F6AD7B',fbg:'#FFFFFF',fobj:'#FFFFFF',fink:'#1B2430',fglass:'#E3F0F7',r_wood:'#FBF6EE',r_tile:'#EFF4F8',r_stone:'#F3F1EC',r_void:'#E9ECEF'};
+  fwall:'#C9D1DA',fwallI:'#A9B4C0',fsel:'#F6AD7B',ftray:'#DDE4EC',fpvc:'#F1E4CF',fbg:'#FFFFFF',fobj:'#FFFFFF',fink:'#1B2430',fglass:'#E3F0F7',r_wood:'#FBF6EE',r_tile:'#EFF4F8',r_stone:'#F3F1EC',r_void:'#E9ECEF'};
 const LS={FRAME:{s:'#1B2430',w:1,c:7},SASH:{s:'#1B2430',w:1,c:7},GLASS:{s:'#1B2430',w:.7,c:4},
   HIDDEN:{s:'#6B7785',w:1,dash:1,c:8},DIM:{s:'#0B7285',w:.75,c:3},TEXT:{s:'#1B2430',w:1,c:7},
   NOTE:{s:'#6B7785',w:1,c:8},WALL:{s:'#6B7785',w:.6,c:8},GRID:{s:'#5D6B7A',w:.6,c:8},GROUND:{s:'#6B7785',w:1.2,c:8},TITLE:{s:'#1B2430',w:1,c:7},OBS:{s:'#C0392B',w:1,c:1},HIT:{s:'none',w:1,c:7},GUTTER:{s:'#2B6CB0',w:2.2,c:5},
@@ -1919,12 +1958,13 @@ const LS={FRAME:{s:'#1B2430',w:1,c:7},SASH:{s:'#1B2430',w:1,c:7},GLASS:{s:'#1B24
   F_BED:{s:'#2F855A',w:.8,c:3},F_CAB:{s:'#6B46C1',w:.8,c:6},F_BATH:{s:'#0987A0',w:.8,c:4},F_KIT:{s:'#0987A0',w:.8,c:4},F_SEAT:{s:'#2F855A',w:.8,c:3},
   F_APP:{s:'#4A5568',w:.8,c:8},F_ELEC:{s:'#B7791F',w:.8,c:2},F_TXT:{s:'#4A5568',w:1,c:8},F_RADIO:{s:'#C2410C',w:.9,c:1},
   /* 配線：饋線紅、電源黃、接地綠（虛線）、網路藍（虛線），黑白列印也分得出來 */
-  RT_FEED:{s:'#C2410C',w:1.8,c:1},RT_PWR:{s:'#B7791F',w:1.5,c:2},RT_GND:{s:'#2F855A',w:1.5,dash:1,c:3},RT_LAN:{s:'#2B6CB0',w:1.3,dash:1,c:5}};
+  RT_FEED:{s:'#C2410C',w:1.8,c:1},RT_PWR:{s:'#B7791F',w:1.5,c:2},RT_GND:{s:'#2F855A',w:1.5,dash:1,c:3},RT_LAN:{s:'#2B6CB0',w:1.3,dash:1,c:5},
+  /* 槽管：畫成有寬度的灰色帶子，線疊在上面看得到 */RT_TRAY:{s:'#4A5568',w:1,c:8},RT_PVC:{s:'#8A6D3B',w:1,c:9}};
 /* 藍圖主題（深色畫布）：只換顏色，幾何與 DXF 完全共用 */
 const TH_DARK={bg:'#0D1B2E',s:{FWALL:'#DCE6F2',FWALLI:'#F5A524',FHATCH:'#7F95AE',FDOOR:'#F5A524',FARC:'#F5A524',FWIN:'#4DA3FF',FVIRT:'#5C7896',FROOM:'#F1F5FA',FAREA:'#8EC5FF',
   FGRID:'#15284A',FSEL:'#FF6B3D',F_BED:'#3DDC97',F_CAB:'#B57BFF',F_BATH:'#4FD1E8',F_KIT:'#4FD1E8',F_SEAT:'#3DDC97',F_APP:'#9FB3C8',F_ELEC:'#FFD166',F_TXT:'#9FB3C8',
-  FENTRY:'#FF8A3D',FVOID:'#2A3B52',DIM:'#D8E4F2',TEXT:'#F1F5FA',NOTE:'#9FB3C8',F_RADIO:'#FF8A65',RT_FEED:'#FF6B6B',RT_PWR:'#FFD166',RT_GND:'#3DDC97',RT_LAN:'#4DA3FF'},
-  f:{fwall:'#DCE6F2',fwallI:'#F5A524',fsel:'#C2410C',fbg:'#0D1B2E',fobj:'#0F2240',fink:'#3DDC97',fglass:'#12385A',r_wood:'#13243C',r_tile:'#102A3F',r_stone:'#1A2738',r_void:'#070F1A'}};
+  FENTRY:'#FF8A3D',FVOID:'#2A3B52',DIM:'#D8E4F2',TEXT:'#F1F5FA',NOTE:'#9FB3C8',F_RADIO:'#FF8A65',RT_FEED:'#FF6B6B',RT_PWR:'#FFD166',RT_GND:'#3DDC97',RT_LAN:'#4DA3FF',RT_TRAY:'#AFC3DA',RT_PVC:'#D9B38C'},
+  f:{fwall:'#DCE6F2',fwallI:'#F5A524',fsel:'#C2410C',ftray:'#34506F',fpvc:'#5A4630',fbg:'#0D1B2E',fobj:'#0F2240',fink:'#3DDC97',fglass:'#12385A',r_wood:'#13243C',r_tile:'#102A3F',r_stone:'#1A2738',r_void:'#070F1A'}};
 const tw=(s,size)=>{let w=0;for(const ch of String(s))w+=ch.charCodeAt(0)<128?0.56:1;return w*size};
 
 class Dw{
@@ -2089,7 +2129,7 @@ function dxfStr(s){return String(s).replace(/[^\x20-\x7e]/g,c=>{const cp=c.codeP
    門窗施工圖維持原圖層（FRAME、SASH…），不影響既有習慣 */
 const AIA={FWALL:'A-WALL-EXTR',FWALLI:'A-WALL-INTR',FHATCH:'A-WALL-PATT',WALL:'A-WALL',FRAME:'A-WALL-INTR',FDOOR:'A-DOOR',FARC:'A-DOOR-SWNG',FENTRY:'A-DOOR-IDEN',FWIN:'A-GLAZ',
   FVIRT:'A-AREA-BNDY',FROOM:'A-AREA-IDEN',FAREA:'A-AREA-IDEN',FVOID:'A-AREA-PATT',F_BED:'A-FURN',F_SEAT:'A-FURN',F_CAB:'A-FLOR-CASE',F_KIT:'A-FLOR-CASE',F_BATH:'P-FIXT',F_APP:'A-EQPM',
-  F_ELEC:'E-POWR',F_TXT:'A-FURN-IDEN',F_RADIO:'T-COMM-EQPM',RT_FEED:'T-COMM-FEED',RT_PWR:'E-POWR-CIRC',RT_GND:'E-GRND',RT_LAN:'T-DATA',DIM:'A-ANNO-DIMS',TEXT:'A-ANNO-TEXT',NOTE:'A-ANNO-NOTE',TITLE:'A-ANNO-TTLB',FGRID:'A-GRID',OBS:'A-ANNO-NOTE'};
+  F_ELEC:'E-POWR',F_TXT:'A-FURN-IDEN',F_RADIO:'T-COMM-EQPM',RT_FEED:'T-COMM-FEED',RT_PWR:'E-POWR-CIRC',RT_GND:'E-GRND',RT_LAN:'T-DATA',RT_TRAY:'E-CABL-TRAY',RT_PVC:'E-CNDT',DIM:'A-ANNO-DIMS',TEXT:'A-ANNO-TEXT',NOTE:'A-ANNO-NOTE',TITLE:'A-ANNO-TTLB',FGRID:'A-GRID',OBS:'A-ANNO-NOTE'};
 function toDXF(d,opt){const LN=n=>opt&&opt.aia?(AIA[n]||n):n;
   const o=[],g=(c,v)=>{const n=+c,isInt=(n>=60&&n<=99)||(n>=170&&n<=179)||(n>=270&&n<=289);o.push(String(c),typeof v==='number'?(isInt?String(Math.round(v)):v.toFixed(3)):String(v))},Y=y=>-y,b=d.bounds(0);
   g(0,'SECTION');g(2,'HEADER');g(9,'$ACADVER');g(1,'AC1009');g(9,'$INSUNITS');g(70,4);
@@ -2585,7 +2625,7 @@ function bFloor(it,opt){opt=opt||{};const p=it.p,b=FLOOR.bounds(p),k=Math.max(b.
       if(o.k==='fwin'){const a=P(0,-t*0.35),c=P(0,t*0.35);d.line(a[0],a[1],c[0],c[1],'FWIN',1)}}
     if(o.entry){const inward=((cx0-g.x)*g.nx+(cy0-g.y)*g.ny)>0?1:-1,q=P(0,-inward*(t/2+fs*1.6));d.text(q[0],q[1]+fs*0.35,'入口玄關',fs*0.85,'FENTRY','middle',0,true)}}
   for(const l of R.labs){const nm=String(l.name||'').slice(0,12);d.text(l.x,l.y-fs*0.15,nm,fs*1.02,'FROOM','middle',0,true);if(l.reg>=0&&l.type!=='void')d.text(l.x,l.y+fs*1.05,`${(l.area/1e6/3.3058).toFixed(1)} 坪`,fs*0.78,'FAREA')}
-  if(opt.routes!==false)drawRoutes(d,p,fs);
+  if(opt.routes!==false){drawDucts(d,p,fs);drawRoutes(d,p,fs)}
   const sel=opt.sel;if(sel){const SL='FSEL';
     if(sel.k==='rt'){const r=(p.routes||[]).find(x=>x.id===sel.id);if(r&&r.pts.length){if(r.pts.length>1)d.poly(r.pts,SL,null,false,0.9);r.pts.forEach((q,i)=>{d.circle(q[0],q[1],fs*0.7,SL,sel.vi===i?'fsel':'fbg');d.text(q[0],q[1]+fs*0.3,i+1,fs*0.85,'FROOM','middle',0,true)})}}
     else if(sel.k==='wall'){const w=FLOOR.wallById(p,sel.id);if(w){const m=w.t/2+fs*0.3,hz=Math.abs(w.y2-w.y1)<1;for(const [a,c] of w.ext?FLOOR.extSpans(p)[w.id]:[hz?[w.x1,w.x2]:[w.y1,w.y2]])d.poly(hz?[[a,w.y1-m],[c,w.y1-m],[c,w.y1+m],[a,w.y1+m]]:[[w.x1-m,a],[w.x1+m,a],[w.x1+m,c],[w.x1-m,c]],SL,null,true,1)}}
@@ -2594,12 +2634,22 @@ function bFloor(it,opt){opt=opt||{};const p=it.p,b=FLOOR.bounds(p),k=Math.max(b.
     else if(sel.k==='lab'){const l=(p.labels||[]).find(x=>x.id===sel.id);if(l)d.circle(l.x,l.y+fs*0.4,fs*2.2,SL,null)}}
   if(opt.dims!==false){d.dimH(0,b.W,-k*0.045,0,`建築外牆總寬 W=${fmtLen(b.W)} ${unit}（外牆厚 ${fmtLen(b.e)} ${unit}）`);d.dimV(0,b.D,-k*0.045,0,`總深 D=${fmtLen(b.D)} ${unit}`)}
   return d}
+/* 線槽／PVC 管：先畫（在線的下面）。真實寬度在整層圖上只有 1～2 點，所以至少畫成看得見的寬度 */
+const DU_LAYER={tray:['RT_TRAY','ftray'],pvc:['RT_PVC','fpvc']};
+const ductW=(r,fs)=>Math.max(ROUTE.size(r).w,fs*0.62);
+/* 最長那段與標籤位置 t（0～1）：同一段槽裡好幾條線的標籤要錯開，也避開正中央的房名 */
+const longSeg=(pts,t=0.5)=>{let bi=1,bl=-1;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(l>bl){bl=l;bi=i}}const a=pts[bi-1],b=pts[bi];return {hz:Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]),m:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}};
+function drawDucts(d,p,fs){for(const r of p.routes||[]){const Y=DU_LAYER[r.k];if(!Y||!r.pts.length)continue;const w=ductW(r,fs),q=r.pts[0];
+  if(r.pts.length<2){d.circle(q[0],q[1],fs*0.25,Y[0],Y[1]);continue}
+  d.poly(ROUTE.band(r.pts,w),Y[0],Y[1],true,0.7);const {hz,m}=longSeg(r.pts,0.25),sz=fs*0.75,t=`${ROUTE.D[r.k].s}${r.spec?' '+r.spec:''} ${ROUTE.len(r).tot} m`;
+  /* 標籤放在線的標籤的另一側（下方／左側），兩個才不會疊在一起 */
+  d.text(m[0]-(hz?0:w/2+sz*0.3),m[1]+(hz?w/2+sz*1.05:-sz*0.35),t,sz,Y[0],hz?'middle':'end')}}
 /* 配線：折線＋起訖點；標籤放在最長那段的中點（種類＋總長），有垂直段的在終點加「↑」註明 */
 const RT_LAYER={feed:'RT_FEED',pwr:'RT_PWR',gnd:'RT_GND',lan:'RT_LAN'},RT_SHORT={feed:'饋線',pwr:'電源',gnd:'接地',lan:'網路'};
 function drawRoutes(d,p,fs){for(const r of p.routes||[]){const L=RT_LAYER[r.k];if(!L||!r.pts.length)continue;const pts=r.pts;
   if(pts.length>1)d.poly(pts,L,null,false,0.8);d.circle(pts[0][0],pts[0][1],fs*0.18,L,'fbg');if(pts.length<2)continue;
-  const e=pts[pts.length-1];d.circle(e[0],e[1],fs*0.18,L,'fbg');let bi=1,bl=-1;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(l>bl){bl=l;bi=i}}
-  const a=pts[bi-1],b=pts[bi],hz=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],sz=fs*0.62,t=`${RT_SHORT[r.k]} ${ROUTE.len(r).tot} m`;
+  const e=pts[pts.length-1];d.circle(e[0],e[1],fs*0.18,L,'fbg');
+  const {hz,m}=longSeg(pts,{feed:0.35,pwr:0.6,gnd:0.72,lan:0.85}[r.k]),sz=fs*0.75,t=`${RT_SHORT[r.k]} ${ROUTE.len(r).tot} m`;
   d.text(m[0]+(hz?0:sz*0.4),m[1]+(hz?-sz*0.45:sz*0.35),t,sz,L,hz?'middle':'start');
   if(r.up>0||r.ext>0)d.text(e[0]+sz*0.5,e[1]-sz*0.5,`↑${r.up>0?` 垂直 ${r.up} m`:''}${r.ext>0?` 延伸 ${r.ext} m`:''}`,sz*0.85,L,'start')}}
 const floorSVG=(it,opt)=>toSVG(bFloor(it,opt),0,0,opt&&opt.th==='dark'?TH_DARK:null);
@@ -2691,7 +2741,7 @@ function upgradeItem(it){if(!it||!TYPES[it.type]||!it.p)return it;const t=TYPES[
       if(hex(o.color))x.color=o.color;if(o.label!=null&&o.label!=='')x.label=String(o.label).slice(0,30);return x});
     const pm={},wh={};for(const [k,v] of Object.entries(p.paint&&typeof p.paint==='object'?p.paint:{}))if(wid.has(k)&&hex(v))pm[k]=v;for(const [k,v] of Object.entries(p.wallH&&typeof p.wallH==='object'?p.wallH:{}))if(wid.has(k)&&+v>=1000&&+v<=10000)wh[k]=+v;
     p.paint=pm;p.wallH=wh;p.lockExt=p.lockExt!==false;
-    if(Array.isArray(p.routes)&&p.routes.length)p.routes=ROUTE.clean(p.routes,FLOOR.bounds(p),ROOM.oid);else delete p.routes;
+    if(Array.isArray(p.routes)&&p.routes.length)p.routes=ROUTE.clean(p.routes,rtArea(p),ROOM.oid);else delete p.routes;
     /* 丈量紀錄（可回頭修改再重建）：只留已知欄位、數量設上限 */
     if(p.survey&&typeof p.survey==='object'&&Array.isArray(p.survey.walls)){const sv=p.survey,nn=v=>v===''||v==null||!Number.isFinite(+v)||+v<0?null:Math.min(+v,100000);
       p.survey={first:['S','N','E','W'].includes(sv.first)?sv.first:'S',autoLast:sv.autoLast!==false,name:String(sv.name??'').slice(0,20),
@@ -2895,10 +2945,10 @@ function renderStation(x){
     <div class="photos">${(sp?sp.photos:[]).map(id=>`<button class="ph" data-act="stPhoto" data-id="${id}" aria-label="會勘照片"><img data-pid="${id}" alt=""></button>`).join('')}<label class="addph" for="stPhotoIn">＋ 現場照片</label></div>
     <input type="file" id="stPhotoIn" class="vh" accept="image/*" multiple>
     <div class="stack" style="margin-top:10px">
-      <button class="b primary" data-act="svPlan">📐 會勘平面圖${fi?`（${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・配線 ${rs.length} 條）`:'：光達掃描匯入／繞一圈丈量'}</button>
+      <button class="b primary" data-act="svPlan">📐 會勘平面圖${fi?`（${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・${rtCount(rs)}）`:'：光達掃描匯入／繞一圈丈量'}</button>
       <button class="b" data-act="svProj">📄 會勘案場：匯出 PDF、CAD、報價</button>
     </div>
-    ${bm.length?`<div class="panel pad" style="margin-top:10px"><b>配線材料（取自會勘平面圖，含一成餘裕）</b><div class="tbl"><table><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small style="color:var(--muted)">${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:6px 0 0">共用同一段線槽的線路會重複計算，請依實際排線調整。</p></div>`:''}
+    ${bm.length?`<div class="panel pad" style="margin-top:10px"><b>配線材料（取自會勘平面圖，含一成餘裕）</b><div class="tbl"><table><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small style="color:var(--muted)">${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:6px 0 0">${bomNote(rs)}</p></div>`:''}
     <details class="panel" style="margin-top:10px" ${op('sv',true)}><summary>會勘紀錄</summary><div class="form" style="border-top:1px solid var(--line)">
       ${Dt('sv.date','會勘日期')}${T('sv.who','會勘人員')}
       ${T('sv.host','主機＋電源供應器位置','例：二樓值班臺旁（約 40×30×高 30 cm）','fld full')}
@@ -3211,12 +3261,16 @@ async function roomIdea(p,it){const txt=($('#idea')&&$('#idea').value||'').trim(
 
 /* ================= 整層平面配置：畫面（1 互動 2D／2 挑選方案／3 轉 3D） ================= */
 /* [代號, 圖示, 完整名稱, 快捷鍵, 是否為立即動作, 手機短名]：手機上一排 6 顆、兩排放得下，桌機才顯示完整名稱與快捷鍵 */
-const FTOOLS=[['sel','🖱️','選取／移動','V',0,'選取'],['wall','✏️','拉線畫牆','W',0,'畫牆'],['virt','┄','分區線','L',0,'分區線'],['entry','⭐','點外牆設玄關','E',0,'設玄關'],['door','🚪','插入門扇','D',0,'門扇'],['win','🪟','插入鋁窗','N',0,'鋁窗'],['lab','🏷️','標示房間','T',0,'房名'],['route','〰️','配線（饋線／電源／接地／網路）','C',0,'配線'],
+const FTOOLS=[['sel','🖱️','選取／移動','V',0,'選取'],['wall','✏️','拉線畫牆','W',0,'畫牆'],['virt','┄','分區線','L',0,'分區線'],['entry','⭐','點外牆設玄關','E',0,'設玄關'],['door','🚪','插入門扇','D',0,'門扇'],['win','🪟','插入鋁窗','N',0,'鋁窗'],['lab','🏷️','標示房間','T',0,'房名'],['route','〰️','配線（饋線／電源／接地／網路）','C',0,'配線'],['duct','🛤️','線槽／PVC 管','',0,'線槽'],
   ['rot','🔄','旋轉／換向','R',1,'旋轉'],['del','🗑️','刪除','Del',1,'刪除'],['undo','↩️','復原','Z',1,'復原'],['fit','🔍','置中視角','F',1,'置中']];
 const FHINT={sel:'點選牆、門窗、家具、房名或配線，圖下方會出現 ← ↑ ↓ → 按鈕可以慢慢移；也能直接拖曳。拖空白處移動畫面，雙指縮放。',wall:'按住拖曳畫一道牆：自動變水平或垂直，吸附 5 公分格點與既有牆線。',
   virt:'畫一條「不蓋牆」的分區線（客廳／餐廳、玄關落塵區），房間會分開計坪。',entry:'點一下外牆，大門就移到那裡（之後可用選取工具沿外牆拖曳）。',
   door:'點一下牆插入 90 公分單開門，門扇會往你點的那一側開；下方可改雙開、拉門。',win:'點一下牆插入 150 公分鋁窗；下方可改落地窗、改寬高與窗台高度。',lab:'點房間裡任一處新增房名，下方可改名稱與用途（臥室、衛浴…）。',
-  route:'先在下方選線路種類，再依序點路線的轉折點（自動水平／垂直、吸附牆線）；畫完按「完成這條」。上頂樓的垂直段在下方填公尺數。'};
+  route:'先在下方選線路種類，再依序點路線的轉折點（自動水平／垂直、吸附牆線）；畫完按「完成這條」。上頂樓的垂直段在下方填公尺數。',
+  duct:'先在下方選室內線槽或戶外 PVC 管與規格，再依序點轉折點（自動水平／垂直、貼著牆面）；畫完按「完成這條」。'};
+/* 畫折線的兩個工具：配線畫線、線槽畫槽管，操作方式一樣 */
+const isRtTool=t=>t==='route'||t==='duct',rtKindOf=()=>view.ftool==='duct'?(ROUTE.D[view.fdk]?view.fdk:'tray'):(ROUTE.K[view.frk]?view.frk:'feed'),rtToolFor=r=>ROUTE.isDuct(r)?'duct':'route';
+let ductSpec={};
 const F3TOOLS=[['sel','🖱️','選取／環繞','Space','選取'],['push','⬆️','推拉高度','P','推拉'],['move','✥','移動圖塊','M','移動'],['wall','▭','畫牆／櫃','R','畫牆'],['door','🚪','門向開闔','O','開闔'],['paint','🎨','油漆材質','B','油漆'],['del','🧹','刪除','E','刪除']];
 const F3HINT={sel:'單指拖曳旋轉、雙指縮放平移；點物件看資訊。',push:'按住牆或家具上下拖曳，改變高度（下方也能直接輸入）。',move:'按住家具在地板上拖曳移動。',
   door:'點門：開／關。',paint:'先選顏色，再點牆、地板或家具上色。',del:'點家具、門窗或內牆刪除（可用復原救回）。'};
@@ -3245,7 +3299,7 @@ function nudHTML(it){const s=view.fsel;if(!s||view.fdraw)return '';const r=s.k==
     +`<div class="fnud-o"><label>每按一下移 <select data-nus aria-label="每按一下移多少">${NUDS.map(v=>`<option value="${v}" ${v===fnud?'selected':''}>${fmtLen(v)} ${unit}</option>`).join('')}</select></label>
     ${r&&r.pts.length>1?`<label>移動 <select data-nuv aria-label="移動哪個點"><option value="">整條</option>${r.pts.map((_,i)=>`<option value="${i}" ${s.vi===i?'selected':''}>第 ${i+1} 點</option>`).join('')}</select></label>`:'<span>按住可連續移</span>'}</div>`}
 function nudStep(dx,dy){const it=curItem(),s=view.fsel;if(!it||it.type!=='floor'||!s)return false;const p=it.p,pushed=fUndoPush(it,'nud'+s.k+s.id);let msg;
-  if(s.k==='rt'){const r=(p.routes||[]).find(x=>x.id===s.id);msg=r&&ROUTE.move(r,dx,dy,FLOOR.bounds(p),s.vi)?'':'已經到邊了'}else msg=FLOOR.nudge(p,s.k,s.id,dx,dy);
+  if(s.k==='rt'){const r=(p.routes||[]).find(x=>x.id===s.id);msg=r&&ROUTE.move(r,dx,dy,rtArea(p),s.vi)?'':'已經到邊了'}else msg=FLOOR.nudge(p,s.k,s.id,dx,dy);
   if(msg){/* 沒移動就不要留一步空的復原 */if(pushed){view.fundo.pop();view.fundoTag=''}toast(msg);return false}
   save();return true}
 /* 按住期間只重畫圖（省略斜線），放開才重算清單與檢查——低階手機也順 */
@@ -3269,31 +3323,40 @@ function fRoomsHTML(it){const S=fpOf(it);if(!S.list.length)return '<p class="not
 function fOpsHTML(it){const p=it.p,L=(p.openings||[]);if(!L.length)return '<p class="note" style="margin:0">還沒有門窗。</p>';const R=FLOOR.rooms(p);
   return L.map((o,i)=>{const S=FLOOR.opSides(p,o,R),lab=S&&[S.into,S.back].map(r=>r>=0&&!FLOOR.isVoidReg(R.regs[r])&&R.regs[r].labels[0]).find(Boolean);
     return `<button class="citem" data-act="fSel" data-k="op" data-id="${esc(o.id)}"><span>${o.entry?'⭐ 大門':esc(FLOOR.OPK[o.k].n)} ${i+1}</span><small>${fmtLen(o.w)}×${fmtLen(o.h)} ${unit}${o.k==='win'?`・窗台 ${fmtLen(o.sill)}`:''}${lab?'・'+esc(lab.name):''}${o.itemId?'・已建丈量項目':''}</small><span class="w">${S&&(S.g.w.ext||S.g.w.outer)?'外牆':'內牆'}</span></button>`}).join('')}
-function fRoutesHTML(it){const L=it.p.routes||[];if(!L.length)return '<p class="note" style="margin:0">用工具列的「〰️ 配線」畫饋線、電源線、接地線、網路線，這裡會算出長度與材料。</p>';
-  const bm=ROUTE.bom(L);
-  return `<div class="clist">${L.map(r=>`<button class="citem" data-act="fSel" data-k="rt" data-id="${esc(r.id)}"><span>${esc(ROUTE.K[r.k].n)}</span><small>${esc(ROUTE.VIA[r.via])}${r.up||r.ext?`・垂直／延伸走${esc(ROUTE.VIA[r.upVia])}`:''}${r.spec?'・'+esc(r.spec):''}</small><span class="w">${ROUTE.len(r).tot} m</span></button>`).join('')}</div>
+const rtCount=L=>{const n=(L||[]).filter(ROUTE.isDuct).length;return `線 ${(L||[]).length-n} 條・槽管 ${n} 段`};
+const bomNote=L=>(L||[]).some(ROUTE.isDuct)?'有畫線槽／PVC 管的，就以畫的長度為準（幾條線共用一段槽只算一次）。':'還沒畫線槽，槽管是用線的長度估的，共用同一段槽會重複計算；用「🛤️ 線槽」畫出來就會準。';
+function fRoutesHTML(it){const L=it.p.routes||[];if(!L.length)return '<p class="note" style="margin:0">用工具列的「〰️ 配線」畫饋線、電源線、接地線、網路線，用「🛤️ 線槽」畫室內線槽與戶外 PVC 管，這裡會算出長度與材料。</p>';
+  const bm=ROUTE.bom(L),ds=L.filter(ROUTE.isDuct),ms=ROUTE.missing(L),mix=ds.filter(d=>ROUTE.mixed(ROUTE.inside(L,d))).length;
+  const row=(r,sub)=>`<button class="citem" data-act="fSel" data-k="rt" data-id="${esc(r.id)}"><span>${esc(ROUTE.name(r.k))}</span><small>${sub}</small><span class="w">${ROUTE.len(r).tot} m</span></button>`;
+  const warn=[...Object.entries(ms).map(([v,m])=>`還有約 ${m} m 的線設定走${ROUTE.VIA[v]}，但圖上那段沒有畫${ROUTE.D[v].s}，材料沒算進去。`),...(mix?[`有 ${mix} 段槽管同時走電源線和訊號線（饋線／網路），容易干擾：建議分成兩個槽，或用有隔板的線槽。`]:[])];
+  return `<div class="clist">${L.filter(r=>!ROUTE.isDuct(r)).map(r=>row(r,`${esc(ROUTE.VIA[r.via])}${r.up||r.ext?`・垂直／延伸走${esc(ROUTE.VIA[r.upVia])}`:''}${r.spec?'・'+esc(r.spec):''}`)).join('')}${ds.map(r=>row(r,`${esc(r.spec||'未填規格')}・離地 ${r.z} m・走 ${ROUTE.inside(L,r).length} 條線`)).join('')}</div>
+    ${warn.length?`<ul class="note" style="padding-left:18px;margin:0;color:var(--danger)">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
     ${bm.length?`<div class="tbl"><table><thead><tr><th>材料（含一成餘裕）</th><th>數量</th><th>說明</th></tr></thead><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small>${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div>`:''}
     <button class="b primary" data-act="fAct" data-v="rtWork">把材料加入報價工項</button>
-    <p class="note" style="margin:0">共用同一段線槽的線路會重複計算線槽長度，請依實際排線調整。長度是平面圖上的估算，施工前請現場複核。</p>`}
+    <p class="note" style="margin:0">${bomNote(L)}長度是平面圖上的估算，施工前請現場複核。</p>`}
 function fChkHTML(it){const w=FLOOR.check(it.p).warn;return w.length?`<ul class="note" style="padding-left:18px;margin:0">${w.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="note" style="margin:0;color:var(--ok)">✓ 每個房間都走得到，主要房間都有對外窗。</p>'}
-function rtDrawPanel(it){const k=ROUTE.K[view.frk]?view.frk:'feed',r=view.fdraw&&(it.p.routes||[]).find(x=>x.id===view.fdraw);
-  return `<div class="panel pad selp"><b>畫配線</b><div class="chips" style="margin-top:8px">${Object.entries(ROUTE.K).map(([v,o])=>`<button class="chip${k===v?' on':''}" data-act="rtKind" data-v="${v}" aria-pressed="${k===v}">${esc(o.n)}</button>`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">${r?`這條已點 ${r.pts.length} 個點・平面長 ${ROUTE.len(r).plan} m`:'在圖上點第一個點（例如主機位置）開始畫。'}</p>
+function rtDrawPanel(it){const du=view.ftool==='duct',k=rtKindOf(),G=du?ROUTE.D:ROUTE.K,r=view.fdraw&&(it.p.routes||[]).find(x=>x.id===view.fdraw),sp=ductSpec[k]||(du?ROUTE.D[k].def:'');
+  return `<div class="panel pad selp"><b>${du?'畫線槽／PVC 管':'畫配線'}</b><div class="chips" style="margin-top:8px">${Object.entries(G).map(([v,o])=>`<button class="chip${k===v?' on':''}" data-act="rtKind" data-v="${v}" aria-pressed="${k===v}">${esc(o.n)}</button>`).join('')}</div>
+    ${du&&!r?`<label class="fld" style="margin-top:8px"><span>規格（${k==='tray'?'寬×高 mm':'管徑'}，畫好後可改成其他尺寸）</span><select data-fds>${[...new Set([...ROUTE.D[k].sizes,sp])].map(v=>`<option ${v===sp?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`:''}
+    <p class="note" style="margin:6px 0 0">${r?`這條已點 ${r.pts.length} 個點・平面長 ${ROUTE.len(r).plan} m`:du?'在圖上點線槽的起點開始畫；會自動貼著牆面。':'在圖上點第一個點（例如主機位置）開始畫；靠近畫好的線槽會自動吸進槽裡。'}</p>
     ${r?`<div class="two" style="margin-top:10px"><button class="b" data-act="fAct" data-v="rtBack">↩ 退一點</button><button class="b primary" data-act="fAct" data-v="rtDone">✓ 完成這條</button></div>`:''}</div>`}
 const rtLenHTML=r=>{const L=ROUTE.len(r);return `平面 ${L.plan} m＋垂直 ${L.up} m＋延伸 ${L.ext} m＝<b>${L.tot} m</b>（採購含一成餘裕約 ${L.buy} m）`};
-function rtPanel(it,r){const V=(fp,lab,cur)=>`<label class="fld"><span>${lab}</span><select data-fp="${fp}">${Object.entries(ROUTE.VIA).map(([v,n])=>`<option value="${v}" ${cur===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+function rtPanel(it,r){const du=ROUTE.isDuct(r),G=du?ROUTE.D:ROUTE.K,L=it.p.routes||[],inn=du?ROUTE.inside(L,r):[];
+  const V=(fp,lab,cur)=>`<label class="fld"><span>${lab}</span><select data-fp="${fp}">${Object.entries(ROUTE.VIA).map(([v,n])=>`<option value="${v}" ${cur===v?'selected':''}>${n}</option>`).join('')}</select></label>`;
   const M=(fp,lab,v,ph)=>`<label class="fld"><span>${lab}</span><div class="suf"><input inputmode="decimal" data-fp="${fp}" value="${v||''}" placeholder="${ph||''}" autocomplete="off"><i>m</i></div></label>`;
-  return `<div class="panel pad selp"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(ROUTE.K[r.k].n)}</b><button class="barbtn" style="border-color:var(--line);color:var(--ink)" data-act="fDesel">完成</button></div>
+  return `<div class="panel pad selp"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(ROUTE.name(r.k))}</b><button class="barbtn" style="border-color:var(--line);color:var(--ink)" data-act="fDesel">完成</button></div>
     <p class="note" id="rtlen" style="margin:4px 0 0">${rtLenHTML(r)}</p>
-    <div class="form" style="padding:10px 0 0"><label class="fld"><span>種類</span><select data-fp="rk">${Object.entries(ROUTE.K).map(([v,o])=>`<option value="${v}" ${r.k===v?'selected':''}>${esc(o.n)}</option>`).join('')}</select></label>
-      <label class="fld"><span>線材規格</span><input data-fp="rspec" value="${esc(r.spec)}" placeholder="${r.k==='feed'?'例：7D-FB、LMR-400':r.k==='pwr'?'例：2.0mm²':r.k==='gnd'?'例：14mm² 綠色':'例：Cat6'}" autocomplete="off"></label>
-      ${V('rvia','平面段管槽',r.via)}${V('rupvia','垂直＋延伸段管槽',r.upVia)}
+    ${du?`<p class="note" style="margin:4px 0 0">${inn.length?`裡面走：${inn.map(x=>esc(ROUTE.K[x.k].n)).join('、')}`:'目前沒有線走在這段裡（線要沿著它畫，並設定走'+esc(r.k==='tray'?'室內線槽':'戶外 PVC 管')+'）。'}</p>${ROUTE.mixed(inn)?'<p class="warn" style="margin:4px 0 0">電源線和訊號線同一個槽，容易干擾：建議分成兩個槽，或用有隔板的線槽。</p>':''}`:''}
+    <div class="form" style="padding:10px 0 0"><label class="fld"><span>種類</span><select data-fp="rk">${Object.entries(G).map(([v,o])=>`<option value="${v}" ${r.k===v?'selected':''}>${esc(o.n)}</option>`).join('')}</select></label>
+      <label class="fld"><span>${du?(r.k==='tray'?'規格（寬×高 mm）':'管徑（mm）'):'線材規格'}</span><input data-fp="rspec" value="${esc(r.spec)}" ${du?'list="dl_duct"':''} placeholder="${du?'例：'+ROUTE.D[r.k].def:r.k==='feed'?'例：7D-FB、LMR-400':r.k==='pwr'?'例：2.0mm²':r.k==='gnd'?'例：14mm² 綠色':'例：Cat6'}" autocomplete="off">${du?`<datalist id="dl_duct">${ROUTE.D[r.k].sizes.map(v=>`<option value="${v}"></option>`).join('')}</datalist>`:''}</label>
+      ${du?`<label class="fld"><span>離地高度</span><div class="suf"><input inputmode="decimal" data-fp="rz" value="${r.z}" autocomplete="off"><i>m</i></div></label>`:V('rvia','平面段管槽',r.via)+V('rupvia','垂直＋延伸段管槽',r.upVia)}
       ${M('rup','垂直段（上頂樓）',r.up,'例：12.8')}${M('rext','延伸段（頂樓、戶外）',r.ext,'例：6')}
       <label class="fld full"><span>備註</span><input data-fp="rnote" value="${esc(r.note)}" placeholder="例：沿樓梯間牆面上頂樓" autocomplete="off"></label></div>
     <div class="two" style="margin-top:10px"><button class="b" data-act="fAct" data-v="rtMore">＋ 繼續加點</button><button class="b danger" data-act="fAct" data-v="del">刪除</button></div>
-    ${view.ftool==='route'?'<button class="b primary" style="margin-top:10px" data-act="fAct" data-v="rtNew">〰️ 畫下一條</button>':''}</div>`}
-function floorPanel(it){const p=it.p,s=view.fsel;if((view.ftool||'sel')==='route'&&!(s&&s.k==='rt'&&!view.fdraw))return rtDrawPanel(it);
-  if(!s)return `<p class="note" style="margin:8px 2px">點選圖上的牆、門窗、家具、房名或配線，這裡會出現可調整的尺寸。</p>`;
+    ${du?'':'<button class="b" style="margin-top:10px" data-act="fAct" data-v="rtDuct">🛤️ 沿這條線加線槽</button>'}
+    ${isRtTool(view.ftool)?`<button class="b primary" style="margin-top:10px" data-act="fAct" data-v="rtNew">${du?'🛤️ 畫下一段':'〰️ 畫下一條'}</button>`:''}</div>`}
+function floorPanel(it){const p=it.p,s=view.fsel;if(isRtTool(view.ftool)&&!(s&&s.k==='rt'&&!view.fdraw))return rtDrawPanel(it);
+  if(!s)return `<p class="note" style="margin:8px 2px">點選圖上的牆、門窗、家具、房名、配線或線槽，這裡會出現可調整的尺寸。</p>`;
   if(s.k==='rt'){const r=(p.routes||[]).find(x=>x.id===s.id);return r?rtPanel(it,r):''}
   const L=(attr,lab,v,suf)=>`<label class="fld"><span>${lab}</span><div class="suf"><input inputmode="decimal" data-fp="${attr}" value="${v}" autocomplete="off"><i>${suf||unit}</i></div></label>`;
   const head=(t,sub)=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${t}</b><button class="barbtn" style="border-color:var(--line);color:var(--ink)" data-act="fDesel">完成</button></div>${sub?`<p class="note" style="margin:4px 0 0">${sub}</p>`:''}`;
@@ -3496,7 +3559,7 @@ function floorStep1(p,it){const tool=view.ftool||'sel',S=fpOf(it);
   <details class="panel" data-sec="frooms"${isOpen('frooms',true)?' open':''}><summary>房間（${S.list.length}）</summary><div class="pad" style="padding-top:0"><div class="clist" id="frlist">${fRoomsHTML(it)}</div></div></details>
   <details class="panel" data-sec="fops"${isOpen('fops',false)?' open':''}><summary>門窗表（${(p.openings||[]).length}）</summary><div class="pad stack" style="padding-top:0"><div class="clist" id="foplist">${fOpsHTML(it)}</div>
     <button class="b primary" data-act="fAct" data-v="toItems">把門窗建成丈量項目（${(p.openings||[]).length} 樘）</button><p class="note" style="margin:0">會在這個案場新增鋁窗／門項目，尺寸帶入平面圖上的寬高，之後再到現場實測修正。</p></div></details>
-  <details class="panel" data-sec="froute"${isOpen('froute',(p.routes||[]).length>0)?' open':''}><summary>〰️ 配線與材料（${(p.routes||[]).length} 條）</summary><div class="pad stack" style="padding-top:0" id="frt">${fRoutesHTML(it)}</div></details>
+  <details class="panel" data-sec="froute"${isOpen('froute',(p.routes||[]).length>0)?' open':''}><summary>〰️ 配線、線槽與材料（${rtCount(p.routes)}）</summary><div class="pad stack" style="padding-top:0" id="frt">${fRoutesHTML(it)}</div></details>
   <details class="panel" data-sec="fchk"${isOpen('fchk',true)?' open':''}><summary>格局檢查</summary><div class="pad" style="padding-top:0" id="fchk">${fChkHTML(it)}</div></details>
   <details class="panel" data-sec="fbox"${isOpen('fbox',false)?' open':''}><summary>外框與牆體</summary><div class="panel form" style="border:0">${['FW','FD','ext','int','RH'].map(k=>fieldHTML(k,p[k])).join('')}</div></details>
   <details class="panel" data-sec="fcat"${isOpen('fcat',false)?' open':''}><summary>＋ 加入家具與設備</summary><div class="pad stack" style="padding-top:0">
@@ -3556,6 +3619,8 @@ function renderFloor(p,it){const idx=p.items.indexOf(it),st=view.fstep==null?1:v
 }
 
 /* ---------- 2D 編輯：點選、拖曳、畫牆、插門窗 ---------- */
+/* 手指附近的線與槽管，近的在前；一樣近時線優先（線畫在槽上面） */
+function rtHits(p,x,y,tol){const fs=Math.max(+p.FW||0,+p.FD||0)*0.021;return (p.routes||[]).filter(r=>r.pts.length>1).map(r=>{const du=ROUTE.isDuct(r),d=ROUTE.dist(r,x,y);return {id:r.id,d:du?Math.max(0,d-ductW(r,fs)/2)+0.2:d}}).filter(h=>h.d<=tol).sort((a,b)=>a.d-b.d)}
 /* 點選：每個候選物算「手指離它多遠」取最近的。以前固定門窗優先，貼牆的沙發、流理台常被旁邊的門或外牆搶走；
    同距離時門窗＞家具＞牆（牆加 0.5 mm 讓位），重疊的家具選面積小的 */
 function fPick(p,x,y,tol){const fs=Math.max(+p.FW||0,+p.FD||0)*0.021;let best=null,bd=Infinity;const cand=(d,h)=>{if(d<bd){bd=d;best=h}};
@@ -3564,8 +3629,7 @@ function fPick(p,x,y,tol){const fs=Math.max(+p.FW||0,+p.FD||0)*0.021;let best=nu
   for(const l of p.labels||[]){const d=Math.hypot(x-l.x,y-(l.y+fs*0.4));if(d<=Math.max(tol*1.2,fs*1.3))cand(Math.max(0,d-fs*0.8),{k:'lab',id:l.id})}
   if(fopt.furn)for(const o of p.objs||[]){const c=objCat(o);if(c.c==='門窗開口')continue;const {w,d}=objSize(o),[lx,ly]=ROOM.rot(-(+o.r||0),x-o.x,y-o.y),m=c.top?tol:tol*0.25,
       ox=Math.max(0,Math.abs(lx)-w/2),oy=Math.max(0,Math.abs(ly)-d/2);if(ox<=m&&oy<=m)cand(Math.hypot(ox,oy)+w*d*1e-9,{k:'obj',id:o.id})}
-  for(const r of p.routes||[])for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy,t=L2?clamp(((x-a[0])*dx+(y-a[1])*dy)/L2,0,1):0,dd=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);
-    if(dd<=tol)cand(dd*0.9,{k:'rt',id:r.id})}
+  const rh=rtHits(p,x,y,tol)[0];if(rh)cand(rh.d*0.9,{k:'rt',id:rh.id});
   /* 外牆讓內牆優先：內牆疊在外牆線上時兩者一樣近，選到外牆的話那道內牆就永遠刪不掉（外牆不能刪） */
   const sp=FLOOR.extSpans(p);
   for(const w of FLOOR.allWalls(p)){if(!w)continue;const L=FLOOR.wlen(w);if(L<1)continue;const ux=(w.x2-w.x1)/L,uy=(w.y2-w.y1)/L,s0=(x-w.x1)*ux+(y-w.y1)*uy,o0=w.x1*ux+w.y1*uy;
@@ -3596,24 +3660,36 @@ function fTap(it,w,tol){const p=it.p,tool=view.ftool||'sel',b=FLOOR.bounds(p);
     const nx=-nw.uy,ny=nw.ux,tx=nw.px+nx*600,ty=nw.py+ny*600,R=FLOOR.rooms(p),rg=R.at(tx,ty),side=tx>b.x0&&tx<b.x1&&ty>b.y0&&ty<b.y1&&!FLOOR.isVoidReg(R.regs[rg])?1:-1;
     if(!o){o={id:uid(),k:'door',w:1000,h:2100,sill:0,flip:false,entry:true};p.openings.push(o)}
     Object.assign(o,{wall:nw.w.id,s:FLOOR.g5(clamp(nw.s,(+o.w||1000)/2+100,nw.L-(+o.w||1000)/2-100)),side});view.fsel={k:'op',id:o.id};save();fRefresh();fPanel();return toast('大門已設在這面外牆')}
-  if(tool==='route')return rtTap(it,w,tol);
+  if(isRtTool(tool))return rtTap(it,w,tol);
   if(tool==='lab'){if(w[0]<b.x0||w[0]>b.x1||w[1]<b.y0||w[1]>b.y1)return;fUndoPush(it);const l={id:uid(),name:'新房間',type:'other',x:Math.round(w[0]),y:Math.round(w[1])};
     p.labels.push(l);view.fsel={k:'lab',id:l.id};save();fRefresh();fPanel();const el=$('#fpanel input[data-fp="ln"]');if(el){el.focus();el.select()}}}
 /* 畫配線：第一下建立新路線，之後每點一下加一個轉折點（跟上一點取水平或垂直，吸附牆線與 5 公分格點） */
 function rtStation(){const p=cur();return p&&p.radio&&radio.st.find(x=>x.id===p.radio)||null}
-function rtTap(it,w,tol){const p=it.p,k=ROUTE.K[view.frk]?view.frk:'feed';let r=view.fdraw&&(p.routes||[]).find(x=>x.id===view.fdraw);
-  if(!r){if((p.routes||[]).length>=ROUTE.MAXR)return toast(`配線最多 ${ROUTE.MAXR} 條`);fUndoPush(it);const st=rtStation(),up=(k==='feed'||k==='gnd')&&st?RADIO.rise(st.sv)||0:0;
-    r=ROUTE.make(k,uid(),[fSnapPt(p,w[0],w[1],tol)],{up});p.routes=p.routes||[];p.routes.push(r);view.fdraw=r.id}
-  else{if(r.pts.length>=ROUTE.MAXP)return toast(`一條線最多 ${ROUTE.MAXP} 個點`);fUndoPush(it,'rt'+r.id);const q=fOrtho(p,r.pts[r.pts.length-1],w,tol),l=r.pts[r.pts.length-1];
-    if(Math.hypot(q[0]-l[0],q[1]-l[1])<50)return;r.pts.push([Math.round(q[0]),Math.round(q[1])])}
+const rtArea=p=>{const b=FLOOR.bounds(p);return ROUTE.area(b.W,b.D)};
+/* 吸附：線優先吸到畫好的槽管（才會真的走在槽裡）；槽管吸到牆「面」而不是牆中心線，不然會畫進牆裡。
+   室內線槽只貼外牆的室內側，PVC 管兩側都可以；都沒有就用原本的牆線與 5 公分格點 */
+function rtSnapAxis(p,r,axis,v,tol){const a=axis==='x'?0:1,du=ROUTE.isDuct(r),b=FLOOR.bounds(p),C=[];
+  for(const q of p.routes||[]){if(q.id===r.id||ROUTE.isDuct(q)===du&&!du)continue;q.pts.forEach((t,i)=>{C.push(t[a])})}
+  if(du){const h=ROUTE.size(r).w/2;for(const w of FLOOR.allWalls(p)){if(!w||w.virt)continue;const hz=Math.abs(w.y2-w.y1)<1;if(hz===(axis==='x'))continue;const c=hz?w.y1:w.x1,o=w.t/2+h;
+      for(const sg of [-1,1]){if(w.ext&&r.k==='tray'&&sg!==(w.id==='N'||w.id==='W'?1:-1))continue;C.push(Math.round(c+sg*o))}}}
+  let best=null,bd=tol;for(const c of C){const d=Math.abs(v-c);if(d<bd){bd=d;best=c}}
+  if(best!=null)return best;return du||v<b.x0||axis==='x'&&v>b.x1||axis==='y'&&(v<b.y0||v>b.y1)?FLOOR.g5(v):fSnapAxis(p,axis,v,tol)}
+function rtSnapPt(p,r,w,tol){const B=rtArea(p);return [clamp(rtSnapAxis(p,r,'x',w[0],tol),B.x0,B.x1),clamp(rtSnapAxis(p,r,'y',w[1],tol),B.y0,B.y1)]}
+/* 下一點跟上一點取水平或垂直 */
+function rtOrtho(p,r,l,w,tol){const q=rtSnapPt(p,r,w,tol);return Math.abs(w[0]-l[0])>=Math.abs(w[1]-l[1])?[q[0],l[1]]:[l[0],q[1]]}
+function rtTap(it,w,tol){const p=it.p,k=rtKindOf(),du=!!ROUTE.D[k];let r=view.fdraw&&(p.routes||[]).find(x=>x.id===view.fdraw);
+  if(!r){if((p.routes||[]).length>=ROUTE.MAXR)return toast(`配線與線槽合計最多 ${ROUTE.MAXR} 條`);fUndoPush(it);const st=rtStation(),up=(k==='feed'||k==='gnd')&&st?RADIO.rise(st.sv)||0:0;
+    r=ROUTE.make(k,uid(),[[0,0]],{up,spec:du?ductSpec[k]||ROUTE.D[k].def:''});r.pts=[rtSnapPt(p,r,w,tol).map(Math.round)];p.routes=p.routes||[];p.routes.push(r);view.fdraw=r.id}
+  else{if(r.pts.length>=ROUTE.MAXP)return toast(`一條線最多 ${ROUTE.MAXP} 個點`);const l=r.pts[r.pts.length-1],q=rtOrtho(p,r,l,w,tol);
+    if(Math.hypot(q[0]-l[0],q[1]-l[1])<50)return;fUndoPush(it,'rt'+r.id);r.pts.push([Math.round(q[0]),Math.round(q[1])])}
   view.fsel={k:'rt',id:r.id};save();fRefresh();fPanel()}
 /* 結束這條：只有一個點的（誤點）直接丟掉，不留下看不見的路線 */
 function rtFinish(it){const id=view.fdraw;view.fdraw=null;if(!id||!it)return;const p=it.p,r=(p.routes||[]).find(x=>x.id===id);
   if(r&&r.pts.length<2){p.routes=p.routes.filter(x=>x!==r);if(view.fsel&&view.fsel.id===id)view.fsel=null;save();toast('路線至少要點兩個點')}}
 function fDragTo(it,G,w){const p=it.p,b=FLOOR.bounds(p),dx=w[0]-G.w0[0],dy=w[1]-G.w0[1],h=G.hit,g5=FLOOR.g5;
   /* 配線：按在已選取路線的轉折點上＝只移那一點，其他地方＝整條平移 */
-  if(h.k==='rt'){const r=(p.routes||[]).find(x=>x.id===h.id);if(!r)return;const mv=q=>[clamp(g5(q[0]+dx),b.x0,b.x1),clamp(g5(q[1]+dy),b.y0,b.y1)];
-    r.pts=G.vi!=null?G.orig.map((q,i)=>i===G.vi?fSnapPt(p,q[0]+dx,q[1]+dy,G.tol):q.slice()):G.orig.map(mv);return}
+  if(h.k==='rt'){const r=(p.routes||[]).find(x=>x.id===h.id);if(!r)return;const o={...r,pts:G.orig.map(q=>q.slice())};
+    if(G.vi!=null){const q=rtSnapPt(p,r,[o.pts[G.vi][0]+dx,o.pts[G.vi][1]+dy],G.tol);ROUTE.move(o,q[0]-o.pts[G.vi][0],q[1]-o.pts[G.vi][1],rtArea(p),G.vi)}else ROUTE.move(o,g5(dx),g5(dy),rtArea(p));r.pts=o.pts;return}
   if(h.k==='obj'){const o=p.objs.find(x=>x.id===h.id);if(o){o.x=clamp(Math.round((G.orig.x+dx)/10)*10,0,b.W);o.y=clamp(Math.round((G.orig.y+dy)/10)*10,0,b.D)}return}
   if(h.k==='lab'){const l=p.labels.find(x=>x.id===h.id);if(l){l.x=clamp(Math.round(G.orig.x+dx),b.x0,b.x1);l.y=clamp(Math.round(G.orig.y+dy),b.y0,b.y1)}return}
   if(h.k==='op'){const o=p.openings.find(x=>x.id===h.id);if(!o)return;const nw=FLOOR.nearestWall(p,w[0],w[1],{extOnly:!!o.entry});
@@ -3636,7 +3712,9 @@ function bindFloor2D(){const box=$('#fcan');if(!box)return;const pts=new Map();l
     if(pts.size===2){if(G&&G.kind==='draw')fGhost(null);const [a,c]=[...pts.values()],m0=[(a.x+c.x)/2,(a.y+c.y)/2];G={kind:'pinch',vb0:fGetVB().slice(),d0:Math.max(Math.hypot(a.x-c.x,a.y-c.y),1),w0:toW(m0[0],m0[1])};return}
     if(pts.size>2)return;const it=curItem(),w=toW(e.clientX,e.clientY);if(!w||!it)return;const tol=tolW(16),tool=view.ftool||'sel',p=it.p;
     G={kind:'tap',sx:e.clientX,sy:e.clientY,w0:w,moved:false,tol,id:e.pointerId};
-    if(tool==='sel'){const h=fPick(p,w[0],w[1],tol);
+    if(tool==='sel'){let h=fPick(p,w[0],w[1],tol);
+      /* 線走在槽裡會重疊：已選到其中一條時，拖曳就拖那一條；原地再點一次換下一條（否則下面那條永遠選不到） */
+      if(h&&h.k==='rt'){const hs=rtHits(p,w[0],w[1],tol).filter((q,i,A)=>q.d-A[0].d<=tol*0.5).map(q=>q.id),si=view.fsel&&view.fsel.k==='rt'?hs.indexOf(view.fsel.id):-1;if(si>=0){h={k:'rt',id:view.fsel.id};if(hs.length>1){G.next=hs[(si+1)%hs.length];G.same=hs.length}}}
       if(h){G.kind='drag';G.hit=h;
         if(h.k==='wall'){const wv=FLOOR.wallById(p,h.id);G.orig={...wv};G.ext=!!wv.ext;G.FW=+p.FW;G.FD=+p.FD;G.ops=(p.openings||[]).filter(o=>o.wall===h.id).map(o=>({o,s:+o.s}));
           if(!wv.ext&&view.fsel&&view.fsel.k==='wall'&&view.fsel.id===h.id)for(const [n,ex,ey] of [[1,wv.x1,wv.y1],[2,wv.x2,wv.y2]])if(Math.hypot(w[0]-ex,w[1]-ey)<tol*1.6)G.end=n}
@@ -3659,7 +3737,7 @@ function bindFloor2D(){const box=$('#fcan');if(!box)return;const pts=new Map();l
   const end=e=>{pts.delete(e.pointerId);if(!G)return;if(G.kind==='pinch'){if(pts.size<2)G=null;return}if(e.pointerId!==G.id)return;
     const it=curItem(),g=G;G=null;view.fdrag=false;if(!it)return;
     if(g.kind==='draw'){fGhost(null);if(g.moved&&g.b&&fAddWall(it,g.a,g.b,view.ftool==='virt')){save();fRefresh();fPanel()}return}
-    if(g.kind==='drag'){if(g.moved){save();fRefresh();fPanel()}else{view.fsel={k:g.hit.k,id:g.hit.id,...(g.vi!=null?{vi:g.vi}:{})};fRefresh(true);fPanel()}return}
+    if(g.kind==='drag'){if(g.moved){save();fRefresh();fPanel()}else{const was=view.fsel;if(g.next&&(g.vi==null||was&&was.vi===g.vi)){view.fsel={k:'rt',id:g.next};toast(`這裡有 ${g.same} 條疊在一起，再點一次換下一條`)}else view.fsel={k:g.hit.k,id:g.hit.id,...(g.vi!=null?{vi:g.vi}:{})};fRefresh(true);fPanel()}return}
     if(g.kind==='pan'){if(!g.moved&&view.fsel){view.fsel=null;fRefresh(true);fPanel()}return}
     if(g.kind==='tap'&&!g.moved)fTap(it,g.w0,g.tol)};
   box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
@@ -3676,10 +3754,14 @@ async function floorAct(v){const it=curItem(),p=cur();if(!it||it.type!=='floor')
   if(v==='rtDone'){rtFinish(it);fRefresh();return fPanel()}
   if(v==='rtNew'){rtFinish(it);view.fsel=null;fRefresh(true);return fPanel()}
   if(v==='rtBack'){const r=view.fdraw&&(P.routes||[]).find(x=>x.id===view.fdraw);if(!r)return;fUndoPush(it);r.pts.pop();if(!r.pts.length){P.routes=P.routes.filter(x=>x!==r);view.fdraw=null;view.fsel=null}save();fRefresh();return fPanel()}
-  if(v==='rtMore'){if(!s||s.k!=='rt')return;view.ftool='route';view.fdraw=s.id;const r=P.routes.find(x=>x.id===s.id);if(r)view.frk=r.k;return render()}
-  if(v==='rtWork'){const W=ROUTE.toWork(P.routes||[]);if(!W.length)return toast('還沒有畫配線');let add=0,upd=0;
-    /* 同品名的無線電工項已經在案場裡就更新數量（再按一次＝重算），不重複新增 */
-    for(const w of W){const old=p.items.find(x=>x.type==='work'&&x.p.cat==='無線電'&&x.p.name===w.name);if(old){Object.assign(old.p,WORK.clean({...old.p,n:w.n,spec:w.spec,a:0,b:0}));upd++}else{p.items.push(newWork(w));add++}}
+  if(v==='rtMore'){if(!s||s.k!=='rt')return;const r=P.routes.find(x=>x.id===s.id);if(!r)return;view.ftool=rtToolFor(r);view.fdraw=s.id;view[ROUTE.isDuct(r)?'fdk':'frk']=r.k;view.fsel={k:'rt',id:s.id};return render()}
+  /* 線已經畫好了：直接照同一條路徑產生槽管，不用重畫一次 */
+  if(v==='rtDuct'){const r=s&&s.k==='rt'&&(P.routes||[]).find(x=>x.id===s.id);if(!r||r.pts.length<2)return;if(P.routes.length>=ROUTE.MAXR)return toast(`配線與線槽合計最多 ${ROUTE.MAXR} 條`);fUndoPush(it);
+    if(r.via==='none')r.via='tray';const k=r.via,same=r.upVia===k,o=ROUTE.make(k,uid(),r.pts.map(q=>q.slice()),{spec:ductSpec[k]||ROUTE.D[k].def,up:same?r.up:0,ext:same?r.ext:0});P.routes.push(o);view.fsel={k:'rt',id:o.id};save();fRefresh();fPanel();return toast(`已沿這條線加上${ROUTE.D[k].n}，規格可在下方改`)}
+  if(v==='rtWork'){const W=ROUTE.toWork(P.routes||[]);if(!W.length)return toast('還沒有畫配線或線槽');let add=0,upd=0;
+    /* 已經在案場裡的無線電工項就更新數量（再按一次＝重算），不重複新增 */
+    const hit=ROUTE.pair(W,p.items.filter(x=>x.type==='work'&&x.p.cat==='無線電').map(x=>x.p));
+    W.forEach((w,i)=>{const o=hit[i];if(o){Object.assign(o,WORK.clean({...o,n:w.n,spec:w.spec,a:0,b:0}));upd++}else{p.items.push(newWork(w));add++}});
     save();return toast(`報價工項：新增 ${add} 項、更新 ${upd} 項（在案場清單裡，記得填單價）`)}
   if(!s)return toast(v==='del'||v==='rot'?'先點選要處理的牆、門窗、家具或房名':'');
   if(v==='rot'){fUndoPush(it);
@@ -3717,8 +3799,9 @@ function floorField(it,t){const p=it.p,s=view.fsel,k=t.dataset.fp;if(!s)return;f
     else if(k==='v')o.v=+t.value===220?220:110;
     else{const v=parseLen(t.value);if(v==null)return;if(k==='ox')o.x=clamp(v,0,+p.FW);else if(k==='oy')o.y=clamp(v,0,+p.FD);else if(v>0)o[k]=Math.min(v,30000)}}
   else if(s.k==='rt'){const r=(p.routes||[]).find(x=>x.id===s.id);if(!r)return;
-    if(k==='rk'||k==='rvia'||k==='rupvia'||k==='rspec'||k==='rnote'){const c=ROUTE.clean([{...r,[{rk:'k',rvia:'via',rupvia:'upVia',rspec:'spec',rnote:'note'}[k]]:t.value}],null,()=>r.id)[0];if(!c)return;Object.assign(r,c);if(k==='rk')fPanel()}
-    else{const v=t.value.trim()===''?0:parseFloat(String(t.value).normalize('NFKC').replace(',','.'));if(!Number.isFinite(v)||v<0)return;Object.assign(r,ROUTE.clean([{...r,[k==='rup'?'up':'ext']:v}],null,()=>r.id)[0])}
+    if(k==='rk'||k==='rvia'||k==='rupvia'||k==='rspec'||k==='rnote'){const n={...r,[{rk:'k',rvia:'via',rupvia:'upVia',rspec:'spec',rnote:'note'}[k]]:t.value};if(k==='rk'&&ROUTE.isDuct(r)&&ROUTE.isDuct(n)&&n.k!==r.k){n.spec=ROUTE.D[n.k].def;n.z=null}
+      const c=ROUTE.clean([n],rtArea(p),()=>r.id)[0];if(!c)return;Object.assign(r,c);if(k==='rk')fPanel()}
+    else{const v=t.value.trim()===''?0:parseFloat(String(t.value).normalize('NFKC').replace(',','.'));if(!Number.isFinite(v)||v<0)return;if(k==='rz'&&t.value.trim()==='')return;Object.assign(r,ROUTE.clean([{...r,[{rup:'up',rext:'ext',rz:'z'}[k]]:v}],rtArea(p),()=>r.id)[0])}
     const el=$('#rtlen');if(el)el.innerHTML=rtLenHTML(r)}
   else if(s.k==='lab'){const l=(p.labels||[]).find(x=>x.id===s.id);if(!l)return;
     if(k==='ln')l.name=t.value.slice(0,20);else if(k==='lt'){l.type=FLOOR.RT[t.value]?t.value:'other';if(!l.name||l.name==='新房間'||Object.values(FLOOR.RT).some(r=>r.n===l.name))l.name=FLOOR.RT[l.type].n;fPanel()}}
@@ -3734,6 +3817,11 @@ function buildFloor3D(T,it,S){const p=it.p,s=v=>(+v||0)/1000,b=FLOOR.bounds(p),W
     for(const [x0,y0,x1,y1] of mergeRects(reg.rects))add(new T.BoxGeometry(s(x1-x0),0.02,s(y1-y0)),mat(col),s((x0+x1)/2),0.01,s((y0+y1)/2),0,{kind:'floor',reg:reg.i,lab:l&&l.id})}
   for(const q of FLOOR.wallPieces(p)){const col=(p.paint||{})[q.wall]||(q.ext?'#E6E2DB':'#F3EFE8');
     add(new T.BoxGeometry(Math.max(s(q.x1-q.x0),0.01),Math.max(s(q.z1-q.z0),0.01),Math.max(s(q.y1-q.y0),0.01)),mat(col),s((q.x0+q.x1)/2),s((q.z0+q.z1)/2),s((q.y0+q.y1)/2),0,{kind:'wall',id:q.wall,ext:q.ext})}
+  /* 線槽／PVC 管：照離地高度架在空中（高過天花板就貼著天花板）。不放進可點選清單——3D 裡只看，改在 2D 改 */
+  for(const r of p.routes||[]){if(!ROUTE.isDuct(r))continue;const q=ROUTE.size(r),w=s(q.w),h=s(q.h),y=Math.min((+r.z||0)+h/2,Math.max(H-h/2-0.02,h/2)),m=mat(r.k==='tray'?'#E4E8EC':'#B8A58A');
+    for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],c=r.pts[i],dx=s(c[0]-a[0]),dz=s(c[1]-a[1]),L=Math.hypot(dx,dz);if(L<1e-3)continue;let geo;
+      if(r.k==='pvc'){geo=new T.CylinderGeometry(w/2,w/2,L,12);geo.rotateZ(Math.PI/2)}else geo=new T.BoxGeometry(L+w,h,w);
+      add(geo,m,s(a[0]+c[0])/2,y,s(a[1]+c[1])/2,-Math.atan2(dz,dx)).userData={kind:'duct',id:r.id}}}
   const wood=mat('#8B5A2B'),dark=mat('#5B3A1E'),alu=mat('#B9C0C7'),glass=mat('#8FC3E8',{transparent:true,opacity:0.35,depthWrite:false});
   for(const o of p.openings||[]){const G=FLOOR.opGeom(p,o);if(!G)continue;const ud={kind:'op',id:o.id},t=G.w.t,hw=G.hw,w=2*hw,Hw=+((p.wallH||{})[G.w.id])||+p.RH||2800,P=(a,n)=>[G.x+G.ux*a+G.nx*n,G.y+G.uy*a+G.ny*n];
     /* 從 (hx,hy) 沿 (dx,dy) 長 len 的板：three.js 的 rotation.y 把 X 軸轉到 (cos,−sin)，所以角度用 atan2(−dy,dx) */
@@ -3952,10 +4040,13 @@ function onField(e){const t=e.target;
   if(t.dataset.fg){const G=view.fgen;if(!G)return;const k=t.dataset.fg;let v=t.value;if(k==='FW'||k==='FD'){v=parseLen(v);if(v==null||v<3600||v>30000)return}else if(k==='beds'||k==='baths')v=+v;
     G.P[k]=v;if(e.type==='change'){G.plans=FLOOR.gen(G.P);const at=scrollY;render();scrollTo(0,at)}return}
   if(t.dataset.fo){fopt[t.dataset.fo]=t.checked;return fRefresh(true)}
+  if(t.dataset.fds!==undefined){ductSpec[rtKindOf()]=t.value;return}
   if(t.dataset.nus!==undefined){fnud=NUDS.includes(+t.value)?+t.value:50;return}
   if(t.dataset.nuv!==undefined){if(view.fsel&&view.fsel.k==='rt'){if(t.value==='')delete view.fsel.vi;else view.fsel.vi=+t.value;fRefresh(true)}return}
   if(t.dataset.fq){const it0=curItem();if(!it0)return;fUndoPush(it0,'int');it0.p.int=+t.value;save();return fRefresh()}
-  if(t.dataset.fp){const it0=curItem();if(it0)floorField(it0,t);return}
+  /* 打字時（input）已經套用過，離開欄位的 change 值沒變就不用再做：再做一次會重畫下方清單，
+     使用者改完尺寸直接點清單的那一下就會落空 */
+  if(t.dataset.fp){if(t.tagName==='INPUT'&&t.type!=='checkbox'){if(e.type==='change'&&t._v===t.value)return;t._v=t.value}const it0=curItem();if(it0)floorField(it0,t);return}
   if(t.dataset.f3){const it0=curItem(),u=view.f3sel;if(!it0||!u)return;const v=parseLen(t.value);if(v==null||v<=0)return;fUndoPush(it0,'f3'+u.id+t.dataset.f3);const P=it0.p;
     if(t.dataset.f3==='wh'){if(v<1000)return;P.wallH=P.wallH||{};P.wallH[u.id]=Math.min(v,10000)}else if(t.dataset.f3==='wt'){const w=P.walls.find(x=>x.id===u.id);if(w)w.t=clamp(v,50,600)}
     else if(t.dataset.f3==='oh'){const o=P.objs.find(x=>x.id===u.id);if(o)o.h=clamp(v,20,4000)}save();clearTimeout(onField.r3);onField.r3=setTimeout(()=>{if(V3&&V3.rebuild){V3.rebuild();V3.select(view.f3sel)}},350);return}
@@ -4110,7 +4201,7 @@ app.addEventListener('click',async e=>{
       if(!it.loc)it.loc=String(sv.name||'').slice(0,20)||'現場丈量';gyroOff();view.fstep=1;view.fsel=null;view.fvb=null;view.ftool='sel';save();render();scrollTo(0,0);
       return toast(`已建立：${sv.walls.length} 面牆、門窗 ${P.openings.length} 樘${r.voids?`、${r.voids} 塊非室內凹口`:''}${r.warn.length?`（${r.warn[0]}）`:''}`)}
     case 'dxfUse':{const X=view.dxfin,r=X&&X.id===it.id?X.r:null;if(!r||!r.plan)return;const p0=it.p;
-      if(((p0.walls||[]).length||(p0.objs||[]).length||(p0.openings||[]).length||(p0.routes||[]).length)&&!await ask('匯入會取代目前的牆、門窗、房名、家具與配線（可用「復原」救回），確定嗎？','匯入'))return;
+      if(((p0.walls||[]).length||(p0.objs||[]).length||(p0.openings||[]).length||(p0.routes||[]).length)&&!await ask('匯入會取代目前的牆、門窗、房名、家具、配線與線槽（可用「復原」救回），確定嗎？','匯入'))return;
       fUndoPush(it);const P=JSON.parse(JSON.stringify(r.plan));Object.assign(p0,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:P.objs||[],paint:{},wallH:{}},X.kind==='rp'?{RH:P.RH}:{});
       /* 舊配線的座標是照舊平面畫的，換了平面就對不上 */delete p0.routes;
       if(!it.loc)it.loc='光達掃描';view.dxfin=null;gyroOff();view.fstep=1;view.fsel=null;view.fvb=null;view.ftool='sel';save();render();scrollTo(0,0);
@@ -4118,7 +4209,7 @@ app.addEventListener('click',async e=>{
     case 'dxfClear':{view.dxfin=null;const at=scrollY;render();return scrollTo(0,at)}
     case 'fFull':view.ffull=!view.ffull;render();if(!view.ffull){const c=$('#fcan');if(c)c.scrollIntoView({block:'center'})}return;
     case 'fTool':if(view.fdraw)rtFinish(it);view.ftool=b.dataset.v;if(view.ftool!=='sel')view.fsel=null;return render();
-    case 'rtKind':{if(view.fdraw)rtFinish(it);view.frk=ROUTE.K[b.dataset.v]?b.dataset.v:'feed';view.fsel=null;fRefresh(true);return fPanel()}
+    case 'rtKind':{if(view.fdraw)rtFinish(it);if(view.ftool==='duct')view.fdk=ROUTE.D[b.dataset.v]?b.dataset.v:'tray';else view.frk=ROUTE.K[b.dataset.v]?b.dataset.v:'feed';view.fsel=null;fRefresh(true);return fPanel()}
     case 'fAct':return floorAct(b.dataset.v);
     case 'fSel':view.fsel={k:b.dataset.k,id:b.dataset.id};view.ftool='sel';if(view.fstep!==1)view.fstep=1;render();{const c=$('#fcan');if(c)c.scrollIntoView({block:'center'})}return;
     case 'fDesel':view.fsel=null;fRefresh(true);return fPanel();
@@ -4495,7 +4586,8 @@ function daeTree(T,it,p){const title=`${p.name||'案場'} ${it.loc||TYPES[it.typ
   for(const [k,v] of byId)if(k.startsWith('floor:'))room(k.slice(6)).floor.push(...v);
   for(const o of P.objs||[]){const v=byId.get('obj:'+o.id);if(!v)continue;const nd={name:o.label||objCat(o).n,meshes:v},l=labAt(+o.x,+o.y);if(l)room(l.id).objs.push(nd);else other.push(nd)}
   const rn=[...rooms].map(([k,v])=>{const l=R.labs.find(x=>x.id===k);return {name:l?`${l.name}（${(l.area/1e6/3.3058).toFixed(1)} 坪）`:'未命名空間',meshes:v.floor,children:v.objs}});
-  return {g,tree:{name:title,children:[{name:'結構',children:[{name:'樓板',meshes:byId.get('slab')},...walls]},{name:'門窗',children:ops},{name:'空間與家具',children:[...rn,...(other.length?[{name:'其他家具',children:other}]:[])]}]}}}
+  const du=(P.routes||[]).filter(ROUTE.isDuct).map((r,i)=>({name:`${ROUTE.D[r.k].n} ${i+1}（${r.spec||'未填規格'}）`,meshes:byId.get('duct:'+r.id)||[]})).filter(n=>n.meshes.length);
+  return {g,tree:{name:title,children:[{name:'結構',children:[{name:'樓板',meshes:byId.get('slab')},...walls]},{name:'門窗',children:ops},{name:'空間與家具',children:[...rn,...(other.length?[{name:'其他家具',children:other}]:[])]},...(du.length?[{name:'線槽與管路',children:du}]:[])]}}}
 async function exportDAE(){const p=cur(),it=curItem();if(!p||!it)return;busy(true,'正在產生 3D 模型…');
   try{const T=await loadThree(),{g,tree}=daeTree(T,it,p),xml=DAE.write(bakeDAE(T,tree));g.traverse(o=>{if(o.geometry)o.geometry.dispose()});busy(false);
     await saveFile(fname(p,`${p.items.indexOf(it)+1}_${it.loc||TYPES[it.type].n}_3D`,'dae'),new Blob([xml],{type:'model/vnd.collada+xml'}))}

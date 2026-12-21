@@ -232,6 +232,23 @@ async function main(){
     await pg.click('[data-act="fAct"][data-v="rtWork"]');await sleep(600);ok(/新增 \d+ 項、更新 0 項/.test(await toast(pg)),'材料加入報價工項');
     await pg.click('[data-act="fAct"][data-v="rtWork"]');await sleep(600);ok(/新增 0 項、更新 \d+ 項/.test(await toast(pg)),'再按一次只更新數量，不重複新增');
     D=await kv(pg);const wk=D.projects.find(p=>p.radio===sid).items.filter(i=>i.type==='work');ok(wk.length>=5&&wk.every(i=>i.p.cat==='無線電')&&wk.find(i=>i.p.name==='同軸饋線').p.n>0,'工項：無線電類、數量正確');
+    /* 線槽：獨立工具、貼牆面、線吸進槽裡、材料只算一次、重疊時點得到兩條、兩種規格報價不互蓋 */
+    const f1=await flP(),wx=f1.ext+30;await pg.click('[data-act="fTool"][data-v="duct"]');ok(await pg.isVisible('text=畫線槽／PVC 管'),'工具列有「線槽」');
+    await tapW(wx+60,2000);await tapW(wx+60,3600);await tapW(3500,3600);await pg.click('[data-act="fAct"][data-v="rtDone"]');
+    let R1=(await flP()).routes,t1=R1.find(r=>r.k==='tray');ok(t1&&t1.pts.length===3&&t1.spec==='60×40'&&t1.pts[0][0]===wx&&t1.pts[1][0]===wx,`線槽貼著西牆室內面（x=${t1&&t1.pts[0][0]}，應為 ${wx}）`);
+    ok(await pg.$$eval('#fcan svg text',ts=>ts.some(t=>/^線槽 60×40 \d/.test(t.textContent))),'圖上標出線槽規格與長度');
+    await pg.click('[data-act="fTool"][data-v="route"]');await pg.click('[data-act="rtKind"][data-v="lan"]');await tapW(wx+90,2100);await tapW(wx+90,3500);await tapW(3000,3500);await pg.click('[data-act="fAct"][data-v="rtDone"]');
+    R1=(await flP()).routes;const ln=R1.find(r=>r.k==='lan'),ty=t1.pts[1][1];ok(ln&&ln.pts[1][0]===wx&&ln.pts[2][1]===ty,'配線自動吸進線槽裡');
+    const bomT=()=>pg.$eval('#frt',e=>e.innerText.replace(/\s+/g,' '));ok(/畫了 1 段/.test(await bomT())&&/走 1 條線/.test(await bomT())&&/沒有畫線槽/.test(await bomT()),'材料改用畫的線槽算，並提醒饋線還有沒畫到線槽的部分');
+    await pg.click('[data-act="fTool"][data-v="sel"]');const kindAt=async()=>pg.$eval('#fpanel',e=>(e.querySelector('b')||{}).textContent||'');await pg.click('[data-act="fDesel"]');await tapW(2000,ty);const k1=await kindAt();await tapW(2000,ty);const k2=await kindAt();await tapW(2000,ty);const k3=await kindAt();
+    ok(k1==='網路線（WiFi）'&&k2==='室內線槽'&&k3===k1,`線和線槽重疊：再點一次換另一條（${k1}→${k2}→${k3}）`);
+    await tapW(2000,ty);ok(await pg.isVisible('text=裡面走：網路線'),'選到線槽會列出裡面走哪些線');
+    await pg.fill('[data-fp="rspec"]','100×50');await pg.$eval('[data-fp="rspec"]',e=>e.dispatchEvent(new Event('change',{bubbles:true})));await setField(pg,'[data-fp="rz"]','2.2');t1=(await flP()).routes.find(r=>r.k==='tray');ok(t1.spec==='100×50'&&t1.z===2.2,'線槽可改規格與離地高度');
+    await pg.click('#frt [data-act="fSel"]:has-text("饋線")');await pg.click('[data-act="fAct"][data-v="rtDuct"]');R1=(await flP()).routes;const fd=R1.find(r=>r.k==='feed'),t2=R1.filter(r=>r.k==='tray')[1];ok(t2&&JSON.stringify(t2.pts)===JSON.stringify(fd.pts)&&!/沒有畫線槽/.test(await bomT()),'「沿這條線加線槽」照同一條路徑產生，提醒消失');
+    await pg.click('[data-act="fAct"][data-v="rtWork"]');await sleep(600);const tw=(await kv(pg)).projects.find(p=>p.radio===sid).items.filter(i=>i.type==='work'&&i.p.name==='室內線槽').map(i=>i.p.spec.split('；')[0]).sort();ok(tw.join()==='100×50,60×40','兩種規格的線槽在報價分成兩項：'+tw.join());
+    const dx2=await download(pg,()=>pg.click('[data-act="dxfOne"]'));ok(/E-CABL-TRAY/.test(dx2.buf.toString()),'DXF 匯出含線槽圖層');
+    await pg.reload();await pg.waitForSelector('main');ok((await flP()).routes.filter(r=>r.k==='tray').length===2,'重新開啟後線槽還在');
+    await pg.click('[data-act="openStation"]');ok(await pg.isVisible('text=槽管 2 段'),'固定臺頁顯示線與槽管數量');await pg.click('[data-act="svPlan"]');await pg.waitForSelector('#fcan svg');
     await pg.click('[data-act="toProject"]');ok(await pg.isVisible('[data-act="openStation"]:has-text("固定臺")'),'會勘案場的返回鍵回到固定臺');
     await pg.click('[data-act="openStation"]');ok(await pg.isVisible('td:has-text("同軸饋線")'),'固定臺頁顯示配線材料');
     await pg.click('[data-act="home"]');

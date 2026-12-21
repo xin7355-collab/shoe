@@ -448,6 +448,23 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
     ok(RT.move(r,-50,0,BB)&&J(r)==='[[950,1000],[2950,1000],[2950,4000],[3950,4000]]','整條平移形狀不變');RT.move(r,9000,0,BB);ok(J(r)==='[[2000,1000],[4000,1000],[4000,4000],[5000,4000]]'&&!RT.move(r,50,0,BB),'整條推到外框就停，形狀不會被壓扁');
     r=mk();RT.move(r,0,200,BB,1);ok(J(r)==='[[1000,1200],[3000,1200],[3000,4000],[4000,4000]]','只移第 2 點往下：同一段水平線一起走，線不變斜');RT.move(r,300,0,BB,1);ok(J(r)==='[[1000,1200],[3300,1200],[3300,4000],[4000,4000]]','只移第 2 點往右：同一段垂直線一起走');
     ok(!RT.move(r,10,0,BB,9),'沒有這個點：不動作')}
+  /* 線槽／PVC 管 */
+  {const A=RT.area(6000,8000),J=x=>JSON.stringify(x);ok(A.x0===-3000&&A.y1===11000,'戶外管線可以畫到外框外 3 公尺');
+    const Q=RT.clean([{k:'tray',pts:[[100,100],[5100,100],[5100,3100]],spec:'60×40',via:'pvc',z:'2.35'},{k:'pvc',pts:[[-90000,0],[0,0]],spec:'',z:-1},{k:'tray',pts:[[0,0],[1,0]],z:''},{k:'constructor',pts:[]},{k:'__proto__',pts:[]}],A,nid);
+    ok(Q.length===3&&Q[0].via==='tray'&&Q[0].upVia==='tray'&&Q[0].z===2.35&&Q[1].z===0.3&&Q[1].pts[0][0]===-3000&&Q[2].z===2.4,'槽管清洗：種類固定、高度錯的用預設、夾在可畫範圍、不收怪種類');
+    ok(J(RT.size({k:'tray',spec:'100x50'}))==='{"w":100,"h":50}'&&J(RT.size({k:'pvc',spec:'35 mm'}))==='{"w":35,"h":35}'&&J(RT.size({k:'tray',spec:'８０＊４０'}))==='{"w":80,"h":40}'&&J(RT.size({k:'tray',spec:'大的'}))==='{"w":60,"h":40}'&&J(RT.size({k:'pvc',spec:'99999'}))==='{"w":28,"h":28}','規格文字認得寬×高、管徑、全形；看不懂或離譜就用預設');
+    ok(J(RT.band([[0,0],[1000,0],[1000,1000]],100))==='[[0,50],[950,50],[950,1000],[1050,1000],[1050,-50],[0,-50]]'&&RT.band([[0,0]],100).length===0,'槽管外形：轉角斜接');
+    ok(RT.band([[0,0],[1000,0],[500,0]],100).every(q=>q.every(v=>Number.isFinite(v)&&Math.abs(v)<=1100)),'折返的線不會噴出長刺');
+    ok(RT.bends(Q[0])===1&&RT.bends({pts:[[0,0],[1000,0],[2000,0],[2000,500]]})===1,'轉角數：同方向加點不算');
+    const T=(k,pts,o)=>RT.make(k,'t'+(++n),pts,o),tr=T('tray',[[100,100],[5100,100]],{spec:'60×40'}),f=T('feed',[[100,60],[5100,60],[5100,3060]],{up:10,upVia:'pvc'}),pw=T('pwr',[[1000,100],[4000,100]]),cr=T('lan',[[2500,-1000],[2500,1000]]);
+    ok(RT.inside([tr,f,pw,cr],tr).map(r=>r.k).join()==='feed,pwr'&&RT.mixed(RT.inside([tr,f,pw,cr],tr))&&!RT.mixed([pw]),'線槽裡走哪些線：沿著走的才算、橫越的不算；電源和訊號同槽要提醒');
+    const B1=RT.bom([tr,f,pw]),b=nm=>B1.filter(x=>x.name===nm);ok(b('室內線槽').length===1&&b('室內線槽')[0].n===6&&b('室內線槽')[0].spec==='60×40','有畫線槽：兩條線共用 5 m 槽只算一次（5.5→6）');ok(b('戶外 PVC 管')[0].n===11&&/估/.test(b('戶外 PVC 管')[0].note),'PVC 沒畫：仍用線長估');
+    ok(RT.bom([f,pw]).find(x=>x.name==='室內線槽').n===13,'都沒畫線槽：照舊用線長估（8+3 m）');
+    const M1=RT.missing([tr,f,pw]);ok(Math.abs(M1.tray-2.8)<=0.2&&!('pvc' in M1),`饋線有約 2.8 m 沒畫到線槽，要提醒（${M1.tray}）`);ok(J(RT.missing([f,pw]))==='{}','完全沒畫線槽時不提醒');
+    const W=RT.toWork([tr,T('tray',[[0,0],[2000,0],[2000,2000]],{spec:'100×50'})]);ok(W.filter(w=>w.name==='室內線槽').length===2&&W.some(w=>w.name==='線槽轉角'&&w.n===1)&&W.every(w=>WK.find(w.name)&&WK.find(w.name).unit===w.unit),'兩種規格分開列、轉角另列，品名單位都在工項庫');
+    const old=[{name:'室內線槽',spec:'100×50；舊'},{name:'室內線槽',spec:'我改過的'}],hp=RT.pair(W,old),i6=W.findIndex(w=>w.spec.startsWith('60×40')),i1=W.findIndex(w=>w.name==='室內線槽'&&w.spec.startsWith('100×50'));ok(hp[i1]===old[0]&&hp[i6]===old[1]&&hp.filter(Boolean).length===2,'更新工項：規格相同的優先，兩種規格不會互相蓋掉');
+    ok(RT.pair(W,[]).every(x=>x===null),'還沒有工項：全部新增');
+    const big=RT.clean(Array(50).fill({k:'feed',pts:Array.from({length:200},(_,i)=>[i%2?9000:0,i%3?9000:0])}).map((r,i)=>i%2?r:{...r,k:'tray'}),A,nid),t0=Date.now();RT.missing(big);ok(Date.now()-t0<5000,`惡意的大檔案也算得完（${Date.now()-t0} ms）`);}
   ok(RT.clean('壞掉',B,nid).length===0&&RT.make('feed','z',[[0,0],[100,0]]).id==='z','壞資料回空陣列；make 建新路線');
 }
 console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0);
