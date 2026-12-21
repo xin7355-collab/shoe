@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺）單獨驗證。
+/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製）單獨驗證。
  * 用法：node tests/selftest.js　（不需網路、不需安裝套件） */
 'use strict';
 const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -449,5 +449,48 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
     r=mk();RT.move(r,0,200,BB,1);ok(J(r)==='[[1000,1200],[3000,1200],[3000,4000],[4000,4000]]','只移第 2 點往下：同一段水平線一起走，線不變斜');RT.move(r,300,0,BB,1);ok(J(r)==='[[1000,1200],[3300,1200],[3300,4000],[4000,4000]]','只移第 2 點往右：同一段垂直線一起走');
     ok(!RT.move(r,10,0,BB,9),'沒有這個點：不動作')}
   ok(RT.clean('壞掉',B,nid).length===0&&RT.make('feed','z',[[0,0],[100,0]]).id==='z','壞資料回空陣列；make 建新路線');
+}
+/* 照片標註 */
+{const W=1600,H=1200,J=JSON.stringify,D={t:'dim',c:0,z:2,p:[[400,600],[1200,600]],s:'30 cm'};
+  ok(MK.dimText('30','cm')==='30 cm'&&MK.dimText(' ３０．５ ','cm')==='30.5 cm'&&MK.dimText('約30cm','cm')==='約30cm'&&MK.dimText('','cm')===''&&MK.dimText('30','')==='30','尺寸文字：純數字補單位、自己打單位就照打的、全形轉半形');
+  const L=MK.label(D,W,H);ok(L.x===800&&L.y<600&&L.y+L.h/2<=600,'橫線：字在線的上方、不壓到線');
+  ok(MK.label({...D,p:[[1200,600],[400,600]]},W,H).y===L.y,'反方向拉的橫線，字一樣在上方');
+  const V=MK.label({...D,p:[[400,200],[400,900]]},W,H);ok(V.y===550&&V.x-V.w/2>400,'直線：字在右邊');
+  ok(MK.label({...D,p:[[1590,200],[1590,900]]},W,H).x<1590,'靠右邊緣的直線：字換到左邊');
+  const top=MK.label({...D,p:[[400,5],[1200,5]]},W,H);ok(top.y>5&&top.y-top.h/2>=0,'靠上緣的橫線：字換到下面、不跑出照片');
+  const tx=MK.label({t:'text',c:0,z:3,p:[[10,10]],s:'主機與電源供應器放在這個位置旁邊要留散熱空間不要擋到走道與消防設備'},W,H);ok(tx.lines.length>1&&tx.lines.every(l=>l)&&tx.x-tx.w/2>=0&&tx.y-tx.h/2>=0&&tx.w<=W,'長文字自動換行、推回照片裡');
+  ok(MK.label({...D,s:''},W,H)===null&&MK.label({t:'line',p:D.p,z:2},W,H)===null,'沒填尺寸或不是文字類：沒有字');
+  /* 清洗（匯入備份） */
+  const bad=[null,1,{t:'constructor',p:[[0,0],[1,1]]},{t:'toString',p:[[0,0],[1,1]]},{t:'dim',p:'x'},{t:'line',p:[[0,0]]},{t:'text',p:[[1,1]],s:''},{t:'rect',p:[[NaN,0],[1,1]]},{t:'line',p:[['1',2],[3,4]]}];
+  ok(MK.clean(bad,W,H).length===0&&MK.clean('x',W,H).length===0&&MK.clean([D],0,H).length===0,'壞掉的標註整筆丟掉');
+  const c=MK.clean([{t:'dim',c:99,z:'<b>',p:[[-50,20.6],[99999,30],[1,1]],s:'a\n\u0000b'+'x'.repeat(200),evil:'<img>'}],W,H)[0];
+  ok(c.c===0&&c.z===2&&J(c.p)==='[[0,21],[1600,30]]'&&c.s.length===60&&!/[\n\u0000]/.test(c.s)&&!('evil' in c),'顏色、粗細、座標、字數都夾在合理範圍，不認得的欄位不留');
+  ok(MK.clean(Array(900).fill(D),W,H).length===MK.MAX,'標註數量有上限');ok(J(MK.clean(MK.clean([D],W,H),W,H))===J([D]),'清洗兩次結果一樣');
+  /* 手畫線抽稀 */
+  const pen=Array.from({length:3000},(_,i)=>[i/2,600+Math.round(200*Math.sin(i/200))]),t=MK.thin(pen,1.5);ok(t.length>10&&t.length<200&&J(t[0])===J(pen[0])&&J(t[t.length-1])===J(pen[2999])&&pen.every(q=>{for(let i=1;i<t.length;i++)if(MK.dist({t:'pen',p:[t[i-1],t[i]]},q[0],q[1],W,H,9)<=1.6)return true;return false}),`手畫線 3000 點抽成 ${t.length} 點，誤差在 1.6 像素內`);
+  const zig=Array.from({length:5000},(_,i)=>[i%1600,i%2?0:1200]),z0=Date.now();ok(MK.thin(zig,1).length<=600&&Date.now()-z0<1500,'亂畫一大團也壓在點數上限內、不會卡住');
+  /* 點選 */
+  const list=[{t:'rect',c:0,z:2,p:[[200,200],[1400,1000]]},D,{t:'mos',c:0,z:2,p:[[100,100],[300,300]]}],T=60;
+  ok(MK.pick(list,800,610,W,H,T)===1&&MK.pick(list,800,L.y,W,H,T)===1,'框裡面的尺寸線：點線或點字都選到它，不會選到外面的框');ok(MK.pick(list,800,205,W,H,T)===0&&MK.pick(list,600,850,W,H,T)===0,'點框線或框內空白選到框');
+  ok(MK.pick(list,120,120,W,H,T)===2&&MK.pick(list,1550,1150,W,H,T)===-1,'點馬賽克選到馬賽克；空白處選不到');ok(MK.pick([D,{...D}],800,600,W,H,T)===1,'完全重疊時選最後畫的');
+  /* 移動與調整 */
+  ok(J(MK.move(D,-9999,0,W,H).p)==='[[0,600],[800,600]]'&&J(D.p)==='[[400,600],[1200,600]]','移動停在照片邊緣、形狀不變，原本的物件不會被改到');
+  ok(MK.handles(D).length===2&&MK.handles(list[0]).length===4&&MK.handles({t:'text',p:[[1,1]]}).length===0,'控制點：線 2 個、框 4 個、文字沒有');
+  for(const i of [0,1,2,3]){const m=MK.drag(list[0],i,700,650,W,H),h=MK.handles(m),o=MK.handles(list[0]);ok(J(h[i])==='[700,650]'&&J(h[(i+2)%4])===J(o[(i+2)%4]),`拉框的第 ${i+1} 個角，對角不動`)}
+  ok(!MK.big({t:'line',p:[[5,5],[9,9]]},W,H)&&MK.big(D,W,H)&&!MK.big({t:'rect',p:[[0,0],[500,3]]},W,H),'誤觸的小點不留下標註');
+  const mc=MK.cells({t:'mos',p:[[300,100],[100,140]]},W,H);ok(mc.x===100&&mc.w===200&&mc.ny===1&&mc.nx<=6,'馬賽克：40 像素高的字只剩 1 列格子');ok(MK.cells({t:'mos',p:[[0,0],[1600,1200]]},W,H).ny<=8,'大範圍馬賽克格子跟著變大');
+  /* 備份裡的編輯紀錄 */
+  const S='data:image/jpeg;base64,AAAA';ok(MK.rec({src:S,W,H,m:[D],x:1}).m.length===1&&!('x' in MK.rec({src:S,W,H,m:[D],x:1})),'編輯紀錄正常讀回');
+  ok([null,{},{src:'javascript:1',W,H,m:[D]},{src:'data:image/svg+xml;base64,AA',W,H,m:[D]},{src:S,W:0,H,m:[D]},{src:S,W:1e9,H,m:[D]},{src:S,W,H,m:[]}].every(r=>MK.rec(r)===null),'原圖不是圖片、尺寸不合理、沒有標註：不收');
+}
+/* 案場複製 */
+{let k=0;const uid=()=>'n'+(++k),p={id:'p1',name:'王先生',radio:'st1',status:'已完工',photos:['a','b'],items:[{id:'i1',type:'slide',p:{W:1800},renders:[{id:'r1',note:'x'}]},{id:'i2',type:'floor',p:{openings:[{id:'o1',itemId:'i1'},{id:'o2',itemId:'沒有這個'}]},renders:[]}]},s0=JSON.stringify(p);
+  const q=PJ.copy(p,{uid,photos:new Map([['a','A'],['r1','R']]),name:'王先生（複本）',status:'丈量中'});
+  ok(JSON.stringify(p)===s0&&q.id!=='p1'&&!q.radio&&q.status==='丈量中'&&q.name==='王先生（複本）','複製：原案場不變、id 換新、不連到固定臺');
+  ok(q.photos.join()==='A'&&q.items[0].renders[0].id==='R'&&q.items[0].renders[0].note==='x','照片換成新檔案的 id；沒複製成功的不留空連結');
+  ok(q.items[0].id!=='i1'&&q.items[1].p.openings[0].itemId===q.items[0].id&&!('itemId' in q.items[1].p.openings[1]),'平面圖門窗連到複本裡的項目，不會改到原案場');
+  const n=PJ.copy(p,{uid});ok(n.photos.length===0&&n.items[0].renders.length===0,'不含照片：照片與效果圖都不帶');q.items[0].p.W=1;ok(p.items[0].p.W===1800,'改複本不影響原案場');
+  ok(PJ.copyName('王先生',['王先生'])==='王先生（複本）'&&PJ.copyName('王先生（複本）',['王先生','王先生（複本）'])==='王先生（複本 2）'&&PJ.copyName('',[])==='未命名案場（複本）','複本名稱不重複、不會疊好幾層');
+  ok(PJ.photoIds(p).join()==='a,b,r1','案場的所有圖檔 id');
 }
 console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0);

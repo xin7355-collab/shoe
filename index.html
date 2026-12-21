@@ -266,6 +266,34 @@ html.fp-noscroll,html.fp-noscroll body{overflow:hidden;overscroll-behavior:none}
 .pricerow{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
 .pricerow:last-child{border-bottom:0}
 
+/* 照片編輯：全螢幕深色（照片才看得清楚），蓋住底下的頁面 */
+.pe{position:fixed;inset:0;z-index:45;background:#0B0D11;color:#F2F5F8;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.pe-open,html.pe-open body{overflow:hidden;overscroll-behavior:none}
+.pe button{appearance:none;border:0;background:transparent;color:inherit;font-weight:700;min-height:44px;padding:0 12px;touch-action:manipulation}
+.pe button:disabled{opacity:.3}
+.pe-bar{display:flex;align-items:center;justify-content:space-between;background:#161B22;padding:2px 4px;font-size:17px}
+.pe-bar span button{font-size:15px;padding:0 9px}
+.pe-bar .ok{color:#6EA8FF}
+.pe-info{display:flex;align-items:center;justify-content:space-between;gap:8px;height:60px;flex:none;padding:4px 6px 4px 12px;border-block:1px solid #262D37}
+.pe-info span{min-width:0}.pe-info b{display:block;font-size:16px}.pe-info small{display:block;color:#9AA6B4;font-size:13px;line-height:1.35}
+.pe-info i{font-style:normal;display:flex;flex:none;gap:6px}
+.pe-info i button{background:#262D37;border-radius:10px;font-size:14px;min-height:40px;padding:0 10px}
+.pe-info i .red{color:#FF8A80}
+.pe-can{flex:1 1 0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none}
+.pe-can canvas{flex:none;display:block;will-change:transform}
+.pe-col{display:flex;align-items:center;justify-content:space-between;background:#161B22;padding:8px 12px 2px}
+.pe-col button{min-height:44px;width:40px;padding:0;display:grid;place-items:center}
+.pe-col button::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--c);border:2px solid #5B6675;box-sizing:border-box}
+.pe-col button.on::before{width:34px;height:34px;border:4px solid #6EA8FF}
+.pe-col select{width:auto;min-height:40px;padding:4px 28px 4px 12px;background-color:#262D37;color:#F2F5F8;border-color:#3A4452}
+.pe-tools{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;background:#161B22;padding:6px 8px 8px}
+.pe-tools button{background:#262D37;border-radius:12px;font-size:13px;min-height:50px;padding:3px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.pe-tools i{font-style:normal;font-size:17px;line-height:1.2}
+.pe-tools .on{background:#2F6FED}
+@media (max-width:560px){.pe-tools{grid-template-columns:repeat(5,1fr)}}
+.pe-ask{display:grid;grid-template-columns:1fr 96px;gap:8px}
+.sheet.top{align-items:flex-start;padding-top:calc(56px + env(safe-area-inset-top,0px))}
+.b.kill{background:#B42318;border-color:#B42318;color:#fff}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;
   background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;max-width:88vw;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
@@ -351,7 +379,7 @@ const DEF_SETTINGS={co:{name:'',phone:'',addr:'',taxid:'',line:'',staff:''},logo
   pdfQuote:true,pdfPhotos:true,pdfRenders:true,wake:true,lastBackup:'',home:'proj',radioOn:false,
   render:{style:'',light:'day',view:'eye',tool:'chatgpt',ref:'3d',lang:'zh'}};
 
-/*@@PURE-START 室內平面：家具庫、範本產生器、構想解析、用電估算；整層平面、DAE、DXF 匯入、裝修工項、無線電固定臺。
+/*@@PURE-START 室內平面：家具庫、範本產生器、構想解析、用電估算；整層平面、DAE、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製。
  * 這一段只放純計算、不碰 DOM，tests/selftest.js 會單獨抽出來離線驗證；改這段請同步跑 node tests/selftest.js。 */
 const ROOM=(()=>{
   const CATS=['辦公桌','座椅','互動協作','應變指揮','會議視聽','辦公設備','收納','客餐廳臥室','廚房','廚房家電','浴室','電氣','弱電','無線電','照明','門窗開口'];
@@ -1713,6 +1741,77 @@ const ROUTE=(()=>{
   /* 報價工項：同名的工項已經在案場裡就更新數量，不重複新增（呼叫端比對品名） */
   const toWork=list=>bom(list).map(b=>({cat:'無線電',name:b.name,spec:[b.spec,b.note].filter(Boolean).join('；'),unit:b.unit,n:b.n}));
   return {K,VIA,SLACK,MAXR,MAXP,clean,make,move,len,bom,toWork}})();
+/* ================= 照片標註（純邏輯） =================
+ * 座標一律是原圖的像素。原圖和標註分開存（kv 的 pe:<照片id>＝{src,m}），photo:<id> 放畫好的成品：
+ * PDF、縮圖、舊版 App 照舊只讀 photo:，標註之後還能再改、也能還原原圖。
+ * 標註一律當成不可變的物件（改的時候換一個新的），復原紀錄才能只記參照、不必整份複製。 */
+const MARK=(()=>{
+  const COL=[['紅','#EF4B3F'],['黃','#F7D23E'],['白','#FFFFFF'],['藍','#3B82F6'],['綠','#5AC466'],['黑','#111111']];
+  const T={dim:'尺寸線',arrow:'箭頭',line:'直線',pen:'畫筆',rect:'方框',oval:'圓圈',text:'文字',mos:'馬賽克'};
+  const MAX=300,MAXP=600,own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const cl=(v,a,b)=>Math.min(b,Math.max(a,v)),box2=t=>t==='rect'||t==='oval'||t==='mos',line2=t=>t==='dim'||t==='arrow'||t==='line';
+  /* 粗細與字級跟著照片大小走，不然大圖上的線會細到看不見 */
+  const u=(W,H)=>Math.max(W,H)/1000,lw=(z,W,H)=>u(W,H)*[4,7,11][(z||2)-1],fs=(z,W,H)=>u(W,H)*[30,44,66][(z||2)-1];
+  /* 估字寬：中文 1、英數約 0.56 個字高（點選與換行用，畫的時候以字的中心對齊，差一點沒關係） */
+  const tw=(s,f)=>{let n=0;for(const c of String(s))n+=c.charCodeAt(0)>255?1:0.56;return n*f};
+  const wrap=(s,f,maxW)=>{const out=[];let l='',n=0;for(const c of String(s)){const w=tw(c,f);if(l&&n+w>maxW){out.push(l);l='';n=0}l+=c;n+=w}if(l)out.push(l);return out};
+  const bb=p=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const [x,y] of p){if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}return {x0:a,y0:b,x1:c,y1:d}};
+  /* 打的數字補上單位；自己打了單位或文字就照打的 */
+  const dimText=(v,un)=>{const s=String(v??'').normalize('NFKC').replace(/\s+/g,' ').trim().slice(0,40);return s&&un&&/^[+-]?[\d.,]+$/.test(s)?`${s} ${un}`:s};
+  /* 手畫線抽稀（Douglas–Peucker，用堆疊不用遞迴）；亂塗一大團時點還是太多，就平均取點，不反覆重算 */
+  function thin(p,eps){if(p.length<3)return p.slice();const keep=new Uint8Array(p.length);keep[0]=keep[p.length-1]=1;const st=[[0,p.length-1]];
+    while(st.length){const [a,b]=st.pop();let m=0,k=-1;for(let i=a+1;i<b;i++){const d=seg(p[i][0],p[i][1],p[a],p[b]);if(d>m){m=d;k=i}}if(m>eps){keep[k]=1;st.push([a,k],[k,b])}}
+    const o=p.filter((_,i)=>keep[i]),n=o.length;return n>MAXP?Array.from({length:MAXP},(_,i)=>o[Math.round(i*(n-1)/(MAXP-1))]):o}
+  function seg(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy,t=L?cl(((x-a[0])*dx+(y-a[1])*dy)/L,0,1):0;return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)}
+  /* 匯入的備份不可信：種類、顏色、座標、字數都重新檢查，不合格的整筆丟掉 */
+  function clean(list,W,H){const out=[];if(!Array.isArray(list)||!(W>0&&H>0))return out;
+    for(const m of list){if(out.length>=MAX)break;if(!m||typeof m!=='object'||typeof m.t!=='string'||!own(T,m.t)||!Array.isArray(m.p))continue;
+      let p=m.p.slice(0,5000).filter(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])).map(q=>[Math.round(cl(q[0],0,W)),Math.round(cl(q[1],0,H))]);
+      const s=typeof m.s==='string'?m.s.replace(/[\u0000-\u001f]+/g,' ').trim().slice(0,60):'';
+      if(m.t==='text'){if(!p.length||!s)continue;p=[p[0]]}else if(p.length<2)continue;else if(m.t==='pen')p=thin(p,0.5);else p=p.slice(0,2);
+      const o={t:m.t,c:Number.isInteger(m.c)&&COL[m.c]?m.c:0,z:[1,2,3].includes(m.z)?m.z:2,p};if((m.t==='text'||m.t==='dim')&&s)o.s=s;out.push(o)}
+    return out}
+  /* 字的位置：尺寸線的字放在線的中點旁邊（橫線放上面、直線放右邊），超出照片就換邊、再超出就往內推 */
+  function label(m,W,H){if(!m.s||(m.t!=='dim'&&m.t!=='text'))return null;const f=fs(m.z,W,H),lines=wrap(m.s,f,W*0.94),w=Math.max(...lines.map(l=>tw(l,f))),h=lines.length*f*1.2;let x,y;
+    if(m.t==='text')[x,y]=m.p[0];else{const [a,b]=m.p,L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let nx=(b[1]-a[1])/L,ny=-(b[0]-a[0])/L;if(ny>0.05||Math.abs(ny)<=0.05&&nx<0){nx=-nx;ny=-ny}
+      const d=Math.abs(nx)*w/2+Math.abs(ny)*h/2+lw(m.z,W,H)*2,cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;x=cx+nx*d;y=cy+ny*d;
+      if(x-w/2<0||x+w/2>W||y-h/2<0||y+h/2>H){const x2=cx-nx*d,y2=cy-ny*d;if(!(x2-w/2<0||x2+w/2>W||y2-h/2<0||y2+h/2>H)){x=x2;y=y2}}}
+    return {x:w>=W?W/2:cl(x,w/2,W-w/2),y:h>=H?H/2:cl(y,h/2,H-h/2),w,h,f,lines}}
+  /* 點到標註的距離（0＝點在字或馬賽克上）；框的裡面也算點到，但排在線條後面 */
+  function dist(m,x,y,W,H,tol){let d=Infinity;const l=label(m,W,H);if(l&&Math.abs(x-l.x)<=l.w/2+tol*0.3&&Math.abs(y-l.y)<=l.h/2+tol*0.3)d=0;
+    if(line2(m.t)||m.t==='pen'){for(let i=1;i<m.p.length;i++)d=Math.min(d,seg(x,y,m.p[i-1],m.p[i]))}
+    else if(box2(m.t)){const b=bb(m.p),inn=x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1;
+      if(m.t==='mos')d=inn?tol*0.5:Infinity;
+      else{const c=[[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]];for(let i=0;i<4;i++)d=Math.min(d,seg(x,y,c[i],c[(i+1)%4]));if(inn)d=Math.min(d,tol*0.8)}}
+    return d}
+  /* 選標註：最近的優先，一樣近選最後畫的 */
+  function pick(list,x,y,W,H,tol){let bi=-1,bd=tol;for(let i=list.length-1;i>=0;i--){const d=dist(list[i],x,y,W,H,tol);if(d<bd||d===0&&bi<0){bd=d;bi=i}}return bi}
+  const handles=m=>line2(m.t)?m.p.map(q=>q.slice()):box2(m.t)?[m.p[0].slice(),[m.p[1][0],m.p[0][1]],m.p[1].slice(),[m.p[0][0],m.p[1][1]]]:[];
+  function drag(m,i,x,y,W,H){x=Math.round(cl(x,0,W));y=Math.round(cl(y,0,H));const p=m.p.map(q=>q.slice());
+    if(line2(m.t))p[i]=[x,y];else if(box2(m.t)){p[i===0||i===3?0:1][0]=x;p[i<2?0:1][1]=y}return {...m,p}}
+  function move(m,dx,dy,W,H){const b=bb(m.p);dx=Math.round(cl(dx,-b.x0,W-b.x1));dy=Math.round(cl(dy,-b.y0,H-b.y1));return {...m,p:m.p.map(q=>[q[0]+dx,q[1]+dy])}}
+  /* 太小的當成誤觸，不留下看不見的標註 */
+  function big(m,W,H){const n=u(W,H)*14;if(m.t==='text')return !!m.s;const b=bb(m.p),w=b.x1-b.x0,h=b.y1-b.y0;return box2(m.t)?w>=n&&h>=n:Math.max(w,h)>=n}
+  /* 馬賽克格數：格子至少照片長邊的 2.2%，小範圍也只留幾格，字和臉才真的看不出來 */
+  function cells(m,W,H){const b=bb(m.p),w=b.x1-b.x0,h=b.y1-b.y0,g=Math.max(u(W,H)*22,Math.min(w,h)/8);return {x:b.x0,y:b.y0,w,h,nx:Math.max(1,Math.round(w/g)),ny:Math.max(1,Math.round(h/g))}}
+  /* 備份裡的編輯紀錄：原圖要是圖片、標註重新檢查；不合格回 null（照片成品還在，只是不能再改標註） */
+  function rec(r){if(!r||typeof r!=='object'||typeof r.src!=='string'||!/^data:image\/(png|jpe?g|webp|gif);base64,/.test(r.src)||!(r.W>0&&r.W<=20000&&r.H>0&&r.H<=20000))return null;const m=clean(r.m,r.W,r.H);return m.length?{v:1,src:r.src,W:r.W,H:r.H,m}:null}
+  return {COL,T,MAX,u,lw,fs,wrap,bb,box2,line2,dimText,thin,clean,label,dist,pick,handles,drag,move,big,cells,rec};
+})();
+/* ================= 案場複製（純邏輯） ================= */
+const PROJ={
+  /* 王先生 → 王先生（複本）→ 王先生（複本 2）；複本再複製不會變成「（複本）（複本）」 */
+  copyName(name,names){const b=String(name||'未命名案場').replace(/（複本(?: \d+)?）$/,''),has=new Set(names);let n=1,s;do{s=`${b}（複本${n>1?' '+n:''}）`;n++}while(has.has(s));return s},
+  /* o：{uid,photos:Map(舊照片id→新照片id),...要改的欄位}。每個 id 都換新的，兩個案場才不會互相牽動；
+   * 平面圖門窗連到的丈量項目也要跟著換成複本裡的那一個，否則在複本按「更新尺寸」會找不到 */
+  copy(p,o){const {uid,photos,...set}=o,q=JSON.parse(JSON.stringify(p)),ph=photos||new Map(),im=new Map();delete q.radio;
+    q.id=uid();q.photos=(q.photos||[]).map(id=>ph.get(id)).filter(Boolean);
+    for(const it of q.items){const n=uid();im.set(it.id,n);it.id=n;it.renders=(it.renders||[]).filter(r=>ph.has(r.id)).map(r=>({...r,id:ph.get(r.id)}))}
+    for(const it of q.items)for(const x of it.type==='floor'&&Array.isArray(it.p.openings)?it.p.openings:[])if(x.itemId){if(im.has(x.itemId))x.itemId=im.get(x.itemId);else delete x.itemId}
+    return Object.assign(q,set)},
+  photoIds:p=>[...p.photos,...p.items.flatMap(x=>(x.renders||[]).map(r=>r.id))]
+};
+
 /*@@PURE-END*/
 
 
@@ -1750,6 +1849,15 @@ function ask(msg,ok){return new Promise(res=>{
   m.addEventListener('click',e=>{if(e.target===m)res(false)});
   m.querySelector('[data-r="0"]').focus();
 })}
+/* 剛跳出來的視窗先不收點擊：上一個視窗的連點、手指放開補的那一下，都不該算在新視窗上 */
+function settle(m,ms=450){const t=Date.now();m.addEventListener('click',e=>{if(Date.now()-t<ms){e.stopImmediatePropagation();e.preventDefault()}},true)}
+/* 刪檔案（案場、項目、照片、固定臺）確認兩次就好，不用打字；第二次換成紅底按鈕，且快速連點兩下不會直接刪掉 */
+function ask2(q,warn){const step=(html,cls,ok)=>new Promise(res=>{const m=modal(`${html}<div class="sheet-row"><button class="b" data-r="0">取消</button><button class="b ${cls}" data-r="1">${ok}</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r==='1')});
+    settle(m);m.addEventListener('click',e=>{if(e.target===m)res(false)});m.querySelector('[data-r="0"]').focus()});
+  return step(`<p><b>${esc(q)}</b></p><p>${esc(warn)}</p>`,'danger','刪除').then(y=>y&&step(`<p><b>再確認一次：真的要刪除嗎？</b></p><p>${esc(q.replace(/？$/,''))}，刪掉就救不回來了。</p>`,'kill','確定刪除'))}
+/* 幾個選項挑一個；取消回 null */
+function choose(title,note,opts){return new Promise(res=>{const m=modal(`<p><b>${esc(title)}</b></p><p class="note">${esc(note)}</p><div class="stack">${opts.map(([v,t,c])=>`<button class="b ${c}" data-r="${esc(v)}">${esc(t)}</button>`).join('')}<button class="b ghost" data-r="">取消</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r||null)});
+  m.addEventListener('click',e=>{if(e.target===m)res(null)})})}
 async function copyText(s){
   try{await navigator.clipboard.writeText(s);toast('已複製');return true}catch(e){}
   const t=document.createElement('textarea');t.value=s;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';
@@ -2975,7 +3083,7 @@ function renderProject(p){
       <span class="nm"><b>${esc(it.loc||'未填位置')}</b><small>${TYPES[it.type].n}　× ${it.qty} ${qtyUnit(it)}</small></span>
       <span class="size">${sizeText(it)}<small>${amountText(it)}</small></span></button>`).join('')
     :'<p class="empty" style="padding:22px 16px">選下面的類型，新增第一個項目。</p>';
-  const photos=p.photos.map(id=>`<button class="ph" data-act="photo" data-id="${id}" aria-label="照片"><img data-pid="${id}" alt=""></button>`).join('');
+  const photos=p.photos.map(id=>`<button class="ph" data-act="photo" data-id="${id}" aria-label="照片：點進去標註或刪除"><img data-pid="${id}" alt=""></button>`).join('');
   const tel=p.phone?`<a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">撥號</a>`:'';
   const nav=p.addr?`<a href="https://maps.apple.com/?q=${encodeURIComponent(p.addr)}" target="_blank" rel="noopener">導航</a>`:'';
   const sv=isSvProj(p)?p.radio:'';
@@ -3004,6 +3112,7 @@ function renderProject(p){
     </div></div>`:''}
     <h2>現場照片</h2>
     <div class="photos">${photos}<label class="addph" for="photoIn">＋ 拍照 / 相簿</label></div>
+    ${p.photos.length?'<p class="note">點照片可以畫尺寸線、箭頭、文字、馬賽克，也可以刪除。</p>':''}
     <input type="file" id="photoIn" class="vh" accept="image/*" multiple>
     <h2>報價</h2>
     <div class="panel form">
@@ -3016,6 +3125,7 @@ function renderProject(p){
       <button class="b primary" data-act="pdf">匯出 PDF 施工圖（含圖框）</button>
       <div class="two"><button class="b" data-act="dxf">CAD 圖檔（DXF）</button><button class="b" data-act="csv">CSV 清單</button></div>
       <button class="b" data-act="backupOne">備份這個案場（可傳到另一支手機匯入）</button>
+      ${sv?'':'<button class="b" data-act="copyProject">複製這個案場</button>'}
       <button class="b ghost danger" data-act="delProject">刪除這個案場</button>
     </div>
   </main>`;
@@ -4037,7 +4147,7 @@ app.addEventListener('click',async e=>{
       /* 編號自動給下一號；單位沿用上一臺（同一個安檢所常一次建好幾臺），都可以改 */
       x.code=RADIO.nextCode(radio.st);if(last)x.unit={...last.unit};radio.st.push(x);rTouch(x);return go('station',x.id)}
     case 'openStation':return go('station',b.dataset.id);
-    case 'stPhoto':{const x=curSt(),sp=x&&svProjOf(x);if(!sp||!await ask('刪除這張會勘照片？'))return;const id=b.dataset.id;sp.photos=sp.photos.filter(v=>v!==id);photoCache.delete(id);await store.del('photo:'+id);save();const at=scrollY;render();return scrollTo(0,at)}
+    case 'stPhoto':{const x=curSt(),sp=x&&svProjOf(x);if(!sp||!await ask('刪除這張會勘照片？'))return;const id=b.dataset.id;sp.photos=sp.photos.filter(v=>v!==id);await delPhoto(id);save();const at=scrollY;render();return scrollTo(0,at)}
     case 'svProj':{const x=curSt();if(!x)return;return go('project',svEnsure(x).id)}
     case 'svPlan':{const x=curSt();if(!x)return;const sp=svEnsure(x);let fi=svPlanOf(sp);
       /* 第一次開：從「0. 現場丈量」開始，那裡有光達掃描檔匯入；畫好之後再進來就直接到 2D 配置 */
@@ -4153,10 +4263,11 @@ app.addEventListener('click',async e=>{
     case 'dupItem':{const c=JSON.parse(JSON.stringify(it));c.id=uid();c.renders=[];/* 渲染圖檔不共用，避免刪一邊連另一邊的圖一起刪掉 */
       /* 平面的複本是另一個版本：門窗不再連到原本的丈量項目，否則在複本按「建成丈量項目」會改到原版的尺寸 */
       if(c.type==='floor')for(const o of c.p.openings||[])delete o.itemId;p.items.splice(p.items.indexOf(it)+1,0,c);save();go('item',p.id,c.id);return toast('已複製，可修改位置與尺寸')}
-    case 'delItem':if(!await ask('刪除這個項目？（含它的效果圖）'))return;for(const r of it.renders||[]){photoCache.delete(r.id);await store.del('photo:'+r.id)}p.items=p.items.filter(i=>i.id!==view.iid);save();return go('project',p.id);
-    case 'delProject':if(!await ask('刪除整個案場與照片？刪除後無法復原。'))return;
+    case 'delItem':if(!await ask2(`刪除「${it.type==='work'?it.p.name||'未命名項目':it.loc||TYPES[it.type].n}」？`,'這個項目的尺寸、設定和效果圖都會刪除，無法復原。'))return;for(const r of it.renders||[])await delPhoto(r.id);p.items=p.items.filter(i=>i.id!==view.iid);save();return go('project',p.id);
+    case 'delProject':if(!await ask2(`刪除案場「${p.name||'未命名案場'}」？`,`裡面的 ${p.items.length} 個項目、${PROJ.photoIds(p).length} 張照片會一起刪除，無法復原。`))return;
       {const sv=isSvProj(p)?p.radio:'';await delProjData(p);flush();return sv?go('station',sv):go('list')}
-    case 'photo':{if(!await ask('刪除這張照片？'))return;const id=b.dataset.id;p.photos=p.photos.filter(x=>x!==id);photoCache.delete(id);await store.del('photo:'+id);save();return render()}
+    case 'photo':return peOpen(p,b.dataset.id);
+    case 'copyProject':return copyProject(p);
     case 'aiPick':{const id=b.dataset.id,max=Math.min(3,AIimg?AIimg.maxCount:0);
       if(aiSel.has(id))aiSel.delete(id);else{if(aiSel.size>=max)return toast(`最多選 ${max} 張`);aiSel.add(id)}
       b.classList.toggle('sel',aiSel.has(id));b.setAttribute('aria-pressed',aiSel.has(id));return}
@@ -4180,6 +4291,161 @@ app.addEventListener('click',async e=>{
   }
 });
 
+/* ================= 照片編輯（點照片進來） =================
+ * 畫的東西先留在記憶體，按「完成」才寫入；一次只載入一張照片，切換照片時只留標註（很小），不會把整疊照片留在記憶體。 */
+let pe=null;
+const PE_ICON={'':'✋',dim:'📏',arrow:'➜',line:'╱',pen:'✏️',rect:'▭',oval:'◯',text:'字',mos:'▦'};
+const PE_HINT={dim:'拉一條線，放開後填尺寸',arrow:'從說明處拉向要指的地方',line:'拉一條直線',pen:'用手指直接畫',rect:'從一角拉到對角',oval:'從一角拉到對角',text:'點一下要放字的位置',mos:'框住人臉、門牌、文件'};
+/* 照片成品和編輯紀錄（原圖＋標註）放同一個交易刪，不留佔空間的孤兒 */
+function delPhoto(id){photoCache.delete(id);return store.batch([],['photo:'+id,'pe:'+id])}
+/* 有編輯紀錄就用裡面的原圖（可以繼續改標註），沒有就拿照片本身當原圖 */
+async function peSrc(id){const r=MARK.rec(await store.get('pe:'+id));if(r)return r;const d=photoCache.get(id)||await store.get('photo:'+id);return d?{src:d,m:[]}:null}
+function markDraw(x,m,W,H){const col=MARK.COL[m.c][1],hl=m.c===1||m.c===2?'rgba(0,0,0,.8)':'#fff',w=MARK.lw(m.z,W,H),p=m.p,[a,b]=p;x.lineCap=x.lineJoin='round';
+  const path=()=>{x.beginPath();
+    if(m.t==='pen'){x.moveTo(a[0],a[1]);for(let i=1;i<p.length-1;i++)x.quadraticCurveTo(p[i][0],p[i][1],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);const e=p[p.length-1];x.lineTo(e[0],e[1]);return}
+    if(m.t==='rect')return x.rect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));
+    if(m.t==='oval')return x.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,Math.PI*2);
+    x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    if(m.t==='arrow'){const h=Math.min(w*5,Math.hypot(b[0]-a[0],b[1]-a[1])*0.6);for(const s of [1,-1]){x.moveTo(b[0],b[1]);x.lineTo(b[0]-h*Math.cos(g+s*0.6),b[1]-h*Math.sin(g+s*0.6))}}
+    if(m.t==='dim')for(const q of [a,b]){const s=Math.sin(g)*w*3.2,c=Math.cos(g)*w*3.2;x.moveTo(q[0]+s,q[1]-c);x.lineTo(q[0]-s,q[1]+c)}};
+  if(m.t!=='text')for(const [c,k] of [[hl,w*1.7],[col,w]]){x.strokeStyle=c;x.lineWidth=k;path();x.stroke()}
+  const l=MARK.label(m,W,H);if(!l)return;x.font=`800 ${l.f}px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.lineWidth=l.f*0.2;x.strokeStyle=hl;x.fillStyle=col;
+  l.lines.forEach((s,i)=>{const y=l.y+(i-(l.lines.length-1)/2)*l.f*1.2;x.strokeText(s,l.x,y);x.fillText(s,l.x,y)})}
+/* 馬賽克只遮照片、永遠畫在最底下：先縮成幾格再放大，成品裡就沒有原來的細節（不是蓋一層半透明的格子） */
+let mosCv=null;
+function mosDraw(x,img,m,W,H){const c=MARK.cells(m,W,H);if(!(c.w>0&&c.h>0))return;const t=mosCv||(mosCv=document.createElement('canvas'));t.width=c.nx;t.height=c.ny;t.getContext('2d').drawImage(img,c.x,c.y,c.w,c.h,0,0,c.nx,c.ny);
+  x.imageSmoothingEnabled=false;x.drawImage(t,0,0,c.nx,c.ny,c.x,c.y,c.w,c.h);x.imageSmoothingEnabled=true}
+function markAll(x,img,list,W,H){x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0,W,H);for(const m of list)if(m.t==='mos')mosDraw(x,img,m,W,H);for(const m of list)if(m.t!=='mos')markDraw(x,m,W,H)}
+/* 手機的畫布太大會畫不出東西，所以長邊最多 2400（App 自己拍的是 1600，只有匯入的大圖才會縮） */
+const peF=(W,H)=>Math.min(1,2400/Math.max(W,H));
+function peBake(img,d){const f=peF(d.W,d.H),c=document.createElement('canvas');c.width=Math.round(d.W*f);c.height=Math.round(d.H*f);const x=c.getContext('2d');x.scale(f,f);markAll(x,img,d.m,d.W,d.H);
+  const o=c.toDataURL('image/jpeg',0.86);c.width=c.height=0;if(!o.startsWith('data:image/'))throw new Error('手機記憶體不足，請關掉其他 App 再試');return o}
+const peDoc=()=>pe&&pe.docs.get(pe.ids[pe.i]);
+const peDirty=d=>JSON.stringify(d.m)!==d.base;
+async function peOpen(p,id){if(pe||!p||!p.photos.includes(id))return;
+  const el=document.createElement('div');el.className='pe';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','照片編輯');
+  el.innerHTML='<div class="pe-bar"></div><div class="pe-info"></div><div class="pe-can"><canvas></canvas></div><div class="pe-col"></div><div class="pe-tools"></div>';
+  document.body.appendChild(el);app.inert=true;document.documentElement.classList.add('pe-open');
+  pe={p,el,ids:p.photos.slice(),i:p.photos.indexOf(id),docs:new Map(),img:null,src:'',tool:'',c:0,z:2,sel:-1,k:1,x:0,y:0,s0:1,pt:new Map(),g:null,draft:null,live:null,lock:false,un:unit,seq:0,y0:scrollY};
+  el.addEventListener('click',peClick);el.addEventListener('change',e=>{if(e.target.dataset.pz){pe.z=+e.target.value;peStyle({z:pe.z})}});
+  const c=el.querySelector('.pe-can');c.addEventListener('pointerdown',peDown);c.addEventListener('pointermove',peMove);c.addEventListener('pointerup',peUp);c.addEventListener('pointercancel',peUp);
+  /* 畫布上不要瀏覽器自己的手勢：拖曳被當成捲動時，緊接著點工具鈕那一下會被吃掉；
+   * 手指放開後補的那個 click，也會點在剛跳出來的尺寸輸入框背景上而把它關掉 */
+  for(const t of ['touchstart','touchend'])c.addEventListener(t,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+  c.addEventListener('wheel',e=>{e.preventDefault();const r=c.getBoundingClientRect();peZoom(pe.k*Math.exp(-e.deltaY/400),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)},{passive:false});
+  addEventListener('resize',peFit);/* 用捕捉階段：要比關視窗的 Esc 先執行，否則按一次 Esc 會連視窗帶編輯器一起關掉 */document.addEventListener('keydown',peKey,true);
+  peUI();await peLoad(pe.i)}
+function peClose(){const E=pe;if(!E)return;pe=null;removeEventListener('resize',peFit);document.removeEventListener('keydown',peKey,true);const c=E.el.querySelector('canvas');c.width=c.height=0;
+  E.el.remove();app.inert=false;document.documentElement.classList.remove('pe-open');render();scrollTo(0,E.y0)}
+async function peLoad(i){const E=pe,id=E.ids[i],n=++E.seq;E.i=i;E.img=null;E.src='';E.sel=-1;E.draft=E.live=E.g=null;E.k=1;E.x=E.y=0;peDraw();
+  try{const r=await peSrc(id);if(pe!==E||E.seq!==n)return;if(!r)throw new Error('找不到這張照片，可能已被刪除');
+    const img=await loadImg(r.src);if(pe!==E||E.seq!==n)return;const W=img.naturalWidth,H=img.naturalHeight;
+    if(!E.docs.has(id)){const m=MARK.clean(r.m,W,H);E.docs.set(id,{W,H,m,h:[],r:[],base:JSON.stringify(m)})}
+    E.img=img;E.src=r.src;E.err=''}
+  catch(err){if(pe!==E||E.seq!==n)return;E.err=err&&err.message||'照片讀取失敗'}
+  peFit();peUI()}
+function peFit(){const E=pe,d=peDoc();if(!E)return;const cv=E.el.querySelector('canvas');if(!E.img||!d){cv.width=cv.height=0;cv.style.width=cv.style.height='0';return}
+  const b=E.el.querySelector('.pe-can'),f=peF(d.W,d.H);E.s0=Math.min((b.clientWidth-16)/d.W,(b.clientHeight-12)/d.H);cv.width=Math.round(d.W*f);cv.height=Math.round(d.H*f);cv.style.width=d.W*E.s0+'px';cv.style.height=d.H*E.s0+'px';pePos();peDraw()}
+function pePos(){const E=pe,d=peDoc(),b=E.el.querySelector('.pe-can');if(d&&E.k>1){const mx=Math.max(0,(d.W*E.s0*E.k-b.clientWidth)/2+20),my=Math.max(0,(d.H*E.s0*E.k-b.clientHeight)/2+20);E.x=clamp(E.x,-mx,mx);E.y=clamp(E.y,-my,my)}
+  E.el.querySelector('canvas').style.transform=`translate(${E.x}px,${E.y}px) scale(${E.k})`}
+/* 以畫面上的一點為中心縮放（cx、cy 是離畫布中心的距離） */
+function peZoom(k,cx,cy,o){const E=pe,b=o||{k:E.k,x:E.x,y:E.y,cx,cy};k=clamp(k,1,6);E.x=cx-(b.cx-b.x)*k/b.k;E.y=cy-(b.cy-b.y)*k/b.k;E.k=k;if(k===1)E.x=E.y=0;pePos();peDraw()}
+let peRaf=0;
+function peDraw(){if(peRaf)return;peRaf=requestAnimationFrame(()=>{peRaf=0;const E=pe,d=peDoc();if(!E||!E.img||!d)return;const cv=E.el.querySelector('canvas'),x=cv.getContext('2d'),f=cv.width/d.W;x.setTransform(f,0,0,f,0,0);
+  const L=d.m.slice();if(E.live)L[E.live.i]=E.live.m;if(E.draft)L.push(E.draft);markAll(x,E.img,L,d.W,d.H);
+  if(E.draft&&E.draft.t==='mos'||E.sel>=0){const m=E.sel>=0?L[E.sel]:E.draft;if(m){const px=1/(E.s0*E.k),l=MARK.label(m,d.W,d.H),b=m.t==='text'&&l?{x0:l.x-l.w/2,y0:l.y-l.h/2,x1:l.x+l.w/2,y1:l.y+l.h/2}:MARK.bb(m.p);
+    for(const [c,o] of [['#fff',0],['#1E88E5',6]]){x.strokeStyle=c;x.lineWidth=2*px;x.setLineDash([6*px,6*px]);x.lineDashOffset=o*px;x.strokeRect(b.x0-5*px,b.y0-5*px,b.x1-b.x0+10*px,b.y1-b.y0+10*px)}x.setLineDash([]);
+    if(E.sel>=0)for(const h of MARK.handles(m)){x.beginPath();x.arc(h[0],h[1],9*px,0,Math.PI*2);x.fillStyle='#fff';x.fill();x.strokeStyle='#1E88E5';x.lineWidth=3*px;x.stroke()}}}})}
+function peUI(){const E=pe,d=peDoc();if(!E)return;const q=s=>E.el.querySelector(s),m=d&&d.m[E.sel],n=E.ids.length;
+  q('.pe-bar').innerHTML=`<button data-e="cancel">取消</button><span><button data-e="undo" ${d&&d.h.length?'':'disabled'}>↶ 復原</button><button data-e="redo" ${d&&d.r.length?'':'disabled'}>↷ 重做</button></span><button class="ok" data-e="done">完成</button>`;
+  q('.pe-info').innerHTML=m?`<span><b>已選：${MARK.T[m.t]}</b><small>拖曳可移動${MARK.handles(m).length?'，拉圓點可調整':''}</small></span><i>${m.t==='dim'||m.t==='text'?`<button data-e="edit">${m.t==='dim'?'改尺寸':'改文字'}</button>`:''}<button class="red" data-e="mdel">刪除標註</button><button data-e="desel">✓</button></i>`
+    :`<span><b>${E.i+1}/${n}</b><small>${esc(E.err||PE_HINT[E.tool]||(n>1?'左右滑動可換照片':d&&d.m.length?'點標註可移動、修改':'選工具，直接在照片上畫'))}</small></span><i>${n>1?`<button data-e="prev" aria-label="上一張" ${E.i?'':'disabled'}>‹</button><button data-e="next" aria-label="下一張" ${E.i<n-1?'':'disabled'}>›</button>`:''}<button data-e="share" ${E.img?'':'disabled'}>分享</button><button class="red" data-e="pdel">刪除照片</button></i>`;
+  const c=m?m.c:E.c,z=m?m.z:E.z;
+  q('.pe-col').innerHTML=MARK.COL.map(([t,h],i)=>`<button data-e="col" data-v="${i}" class="${i===c?'on':''}" style="--c:${h}" aria-label="${t}色" aria-pressed="${i===c}"></button>`).join('')+`<select data-pz="1" aria-label="粗細與字的大小">${['小','中','大'].map((t,i)=>`<option value="${i+1}" ${z===i+1?'selected':''}>${t}</option>`).join('')}</select>`;
+  q('.pe-tools').innerHTML=[['','看圖'],...Object.entries(MARK.T)].map(([k,t])=>`<button data-e="tool" data-v="${k}" class="${k===E.tool?'on':''}" aria-pressed="${k===E.tool}"><i>${PE_ICON[k]}</i>${t}</button>`).join('')}
+/* 改了就換一份新的清單：復原只要記舊清單的參照 */
+function peSet(m){const d=peDoc();d.h.push(d.m);if(d.h.length>100)d.h.shift();d.r=[];d.m=m}
+function peStyle(o){const E=pe,d=peDoc(),m=d&&d.m[E.sel];if(m){peSet(d.m.map((v,i)=>i===E.sel?{...v,...o}:v));peDraw()}peUI()}
+function peAt(e){const d=peDoc(),r=pe.el.querySelector('canvas').getBoundingClientRect();return [Math.round(clamp((e.clientX-r.left)/r.width*d.W,0,d.W)),Math.round(clamp((e.clientY-r.top)/r.height*d.H,0,d.H))]}
+const peTol=()=>24/(pe.s0*pe.k);
+function peMid(){const b=pe.el.querySelector('.pe-can').getBoundingClientRect(),[a,c]=[...pe.pt.values()];return {d:Math.hypot(a.x-c.x,a.y-c.y)||1,cx:(a.x+c.x)/2-b.left-b.width/2,cy:(a.y+c.y)/2-b.top-b.height/2}}
+function peDown(e){const E=pe,d=peDoc();if(!E||!E.img||!d||e.button>0)return;E.pt.set(e.pointerId,{x:e.clientX,y:e.clientY});try{e.currentTarget.setPointerCapture(e.pointerId)}catch(err){}
+  /* 第二根手指放下＝要縮放：剛開始畫的那一筆不算，免得留下一小段 */
+  if(E.pt.size===2){E.draft=E.live=null;E.lock=true;if(E.k===1)E.x=E.y=0;const m=peMid();E.g={t:'pinch',d:m.d,o:{k:E.k,x:E.x,y:E.y,cx:m.cx,cy:m.cy}};pePos();return peDraw()}
+  if(E.lock||E.pt.size>1)return;const q=peAt(e),b={sx:e.clientX,sy:e.clientY,q};
+  if(E.tool){if(E.sel>=0){E.sel=-1;peUI()}
+    if(E.tool==='text')E.g={t:'text',...b};else{E.draft={t:E.tool,c:E.c,z:E.z,p:E.tool==='pen'?[q]:[q,q]};E.g={t:'draw',...b}}return peDraw()}
+  const m=d.m[E.sel];if(m){const T=peTol(),hs=MARK.handles(m).map((h,i)=>[Math.hypot(h[0]-q[0],h[1]-q[1]),i]).sort((a,c)=>a[0]-c[0])[0];
+    if(hs&&hs[0]<T){E.g={t:'handle',i:hs[1],m,...b};return}if(MARK.dist(m,q[0],q[1],d.W,d.H,T)<T){E.g={t:'move',m,...b};return}}
+  E.g={t:'pan',x:E.x,y:E.y,...b}}
+function peMove(e){const E=pe,d=peDoc();if(!E||!E.pt.has(e.pointerId))return;E.pt.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=E.g;if(!g||!d)return;
+  if(g.t==='pinch'){if(E.pt.size<2)return;const m=peMid();return peZoom(g.o.k*m.d/g.d,m.cx,m.cy,g.o)}
+  const dx=e.clientX-g.sx,dy=e.clientY-g.sy;if(Math.hypot(dx,dy)>7)g.far=true;
+  if(g.t==='pan'){if(E.k>1){E.x=g.x+dx;E.y=g.y+dy}else E.x=E.ids.length>1&&g.far?dx:0;return pePos()}
+  if(g.t==='text')return;const q=peAt(e);
+  if(g.t==='draw'){if(E.draft.t==='pen'){const l=E.draft.p[E.draft.p.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>=2/E.s0/E.k&&E.draft.p.length<5000)E.draft.p.push(q)}else E.draft.p[1]=q}
+  else if(g.far)E.live={i:E.sel,m:g.t==='handle'?MARK.drag(g.m,g.i,q[0],q[1],d.W,d.H):MARK.move(g.m,q[0]-g.q[0],q[1]-g.q[1],d.W,d.H)};
+  peDraw()}
+async function peUp(e){const E=pe,d=peDoc();if(!E||!E.pt.delete(e.pointerId))return;const g=E.g,off=e.type==='pointercancel';if(E.lock){if(!E.pt.size){E.lock=false;E.g=null}return}
+  E.g=null;const df=E.draft,lv=E.live;E.draft=E.live=null;if(!g||!d)return;
+  if(off){if(E.k===1){E.x=0;pePos()}return peDraw()}
+  if(g.t==='pan'){if(!g.far){E.sel=MARK.pick(d.m,g.q[0],g.q[1],d.W,d.H,peTol());peUI();return peDraw()}if(E.k>1)return;const dx=e.clientX-g.sx,dy=e.clientY-g.sy,to=E.i+(dx<0?1:-1);
+    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.2&&to>=0&&to<E.ids.length)return peLoad(to);E.x=0;return pePos()}
+  if(g.t==='move'||g.t==='handle'){if(lv)peSet(d.m.map((v,i)=>i===lv.i?lv.m:v));peUI();return peDraw()}
+  if(d.m.length>=MARK.MAX){peDraw();return toast(`一張照片最多 ${MARK.MAX} 個標註`)}
+  if(g.t==='text'){const s=await askMark('text','');if(pe!==E||!s)return;peSet([...d.m,{t:'text',c:E.c,z:E.z,p:[g.q],s}]);peUI();return peDraw()}
+  if(!df)return;if(df.t==='pen')df.p=MARK.thin(df.p,1.2/E.s0/E.k);if(df.p.length<2||!MARK.big(df,d.W,d.H))return peDraw();
+  peSet([...d.m,df]);const at=d.m.length-1;peUI();peDraw();
+  if(df.t==='dim'){const s=await askMark('dim','');if(pe!==E||!s||d.m[at]!==df)return;/* 填的數字算在同一步，按一次復原就整條拿掉 */d.m=d.m.map((v,i)=>i===at?{...v,s}:v);peUI();peDraw()}}
+/* 輸入框放在畫面上方：放下方會被 iPhone 的鍵盤蓋住 */
+function askMark(t,cur){const dim=t==='dim',mt=dim&&String(cur).match(/^([\d.,]+) (cm|mm|m)$/);if(mt)pe.un=mt[2];else if(dim&&cur)pe.un='';const U=[['cm','cm'],['m','m'],['mm','mm'],['','文字']];
+  return new Promise(res=>{const m=modal(`<p>${dim?'這段尺寸是多少？':'要寫什麼字？'}</p>${dim?`<div class="pe-ask"><input id="peVal" autocomplete="off" inputmode="${pe.un?'decimal':'text'}" value="${esc(mt?mt[1]:cur)}" aria-label="尺寸"><select id="peUn" aria-label="單位">${U.map(([v,n])=>`<option value="${v}" ${v===pe.un?'selected':''}>${n}</option>`).join('')}</select></div>`:`<input id="peVal" autocomplete="off" maxlength="60" value="${esc(cur)}" placeholder="例：主機放這裡" aria-label="文字">`}
+    <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">${dim&&!cur?'先不填':'取消'}</button><button class="b primary" data-r="1">確定</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(b)fin(b.dataset.r==='1')});
+    const v=m.querySelector('#peVal'),un=m.querySelector('#peUn'),fin=ok=>{const s=v.value;m.remove();res(ok?dim?MARK.dimText(s,pe?pe.un:''):s.trim().slice(0,60):null)};
+    m.classList.add('top');settle(m);m.addEventListener('click',e=>{if(e.target===m)res(null)});v.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();fin(true)}});
+    if(un)un.addEventListener('change',()=>{pe.un=un.value;v.inputMode=un.value?'decimal':'text';v.focus()});v.focus();v.select()})}
+async function peEdit(){const E=pe,d=peDoc(),m=d&&d.m[E.sel];if(!m||m.t!=='dim'&&m.t!=='text')return;const s=await askMark(m.t,m.s||'');if(pe!==E||s==null||m.t==='text'&&!s||s===(m.s||''))return;
+  peSet(d.m.map(v=>{if(v!==m)return v;const o={...v,s};if(!s)delete o.s;return o}));peUI();peDraw()}
+function peHist(a,b){const E=pe,d=peDoc();if(!d||!d[a].length)return;d[b].push(d.m);d.m=d[a].pop();E.sel=-1;peUI();peDraw()}
+function peKey(e){if(!pe||document.querySelector('.sheet'))return;const k=e.key.toLowerCase();if(k==='escape')return void peCancel();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();return e.shiftKey?peHist('r','h'):peHist('h','r')}if((k==='delete'||k==='backspace')&&pe.sel>=0)peDelMark()}
+function peDelMark(){const E=pe,d=peDoc();if(!d||!d.m[E.sel])return;peSet(d.m.filter((_,i)=>i!==E.sel));E.sel=-1;peUI();peDraw()}
+async function peCancel(){const E=pe,n=[...E.docs.values()].filter(peDirty).length;if(n&&!await ask(`有 ${n} 張照片剛畫的標註還沒存，要放棄嗎？`,'放棄'))return;if(pe===E)peClose()}
+async function peDone(){const E=pe,L=[...E.docs].filter(([,d])=>peDirty(d));let n=0;
+  try{for(const [id,d] of L){busy(true,`正在存照片…${L.length>1?`（${++n}/${L.length}）`:''}`);const now=E.ids[E.i]===id&&E.img,src=now?E.src:((await peSrc(id))||{}).src;if(!src)throw new Error('找不到原圖');
+      /* 標註全部拿掉＝還原原圖，編輯紀錄也不用留 */
+      const out=d.m.length?peBake(now||await loadImg(src),d):src,ok=await store.batchRetry([['photo:'+id,out],...(d.m.length?[['pe:'+id,{v:1,src,W:d.W,H:d.H,m:d.m}]]:[])],d.m.length?[]:['pe:'+id]);
+      if(!ok)throw new Error('手機空間可能不足，請先備份並刪除舊照片');d.base=JSON.stringify(d.m);cachePhoto(id,out)}
+    busy(false);if(pe===E)peClose();if(L.length)toast(`已儲存 ${L.length} 張照片的標註`)}
+  catch(err){busy(false);toast('照片沒有存成功：'+(err&&err.message||err))}}
+async function peClick(e){const b=e.target.closest('[data-e]'),E=pe;if(!b||!E)return;const a=b.dataset.e,v=b.dataset.v,d=peDoc();
+  switch(a){
+    case 'cancel':return peCancel();
+    case 'done':return peDone();
+    case 'undo':return peHist('h','r');
+    case 'redo':return peHist('r','h');
+    case 'tool':E.tool=E.tool===v?'':v;E.sel=-1;peUI();return peDraw();
+    case 'col':E.c=+v;return peStyle({c:E.c});
+    case 'edit':return peEdit();
+    case 'mdel':return peDelMark();
+    case 'desel':E.sel=-1;peUI();return peDraw();
+    case 'prev':case 'next':{const to=E.i+(a==='next'?1:-1);if(to>=0&&to<E.ids.length)await peLoad(to);return}
+    case 'share':{if(!E.img||!d)return;try{const o=d.m.length?peBake(E.img,d):E.src;await saveFile(fname(E.p,`照片${E.i+1}`,'jpg'),dataURLtoBlob(o))}catch(err){toast('分享失敗：'+(err&&err.message||err))}return}
+    case 'pdel':{const id=E.ids[E.i];if(!await ask2('刪除這張照片？','照片和上面的標註會一起刪除，無法復原。')||pe!==E)return;
+      if(!await delPhoto(id))return toast('刪除失敗：請關閉 App 重開後再試');E.p.photos=E.p.photos.filter(x=>x!==id);save();E.docs.delete(id);E.ids=E.ids.filter(x=>x!==id);toast('已刪除照片');
+      if(!E.ids.length)return peClose();return peLoad(Math.min(E.i,E.ids.length-1))}
+  }}
+/* ================= 案場複製 ================= */
+/* 照片一張一張複製（不共用檔案，否則刪一邊會連另一邊的照片一起不見）；中途寫不進去就把已複製的清掉，不留半套 */
+async function copyPhotos(ids){const map=new Map();let n=0;
+  for(const id of ids){busy(true,`正在複製照片…（${++n}/${ids.length}）`);const d=await store.get('photo:'+id);if(!d)continue;const r=await store.get('pe:'+id),to=uid();
+    if(!await store.batchRetry([['photo:'+to,d],...(r?[['pe:'+to,r]]:[])])){for(const x of map.values())await delPhoto(x);return null}map.set(id,to)}
+  return map}
+async function copyProject(p){const ids=PROJ.photoIds(p);let ph=false;
+  if(ids.length){const r=await choose(`複製「${p.name||'未命名案場'}」成一個新案場`,'項目、尺寸、報價都會複製；之後改新的，不會動到原本的。',[['1',`連照片一起複製（${ids.length} 張）`,'primary'],['0','不要照片，只複製資料','']]);if(r==null)return;ph=r==='1'}
+  try{const map=ph?await copyPhotos(ids):null;if(ph&&!map)return toast('複製失敗：手機空間可能不足，沒有新增任何東西');
+    const q=normProject(PROJ.copy(p,{uid,photos:map,name:PROJ.copyName(p.name,projects.map(x=>x.name)),date:today(),status:STATUS[0]}));projects.unshift(q);save();go('project',q.id);
+    toast(`已複製成「${q.name}」`)}
+  finally{busy(false)}}
 /* ================= 照片與標誌 ================= */
 async function compress(file,max,q){const u=URL.createObjectURL(file);
   try{const img=await loadImg(u);const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
@@ -4188,7 +4454,7 @@ async function compress(file,max,q){const u=URL.createObjectURL(file);
     const d=c.toDataURL('image/jpeg',q);c.width=c.height=0;return d}
   finally{URL.revokeObjectURL(u)}}
 /* 案場與照片一起刪：照片一張一張刪（不一次讀進記憶體） */
-async function delProjData(p){for(const id of p.photos){photoCache.delete(id);await store.del('photo:'+id)}for(const x of p.items)for(const r of x.renders||[])await store.del('photo:'+r.id);projects=projects.filter(x=>x.id!==p.id)}
+async function delProjData(p){for(const id of PROJ.photoIds(p))await delPhoto(id);projects=projects.filter(x=>x.id!==p.id)}
 async function addPhotos(files,p=cur()){if(!p||!files.length)return;busy(true,'正在處理照片…');let fail=0;
   try{for(const f of files){try{const d=await compress(f,1600,0.75);const id=uid();await store.set('photo:'+id,d);p.photos.push(id);cachePhoto(id,d)}catch(err){fail++}}
     save();render();if(fail)toast(`${fail} 張照片無法讀取`)}
@@ -4514,6 +4780,8 @@ async function backup(list){
     for(const id of ids){const d=await store.get('photo:'+id);if(!d)continue;
       parts.push(new Blob([(first?'':',')+JSON.stringify(id)+':'+JSON.stringify(d)]));first=false;
       if(++i%5===0)busy(true,`正在打包備份…（${i}/${ids.length}）`)}
+    /* 編輯紀錄（原圖＋標註）也要備份，還原後才能繼續改；舊版 App 會略過這段 */
+    parts.push('},"edits":{');first=true;for(const p of list)for(const id of p.photos){const r=await store.get('pe:'+id);if(r){parts.push(new Blob([(first?'':',')+JSON.stringify(id)+':'+JSON.stringify(r)]));first=false}}
     parts.push('}}');
     const blob=new Blob(parts,{type:'application/json'});busy(false);
     await saveFile(!all&&list.length===1?fname(list[0],'備份','json'):`丈量大師_全部備份_${today()}.json`,blob);
@@ -4527,7 +4795,9 @@ async function importBackup(file){
   try{const data=JSON.parse(await file.text());
     if(!data||data.app!=='mw-measure'||!Array.isArray(data.projects))throw new Error('這不是丈量大師（門窗丈量）的備份檔');
     let add=0,rep=0;
-    for(const [id,d] of Object.entries(data.photos||{}))if(typeof d==='string'&&d.startsWith('data:image/'))await store.set('photo:'+id,d);
+    for(const [id,d] of Object.entries(data.photos||{}))if(typeof d==='string'&&d.startsWith('data:image/')){
+      /* 備份裡這張沒有編輯紀錄，就把手機上的舊紀錄清掉，否則打開會看到和照片對不起來的標註 */
+      const r=MARK.rec(Object.prototype.hasOwnProperty.call(data.edits||{},id)?data.edits[id]:null);await store.batch([['photo:'+id,d],...(r?[['pe:'+id,r]]:[])],r?[]:['pe:'+id])}
     for(const raw of data.projects){if(!raw||!raw.id||!Array.isArray(raw.items))continue;const np=normProject(raw);
       np.items=np.items.filter(it=>it&&TYPES[it.type]&&it.p);
       const i=projects.findIndex(x=>x.id===np.id);if(i>=0){projects[i]=np;rep++}else{projects.unshift(np);add++}}
@@ -4618,7 +4888,7 @@ async function viewRender(it,id){const d=photoCache.get(id)||await store.get('ph
     <button class="b ghost" data-r="close">關閉</button>`,async(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;
     if(b.dataset.r==='close')return mm.remove();
     if(b.dataset.r==='dl')return saveFile(fname(cur(),`${cur().items.indexOf(it)+1}_效果圖`,'jpg'),dataURLtoBlob(d));
-    if(b.dataset.r==='del'){mm.remove();if(!await ask('刪除這張渲染圖？'))return;it.renders=it.renders.filter(x=>x.id!==id);photoCache.delete(id);await store.del('photo:'+id);save();render()}})}
+    if(b.dataset.r==='del'){mm.remove();if(!await ask2('刪除這張渲染圖？','圖檔會從這支手機刪除，無法復原。'))return;it.renders=it.renders.filter(x=>x.id!==id);await delPhoto(id);save();render()}})}
 function aiErr(err){const c=err&&err.code;
   if(c==='not_granted')return 'AI 功能未獲授權。';
   if(c==='rate_limited')return 'AI 使用太頻繁，請稍後再試。';
