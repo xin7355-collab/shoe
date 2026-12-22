@@ -512,4 +512,27 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(PJ.copyName('王先生',['王先生'])==='王先生（複本）'&&PJ.copyName('王先生（複本）',['王先生','王先生（複本）'])==='王先生（複本 2）'&&PJ.copyName('',[])==='未命名案場（複本）','複本名稱不重複、不會疊好幾層');
   ok(PJ.photoIds(p).join()==='a,b,r1','案場的所有圖檔 id');
 }
+// 會勘清單、照片分類、點圖放設備（v15）
+{ const b=RA.blank('s1','2026-01-01T00:00:00Z');ok(RA.STEPS.length===7&&RA.progress(b).n===0&&RA.progress(b).all===7,'會勘清單 7 列，新的一臺從 0 開始');
+  ok(new Set(RA.STEPS.map(q=>q.k)).size===RA.STEPS.length,'步驟代號不重複');
+  for(const st of RA.STEPS){if(st.obj)ok(!!R.byK[st.obj],'步驟對應的圖塊存在：'+st.obj);if(st.line)ok(Object.hasOwn(RT.K,st.line),'步驟對應的線存在：'+st.line);
+    /* 選單的字要存得進欄位（不會被截斷、不會超出數字範圍），否則選了之後畫面顯示的和存的不一樣 */
+    for(const f of st.f){ok(!!RA.F[f.p],'欄位存在：'+f.p);for(const o of f.o){const r=RA.parse(f.p,String(o));ok(!r.err&&String(r.v)===String(o),`選項原樣存進去：${f.p} ${o}`)}}}
+  b.sv.mast='x';ok(RA.progress(b).n===0,'只填第二個欄位不算完成');b.sv.ant='頂樓女兒牆 東側';ok(RA.progress(b).n===1&&RA.stepDone(b,RA.stepBy.ant),'填了位置才算完成');b.sv.ant='  ';ok(RA.progress(b).n===0,'只有空白不算填');
+  const mk=(v,u)=>({...RA.blank('x'),updated:u,sv:{...RA.blank('x').sv,host:v}}),P=RA.picks([mk('舊的','2026-01-01'),mk('新的','2026-02-01'),mk('新的','2026-01-15'),mk('機房內','2026-03-01'),mk('一\n二','2026-03-01'),mk('',''),mk('長'.repeat(70),'2026-04-01')],'sv.host',['機櫃內','機房內']);
+  ok(P.join()==='新的,舊的,機櫃內,機房內','選單：打過的排前面（新的在前）、不重複、多行與太長的不放');
+  ok(RA.picks([],'sv.floors',[1,2]).join()==='1,2','數字選項轉成文字');
+  const T=RA.cleanTags({a:'host',b:'壞的',c:'ant',d:'constructor',__proto__:{a:'x'}},['a','b','d']);ok(JSON.stringify(T)==='{"a":"host"}','照片分類：只留還在的照片與認得的代號');
+  ok(JSON.stringify(RA.cleanTags(null,['a']))==='{}'&&JSON.stringify(RA.cleanTags('x',null))==='{}','照片分類：壞資料回空的');
+  let n=0;const uid=()=>'n'+(++n),pr={id:'p',photos:['a','b'],pt:{a:'host',b:'ant'},items:[]},q=PJ.copy(pr,{uid,photos:new Map([['a','A']])});ok(JSON.stringify(q.pt)==='{"A":"host"}'&&pr.pt.b==='ant','複製：照片分類換成新照片的 id，沒複製的拿掉');
+  ok(!('pt' in PJ.copy(pr,{uid})),'不帶照片：分類也不帶');
+  /* 四面牆：背靠牆、在室內、不壓到牆 */
+  const p={FW:6000,FD:5000,ext:200,int:120,RH:2800,walls:[{id:'w1',x1:3000,y1:200,x2:3000,y2:4800,t:120}],openings:[],labels:[],objs:[],paint:{},wallH:{}},c=R.byK.rhost;
+  for(const [x,y,ex,ey,r] of [[1500,300,1500,200+c.d/2,0],[1500,4650,1500,4800-c.d/2,180],[250,2500,200+c.d/2,2500,270],[5750,2500,5800-c.d/2,2500,90],[2800,2500,2940-c.d/2,2500,90],[3200,2500,3060+c.d/2,2500,270]]){const o=FL.place(p,'rhost',x,y);ok(o.x===ex&&o.y===ey&&o.r===r,`放設備貼牆 (${x},${y}) → (${o.x},${o.y}) r${o.r}`)}
+  {const o=FL.place(p,'rhost',210,210);ok(o.x-c.w/2>=200-1&&o.y-c.d/2>=200-1,'放在牆角：不會卡進另一面牆')}
+  {const o=FL.place(p,'rhost',1500,-300);ok(o.y===200+c.d/2,'點到外牆外面一點：還是放在室內')}
+  {const o=FL.place(p,'rhost',1500,2500);ok(o.x===1500&&o.y===2500&&o.r===0,'離牆遠：點哪裡放哪裡')}
+  {const o=FL.place(p,'rant',1500,150);ok(o.x===1500&&o.y===150&&o.r===0,'天線不貼牆');ok(FL.place(p,'rant',-900,9999).x===0&&FL.place(p,'rant',-900,9999).y===5000,'點到外面：夾在外框內')}
+  ok(FL.place(p,'沒有這種',1,1)===null,'不認得的設備不放');
+}
 console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0);
