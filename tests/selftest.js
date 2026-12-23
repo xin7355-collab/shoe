@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製、照片座標、會勘報告與 Word、備份分段讀取）單獨驗證；另外抽出 PDF 報告的排版函式檢查換頁。
+/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、貼文字匯入、照片標註、案場複製、照片座標、會勘報告與 Word、備份分段讀取）單獨驗證；另外抽出 PDF 報告的排版函式檢查換頁。
  * 用法：node tests/selftest.js　（不需網路、不需安裝套件） */
 'use strict';
 const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -447,7 +447,7 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const Bm=RT.bom(L),g=nm=>Bm.find(b=>b.name===nm)||{};
   ok(g('同軸饋線').n===37&&g('電源線（專用迴路）').n===2&&g('接地線').n===19&&!Bm.some(b=>b.name==='網路線'),'線材依種類合計；沒畫路線的網路線不列');
   ok(g('室內線槽').n===Math.ceil((14+1)*1.1)&&g('戶外 PVC 管').n===Math.ceil((12.8+6+12.8+2)*1.1),'線槽＝平面段（via 室內）、PVC＝垂直＋延伸段；選「不另加」的不算');
-  ok(g('同軸避雷器').n===1&&g('N 型接頭').n===2,'每條饋線配 1 組避雷器、2 個 N 型接頭');
+  ok(g('同軸避雷器').n===2&&/天線端、主機端/.test(g('同軸避雷器').note)&&g('N 型接頭').n===2,'每條饋線配 2 組避雷器（天線端、主機端）、2 個 N 型接頭');
   ok(RT.toWork(L).every(w=>w.cat==='無線電'&&WK.find(w.name)&&WK.find(w.name).unit===w.unit),'轉成工項：品名與單位都在工項庫「無線電」類');
   ok(RT.clean(Array(80).fill({k:'pwr',pts:[[0,0],[1,1]]}),B,nid).length===RT.MAXR&&RT.clean([{k:'pwr',pts:Array.from({length:500},(_,i)=>[i,i])}],B,nid)[0].pts.length===RT.MAXP,'路線數與點數有上限');
   {const BB={x0:0,y0:0,x1:5000,y1:5000},mk=()=>RT.make('feed','m',[[1000,1000],[3000,1000],[3000,4000],[4000,4000]]),J=r=>JSON.stringify(r.pts);let r=mk();
@@ -532,6 +532,12 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(RA.picks([],'sv.floors',[1,2]).join()==='1,2','數字選項轉成文字');
   const T=RA.cleanTags({a:'host',b:'壞的',c:'ant',d:'constructor',__proto__:{a:'x'}},['a','b','d']);ok(JSON.stringify(T)==='{"a":"host"}','照片分類：只留還在的照片與認得的代號');
   ok(JSON.stringify(RA.cleanTags(null,['a']))==='{}'&&JSON.stringify(RA.cleanTags('x',null))==='{}','照片分類：壞資料回空的');
+  /* 照片打勾後整批換分類 */
+  {const t={a:'host',b:'ant'},ph=['a','b','c','d'],r=RA.retag(t,ph,['a','c','沒有這張'],'gnd');ok(JSON.stringify(r)==='{"a":"gnd","b":"ant","c":"gnd"}'&&JSON.stringify(t)==='{"a":"host","b":"ant"}','打勾的照片移到接地，其他的不動、原本的對照表不改');
+    ok(JSON.stringify(RA.retag(r,ph,['a','b'],''))==='{"c":"gnd"}'&&JSON.stringify(RA.retag(r,ph,['b'],'constructor'))==='{"a":"gnd","c":"gnd"}'&&JSON.stringify(RA.retag(undefined,ph,['d'],'bat'))==='{"d":"bat"}','放回「其他」、不認得的項目當成沒分類、原本沒有對照表')}
+  ok(RA.STEPS.every(q=>q.s&&q.s.length<=2),'每一項都有縮圖上用的短名');
+  /* 饋線選線：30 米內 400、超過用 1/2 */
+  ok([[20,'','30 米內：用 400'],[30,'','30 米內：用 400'],[30.5,'','超過 30 米：用 1/2'],[70,'400','現在選的是 400'],[70,'LMR-400','現在選的是 400']].every(([len,type,w])=>RA.cableTip({len,type}).includes(w))&&[[20,'400'],[20,'1/2'],[70,'1/2'],[70,'½'],[70,'7D-FB'],[null,'400'],[0,'']].every(([len,type])=>RA.cableTip({len,type})==='')&&RA.cableTip(null)==='','饋線提示：選對了、沒填長度就不提示');
   let n=0;const uid=()=>'n'+(++n),pr={id:'p',photos:['a','b'],pt:{a:'host',b:'ant'},items:[]},q=PJ.copy(pr,{uid,photos:new Map([['a','A']])});ok(JSON.stringify(q.pt)==='{"A":"host"}'&&pr.pt.b==='ant','複製：照片分類換成新照片的 id，沒複製的拿掉');
   ok(!('pt' in PJ.copy(pr,{uid})),'不帶照片：分類也不帶');
   /* 四面牆：背靠牆、在室內、不壓到牆 */
@@ -573,6 +579,9 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(RP.missing(x,true).length===0,'都填好就沒有缺項');
   ok(RP.span([1,2,3,5,7,8])==='1～3、5、7、8'&&RP.span([])===''&&RP.span([4])==='4','照片編號合併');
   ok(txt(RP.pairs([['a','1'],['b','2',1],['c','3'],['d','4'],['e','5']]))==='[["a","1"],["b","2"],["c","3","d","4"],["e","5"]]','欄位表：整列的自己一列，順序不變');
+  /* 饋線：線材與長度接在作法下面，基本資料不重複列；注意事項不可以再叫人用延長線以外的舊說法 */
+  {const f=RP.build(mk({fdr:{type:'400',len:20},sv:{feed:'重拉',floors:3}}),{}),g=RP.build(mk({fdr:{type:'1/2'}}),{});ok(tbl(f,'項次').rows[3][2]==='重拉\n線材 400、長度約 20 m\n往上 3 層樓'&&tbl(g,'項次').rows[3][2]==='未填\n線材 1/2'&&!find(f,'kv')[0].rows.flat().includes('饋線'),'報告：饋線印出線材與長度')}
+  ok(T.includes('電源不使用延長線')&&!T.includes('主機使用獨立的專用迴路'),'注意事項：延長線要改成延伸插座');
   /* 只有線、沒有畫線槽：要提醒 */
   ok(RT.warns([]).length===0&&RT.warns(null).length===0,'沒有線就沒有提醒');
   ok(RT.warns(RT.clean([{id:'d',k:'tray',pts:[[0,500],[5000,500]]},{id:'a',k:'feed',via:'tray',upVia:'none',pts:[[0,500],[5000,500]]},{id:'b',k:'pwr',via:'tray',upVia:'none',pts:[[0,520],[5000,520]]}],null,()=>'n')).some(s=>s.includes('同時走電源線和訊號線')),'電源線與饋線同槽要提醒');
@@ -594,6 +603,70 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   /* 圖片檔頭 */
   {const jpg=[0xff,0xd8,0xff,0xe0,0,4,1,2,0xff,0xff,0xc4,0,3,9,0xff,0xc2,0,17,8,4,176,6,64,3,0,0,0,0];ok(JSON.stringify(DX.jpgSize(Uint8Array.from(jpg)))==='{"h":1200,"w":1600}','JPEG 尺寸（漸進式、有填充位元組、跳過 DHT）');
     ok([[0x89,0x50,0x4e,0x47,13,10,26,10,0,0,0,13],[0x52,0x49,0x46,0x46,1,2,3,4,5,6,7,8],[],[0xff,0xd8,0xff,0xe0,0,0,0,0,0,0,0,0]].every(u=>DX.jpgSize(Uint8Array.from(u))===null),'png、webp、空檔、壞檔回 null，不會卡住')}
+}
+// 貼文字匯入會勘紀錄（單位名都是虛構的）
+{ const J=JSON.stringify,U=(id,post,code,o)=>({...RA.blank(id,'2026-12-0'+(o||1)+'T00:00:00Z'),code:code||'',unit:{br:'甲分署',grp:'第一隊',post}}),val=(b,p)=>b.set[p];
+  const TX=`甲山
+機櫃：桌下右邊的機櫃
+面板：原本位置
+饋線：重拉（400）、長度20米
+接地：數值ok，箱子壞了，打不開
+電源：目前延長線、新增電源
+
+乙水
+機櫃：原本位置
+面板：原本位置
+饋線：重拉（1/2）、長度70米
+接地：廳舍接地
+電源：電源線加長
+`;
+  const r=NT.parse(TX),[a,b]=r.blocks;ok(r.blocks.length===2&&a.name==='甲山'&&b.name==='乙水'&&!r.left.length&&!r.cut,'兩段分成兩臺，沒有漏掉的字');
+  ok(J(a.set)===J({'sv.host':'桌下右邊的機櫃','sv.panel':'原本位置','sv.feed':'重拉','fdr.type':'400','fdr.len':20,'sv.gnd':'數值ok，箱子壞了，打不開','sv.pwr':'目前延長線、新增電源'}),'每一項放對欄位；饋線分出作法、線材、長度：'+J(a.set));
+  ok(val(b,'fdr.type')==='1/2'&&val(b,'fdr.len')===70&&val(b,'sv.feed')==='重拉','二分之一饋線、70 米');
+  /* 同樣的內容，各種寫法結果都要一樣 */
+  const same=(t,msg)=>{const q=NT.parse(t);ok(J(q.blocks)===J(r.blocks)&&!q.left.length,msg+'：'+J(q).slice(0,300))};
+  same(TX.replace(/\n\n/g,'\n'),'兩臺中間沒有空行');same(TX.replace(/\n/g,'\r\n'),'Windows 換行');same(TX.replace(/：/g,' : '),'半形冒號、前後有空白');same(TX.replace(/\n(?=\S)/g,'\n\n'),'每一行中間都空一行');
+  same(TX.replace(/^(甲山|乙水)$/gm,'【$1】'),'單位名加括號');same(TX.replace(/^(甲山|乙水)$/gm,'$1：'),'單位名後面有冒號');same(TX.replace(/^(?=.+：)/gm,'• '),'項目前面有圓點');same(TX.replace(/^甲山/,'1. 甲山').replace(/^乙水/m,'2、乙水'),'單位名有編號');
+  same(TX.replace(/機櫃：/g,'主機位置：').replace(/面板：/g,'控制面板：').replace(/接地：/g,'接地系統：').replace(/電源：/g,'電源插座：'),'換別的叫法');same(TX.replace(/^(甲山|乙水)$/gm,'單位：$1'),'單位名寫成「單位：」');
+  same(TX.replace(/20米/,'約２０公尺').replace(/70米/,'70 M').replace('1/2','½'),'全形數字、公尺、M、½');same(TX.replace(/\n(?=面板|饋線|接地|電源)/g,'，'),'同一臺全部擠在一行');same('\ufeff'+TX.replace(/：/g,'：\u200b')+'\n\n------\n','看不見的字元、分隔線');
+  /* 一項寫好幾行、不認得的項目、標題 */
+  {const q=NT.parse('會勘紀錄\n\n甲山\n機櫃：桌下\n聯絡窗口：值班臺\n接地：數值ok\n箱子壞了\n備註：頂樓要申請\n下午 3:20 到\n\n以上');ok(q.blocks.length===1&&val(q.blocks[0],'sv.gnd')==='數值ok，箱子壞了'&&val(q.blocks[0],'sv.note')==='聯絡窗口：值班臺\n頂樓要申請\n下午 3:20 到'&&q.left.join('|')==='會勘紀錄|以上','沒寫完的接在上一項、不認得的進備註、標題列在「沒用到」：'+J(q))}
+  {const q=NT.parse('甲山\n接地：數值ok\n接地箱：壞了\n接地線：生鏽');ok(val(q.blocks[0],'sv.gnd')==='數值ok，接地箱：壞了，接地線：生鏽','同一項用不同叫法寫了幾次：都留著');
+    const p=NT.parse('甲山\n接地：數值ok\n箱子壞了\n接地箱：打不開'),z=NT.parse('甲山\n機櫃：A\n乙水\n機櫃：B');ok(p.blocks.length===1&&val(p.blocks[0],'sv.gnd')==='數值ok，箱子壞了，接地箱：打不開'&&z.blocks.map(v=>v.name+val(v,'sv.host')).join()==='甲山A,乙水B','中間夾一行沒寫完的：還是同一臺；同樣的項目名再出現才是下一臺')}
+  {const q=NT.parse('甲山安檢所\n機櫃：桌下\n乙水安檢所\n接地：ok');ok(q.blocks.map(v=>v.name).join()==='甲山安檢所,乙水安檢所','沒有空行、項目也不重複，但看得出是單位名')}
+  {const t='甲山\n機櫃：桌下\n乙水\n接地：ok';ok(NT.parse(t).blocks.length===1&&NT.parse(t,v=>v==='乙水').blocks.length===2,'手機裡有的單位名：沒有空行也算新的一臺')}
+  {const q=NT.parse('甲山\n日期：115年12月3日\n機櫃：桌下\n\n乙水\n會勘日期：2026/2/30\n機櫃：桌邊');ok(val(q.blocks[0],'sv.date')==='2026-12-03'&&!('sv.date' in q.blocks[1].set)&&val(q.blocks[1],'sv.note')==='會勘日期：2026/2/30','民國年換成西元；不存在的日期放備註，不亂猜')}
+  {const long='長'.repeat(100),q=NT.parse('甲山\n機櫃：'+long);ok(val(q.blocks[0],'sv.host').length===80&&val(q.blocks[0],'sv.note')==='主機：'+long,'太長存不下：全文另外放備註')}
+  ok(!NT.parse('').blocks.length&&!NT.parse(null).blocks.length&&NT.parse('今天天氣很好').left.join()==='今天天氣很好'&&NT.parse('機櫃：\n面板：').blocks.length===0&&NT.parse('甲山\n\n機櫃：'+'字'.repeat(70000)).cut===true,'空的、看不懂的、只有項目名、太長的文字');
+  {const t=Date.now(),q=NT.parse('甲山\n饋線：重拉'+' '.repeat(20000)+'（400）\n機櫃'+'-'.repeat(20000)+'：桌下\n'+'='.repeat(20000)+'乙水\n機櫃：桌邊');ok(Date.now()-t<2000&&val(q.blocks[0],'fdr.type')==='400','幾萬個空白、減號：不會卡住（'+(Date.now()-t)+' ms）')}
+  /* 饋線那一行 */
+  const f=v=>{const q=NT.feed(v);return [q.text,q.type,q.len].join('|')};
+  for(const [v,w] of [['重拉（400）、長度20米','重拉|400|20'],['重拉 1/2吋 饋線 35.5 公尺左右','重拉|1/2|35.5'],['沿用原本','沿用原本||'],['重拉，室內10米、室外20米（400）','重拉，室內10米、室外20米|400|'],['重拉（400），怕不夠再接1/2','重拉（400），怕不夠再接1/2||'],['重拉LMR-400 長度20','重拉|LMR-400|20'],['400、20米','400、20米|400|20'],['線徑3mm','線徑3mm||'],['重拉（400）、長度20米、換避雷器','重拉、換避雷器|400|20'],['長度0米','長度0米||']])ok(f(v)===w,`饋線「${v}」→ ${f(v)}`);
+  /* 對到哪一臺 */
+  const S=[U('a','甲山港安檢所','APX6500-001',1),U('b','乙水安檢所','APX6500-002',2),U('c','丙川安檢所','APX6500-003',3),U('d','丙川安檢所','APX6500-004',4)],m=n=>NT.match(n,S).join();
+  ok(m('甲山')==='a'&&m('乙水安檢所')==='b'&&m('乙水安檢站（12/20）')==='b'&&m('丙川')==='c,d'&&m('apx6500－003 丙川')==='c'&&m('丁湖')===''&&m('')===''&&m('港')==='','單位名對設備：簡稱、全名、括號補充、同名兩臺、寫編號、沒有的');
+  ok(NT.match('台南',[U('t','臺南安檢所')]).join()==='t','臺＝台');
+  const P=(t,cur,picks,st=S,un=[])=>NT.plan(t,st,un,cur||'',picks),to=p=>p.blocks.map(v=>v.to||'?').join();
+  const T3='甲山\n機櫃：1\n\n丙川\n機櫃：2\n\n丁湖\n機櫃：3\n\n丁湖\n面板：4',p3=P(T3);ok(to(p3)==='a,?,new,?'&&J(p3.blocks[1].ids)==='["c","d"]','自動配對；兩臺很像、同一個名字寫兩段：都要使用者自己選');
+  ok(J(p3.blocks[2].unit)==='{"br":"甲分署","grp":"第一隊","post":"丁湖安檢所"}','新增的單位：分署與隊沿用最近一臺、補上「安檢所」');
+  ok(NT.post('甲山巡邏站(乙水)')==='甲山巡邏站(乙水)'&&NT.post('第二岸巡隊 丁湖')==='丁湖安檢所'&&NT.post('丁湖 分隊')==='丁湖分隊','單位名本來就完整：不再加字');
+  ok(P('丁湖\n機櫃：1','','',S,[{br:'乙分署',grp:'第二隊',post:'丁湖哨'}]).blocks[0].unit.post==='丁湖哨','單位清單裡已經有的單位：直接用');
+  ok(to(P(T3,'d'))==='a,d,new,?','從某一臺點進來：同名的就放那一臺');ok(to(P('機櫃：1','b'))==='b'&&to(P('機櫃：1'))==='?','沒寫單位名：從哪一臺進來就放哪一臺，從清單進來要自己選');
+  ok(to(P('丁湖\n機櫃：1','b'))==='new','那一臺已經是別的單位：不可以硬塞進去');{const e=U('e','','');ok(to(P('丁湖\n機櫃：1','e',null,[e]))==='e','那一臺還沒填單位：放那一臺')}
+  ok(to(P(T3,'',{'丙川#1':'c','丁湖#1':'skip','丁湖#2':'new','甲山#1':'沒有這臺'}))==='a,c,skip,new'&&to(P(T3,'',{'丙川#1':'a','丁湖#1':'a'}))==='?,a,new,?','使用者自己選的優先；同一臺不會被兩段用到');
+  /* 要存的內容：全是新物件，原本的不動 */
+  const x=S[0];x.sv.host='舊位置';x.sv.note='舊備註';x.sv.who='甲君';x.sv.date='2026-12-01';x.sn='SN1';S[3].sv.who='乙君';const S0=J(S);let id=0;
+  const mk=(t,picks,o)=>NT.make(P(t,'',picks).blocks,S,{now:'2026-12-23T00:00:00Z',id:()=>'n'+(++id),date:'2026-12-22',...o}),q=mk('甲山\n機櫃：新位置\n備註：新備註\n\n丁湖\n饋線：重拉（400）、長度20米\n人員：丙君\n\n戊谷\n機櫃：x\n\n丙川\n機櫃：y',{'丙川#1':'skip'});
+  ok(q.add===2&&q.upd===1&&q.list.map(v=>v.id+v.code).join()==='aAPX6500-001,n1APX6500-005,n2APX6500-006'&&J(S)===S0,'更新 1、新增 2，不要的不做；編號接著排；手上的資料沒有被改到');
+  {const [A,B,C]=q.list;ok(A.sv.host==='新位置'&&A.sv.note==='舊備註\n新備註'&&A.sv.date==='2026-12-01'&&A.sn==='SN1'&&A.updated==='2026-12-23T00:00:00Z','更新：文字裡有的才換，備註接在後面，原本的日期、序號不動');
+    ok(B.unit.post==='丁湖安檢所'&&B.fdr.type==='400'&&B.fdr.len===20&&B.sv.who==='丙君'&&B.sv.date==='2026-12-22'&&C.sv.who==='乙君'&&J(RA.cleanStation(B))===J(B),'新增：日期用指定的那天，會勘人員沒寫就沿用上一臺');
+    const w=mk('甲山\n備註：新備註',{});ok(NT.make(P('甲山\n備註：新備註').blocks,[A],{now:'t',id:()=>'z'}).list[0].sv.note==='舊備註\n新備註'&&w.list.length===1,'同一段再匯入一次：備註不會重複')}
+  ok(J(NT.rows(x,{'sv.host':'新位置','fdr.len':20,'sv.note':'新'}))===J([{p:'sv.host',l:'主機',v:'新位置',old:'舊位置'},{p:'fdr.len',l:'長度',v:'20 m',old:''},{p:'sv.note',l:'備註',v:'新',old:''}])&&NT.rows(x,{'sv.host':'舊位置'})[0].old==='','預覽：會被換掉的才列出原本的內容');
+  /* 亂數排列各種行：每個字詞都有編號，一定要在某個地方找得到；不可以默默丟掉 */
+  {const rd=RND(19),K=['機櫃','面板','天線','饋線','電源','電瓶','接地','接地箱','備註','爬梯','單位','日期','聯絡人'],C=['：',':',' : ','： '];let lost='',bad=0;
+    for(let k=0;k<4000&&!lost;k++){let n=0;const w=()=>'字'+(++n)+'號',L=[];for(let i=1+rd(14);i--;){const q=rd(10);L.push(q<2?'':q<4?w():q<5?`【${w()}】`:q<6?`${1+rd(9)}. ${w()}`:q<7?w()+'安檢所':`${rd(4)?'':'• '}${K[rd(K.length)]}${C[rd(4)]}${rd(8)?w():''}${rd(6)?'':`（400）、長度${1+rd(90)}米`}`)}
+      const o=P(L.join('\n'),'',null,[]),all=J(o);for(let i=1;i<=n;i++)if(!all.includes('字'+i+'號'))lost=J(L)+' 少了第 '+i+' 個';for(const s of NT.make(o.blocks,[],{now:'',id:()=>'n'}).list)if(J(RA.cleanStation(s))!==J(s))bad++}
+    ok(!lost,'亂數文字：沒有任何字不見 '+lost);ok(!bad,'亂數文字：做出來的設備都符合欄位規則')}
 }
 // 照片座標：EXIF、度分秒
 { const {into,gps:g}=require('./exif.js'),jpg=(le,gps,date)=>Uint8Array.from(into(Buffer.from([0xff,0xd8,0xff,0xd9]),{le,gps,date}));
