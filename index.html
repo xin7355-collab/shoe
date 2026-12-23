@@ -3447,6 +3447,8 @@ function refreshUnitDL(u){const d=unitDL(u);for(const k of ['br','grp','post']){
 const stTab={};
 const getP=(o,k)=>k.split('.').reduce((a,b)=>a[b],o);
 /* 平面圖項目建了但什麼都還沒畫（點進去又退出來）＝還沒有平面圖，仍顯示「先建立房間」 */
+/* 刪掉平面圖之後：做過「另一個版本」的話，畫面會換成那一張，不講會以為沒刪掉 */
+const planGone=sp=>toast(planReady(svPlanOf(sp))?'已刪除。這臺還有另一個版本，現在顯示的是它':'平面圖已刪除，可以重新匯入或建立');
 const planReady=fi=>!!fi&&['walls','openings','labels','objs','routes'].some(k=>(fi.p[k]||[]).length);
 let svOwn='';/* 正在「自己打」的欄位（設備 id＋欄位） */
 /* 一個欄位：用選的，最後一項才是自己打。選完就存 */
@@ -3488,20 +3490,23 @@ function stSurveyHTML(x,sp){const rest=stPh(sp,'');
     <button class="b primary" data-act="stTab" data-v="plan" style="margin:14px 0 10px">📐 下一步：畫平面圖</button>
     <button class="b" data-act="stReport" style="margin-bottom:10px">📄 匯出會勘報告（Word／PDF）</button>
     <details class="panel" data-sec="svtip:${x.id}"${isOpen('svtip:'+x.id,false)?' open':''}><summary>規劃重點（設計建議）</summary><div class="pad" style="border-top:1px solid var(--line)">${SV_TIPS}</div></details>`}
-function stPlanHTML(x,sp){const fi=svPlanOf(sp);
+function stPlanHTML(x,sp){const fi=svPlanOf(sp),FMT='掃描檔可以是 ZIP、USDZ、DXF，或 OpenPlan3D 的 scene.json';
+  const imp=t=>`<label class="b" for="stScanIn" style="cursor:pointer">📂 ${t}</label><input type="file" id="stScanIn" class="vh">`;
   if(!planReady(fi))return `<div class="panel pad stack"><b>先建立房間</b><p class="note" style="margin:0">量房間的長和寬（室內牆到牆）就能開始，之後都可以再改。</p>
       <div class="two"><label class="fld"><span>寬（左右）</span><div class="suf"><input id="stW" inputmode="decimal" autocomplete="off"><i>${unit}</i></div></label><label class="fld"><span>深（前後）</span><div class="suf"><input id="stD" inputmode="decimal" autocomplete="off"><i>${unit}</i></div></label></div>
       <button class="b primary" data-act="stRect">建立平面圖</button></div>
     <h2>其他方式</h2>
-    <div class="stack"><label class="b" for="stScanIn" style="cursor:pointer">📂 匯入光達掃描檔</label><input type="file" id="stScanIn" class="vh">
+    <div class="stack">${imp('匯入光達掃描檔')}
       <button class="b" data-act="svPlan">📏 房間不是長方形：繞一圈丈量</button></div>
-    <p class="note">掃描檔可以是 ZIP、USDZ、DXF，或 OpenPlan3D 的 scene.json。</p>`;
+    <p class="note">${FMT}。</p>`;
   const rs=fi.p.routes||[],bm=ROUTE.bom(rs),dv=[...new Set((fi.p.objs||[]).map(o=>o.k).filter(k=>SVDEV.includes(k)))].length;
   return `<button class="stplan" data-act="svPlan" aria-label="打開平面圖">${toSVG(bFloor({p:fi.p},{th:'dark',dims:false,grid:false,hatch:false,big:true}),0,0,TH_DARK)}</button>
     <p class="note">${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・設備 ${dv}／${SVDEV.length}・${rtCount(rs)}</p>
     <div class="stack"><button class="b primary" data-act="svPlan">✏️ 打開平面圖（放設備、畫線）</button>
       <button class="b" data-act="stReport">📄 匯出會勘報告（Word／PDF）</button>
-      <button class="b" data-act="svProj">匯出施工圖、CAD、報價</button></div>
+      <button class="b" data-act="svProj">匯出施工圖、CAD、報價</button>
+      <div class="two">${imp('匯入掃描檔')}<button class="b danger" data-act="stPlanDel">🗑 刪除平面圖</button></div></div>
+    <p class="note">匯入會先給你看預覽，按確定才換掉這張圖。${FMT}。</p>
     ${bm.length?`<div class="panel pad" style="margin-top:10px"><b>配線材料（含一成餘裕）</b><div class="tbl"><table style="min-width:0"><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small style="color:var(--muted)">${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:6px 0 0">${bomNote(rs)}</p></div>`:''}`}
 function stInfoHTML(x){
   const T=(k,lab,ph='',cls='fld',extra='')=>`<label class="${cls}"><span>${lab}</span><input data-rs="${k}" value="${esc(getP(x,k))}" placeholder="${esc(ph)}" autocomplete="off" ${extra}></label>`;
@@ -4845,6 +4850,10 @@ app.addEventListener('click',async e=>{
     case 'svProj':{const x=curSt();if(!x)return;return go('project',svEnsure(x).id)}
     case 'stTab':{const x=curSt();if(!x)return;stTab[x.id]=b.dataset.v;svOwn='';view.uown=false;render();return scrollTo(0,0)}
     case 'svPlan':{const x=curSt();if(!x)return;const ok=planReady(svPlanOf(svProjOf(x)));if(!ok){secOpen.dxfin=false;secOpen.svhelp=false}return void svOpen(x,ok?1:0)}
+    case 'stPlanDel':{const x=curSt(),sp=x&&svProjOf(x),fi=svPlanOf(sp);if(!fi)return;
+      if(!await ask2(`刪除「${x.code||'未編號'}」的平面圖？`,'圖上的牆、門窗、設備和線都會刪除，無法復原。會勘紀錄、照片、已經加進報價的材料都會留著。'))return;
+      if(!await dropItem(sp,fi))return toast(DELFAIL);
+      render();scrollTo(0,0);return planGone(sp)}
     /* 長方形房間：等同「繞一圈丈量」填四面牆，尺寸存在同一份丈量資料，之後可以回頭改 */
     case 'stRect':{const x=curSt();if(!x)return;const W=parseLen(($('#stW')||{}).value),D=parseLen(($('#stD')||{}).value);
       if(!(W>=1000&&W<=60000&&D>=1000&&D<=60000))return toast(`寬和深請填 ${fmtLen(1000)}～${fmtLen(60000)} ${unit}`);
@@ -4859,7 +4868,7 @@ app.addEventListener('click',async e=>{
       /* 設備與它底下的檢測、異常放同一個交易刪，不留孤兒資料；先取消待存，免得刪完又被寫回來 */
       radio.dirty.delete(x.id);const [ki,ks]=await Promise.all([store.keys(RADIO.K.ins+x.id+':'),store.keys(RADIO.K.iss+x.id+':')]);
       if(!ki||!ks)return toast('刪除失敗：讀不到這臺的檢測紀錄，請關閉 App 重開後再試');
-      if(!await store.batchRetry([],[RADIO.K.st+x.id,...ki,...ks]))return toast('刪除失敗：請關閉 App 重開後再試');
+      if(!await store.batchRetry([],[RADIO.K.st+x.id,...ki,...ks]))return toast(DELFAIL);
       {const sp=svProjOf(x);if(sp){await delProjData(sp);flush()}}
       radio.st=radio.st.filter(y=>y.id!==x.id);
       /* 刪掉最後一臺時單位不要跟著從清單消失（之後換新設備還會用到） */
@@ -4917,7 +4926,7 @@ app.addEventListener('click',async e=>{
       if(!it.loc)it.loc=String(sv.name||'').slice(0,20)||'現場丈量';gyroOff();view.fstep=1;view.fsel=null;view.fvb=null;view.ftool=isSvItem()?'dev':'sel';save();render();scrollTo(0,0);
       return toast(`已建立：${sv.walls.length} 面牆、門窗 ${P.openings.length} 樘${r.voids?`、${r.voids} 塊非室內凹口`:''}${r.warn.length?`（${r.warn[0]}）`:''}`)}
     case 'dxfUse':{const X=view.dxfin,r=X&&X.id===it.id?X.r:null;if(!r||!r.plan)return;const p0=it.p;
-      if(((p0.walls||[]).length||(p0.objs||[]).length||(p0.openings||[]).length||(p0.routes||[]).length)&&!await ask('匯入會取代目前的牆、門窗、房名、家具、配線與線槽（可用「復原」救回），確定嗎？','匯入'))return;
+      if(((p0.walls||[]).length||(p0.objs||[]).length||(p0.openings||[]).length||(p0.routes||[]).length)&&!await ask('匯入會取代目前的牆、門窗、房名、家具與設備、配線與線槽（可用「復原」救回），確定嗎？','匯入'))return;
       fUndoPush(it);const P=JSON.parse(JSON.stringify(r.plan));Object.assign(p0,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:P.objs||[],paint:{},wallH:{}},X.kind==='rp'?{RH:P.RH}:{});
       /* 舊配線的座標是照舊平面畫的，換了平面就對不上 */delete p0.routes;
       if(!it.loc)it.loc='光達掃描';view.dxfin=null;gyroOff();view.fstep=1;view.fsel=null;view.fvb=null;view.ftool=isSvItem()?'dev':'sel';save();render();scrollTo(0,0);
@@ -4961,7 +4970,9 @@ app.addEventListener('click',async e=>{
     case 'dupItem':{const c=JSON.parse(JSON.stringify(it));c.id=uid();c.renders=[];/* 渲染圖檔不共用，避免刪一邊連另一邊的圖一起刪掉 */
       /* 平面的複本是另一個版本：門窗不再連到原本的丈量項目，否則在複本按「建成丈量項目」會改到原版的尺寸 */
       if(c.type==='floor')for(const o of c.p.openings||[])delete o.itemId;p.items.splice(p.items.indexOf(it)+1,0,c);save();go('item',p.id,c.id);return toast('已複製，可修改位置與尺寸')}
-    case 'delItem':if(!await ask2(`刪除「${it.type==='work'?it.p.name||'未命名項目':it.loc||TYPES[it.type].n}」？`,'這個項目的尺寸、設定和效果圖都會刪除，無法復原。'))return;for(const r of it.renders||[])await delPhoto(r.id);p.items=p.items.filter(i=>i.id!==view.iid);save();return go('project',p.id);
+    case 'delItem':if(!await ask2(`刪除「${it.type==='work'?it.p.name||'未命名項目':it.loc||TYPES[it.type].n}」？`,'這個項目的尺寸、設定和效果圖都會刪除，無法復原。'))return;if(!await dropItem(p,it))return toast(DELFAIL);
+      /* 會勘平面圖是從固定臺的「平面圖」分頁進來的，刪完回同一頁（可以馬上重新匯入） */
+      if(it.type!=='floor'||!isSvProj(p))return go('project',p.id);stTab[p.radio]='plan';go('station',p.radio);return planGone(p);
     case 'delProject':if(!await ask2(`刪除案場「${p.name||'未命名案場'}」？`,`裡面的 ${p.items.length} 個項目、${PROJ.photoIds(p).length} 張照片會一起刪除，無法復原。`))return;
       {const sv=isSvProj(p)?p.radio:'';await delProjData(p);flush();return sv?go('station',sv):go('list')}
     case 'photo':return peOpen(p,b.dataset.id);
@@ -4994,6 +5005,7 @@ app.addEventListener('click',async e=>{
 let pe=null;
 const PE_ICON={'':'✋',dim:'📏',arrow:'➜',line:'╱',pen:'✏️',rect:'▭',oval:'◯',text:'字',mos:'▦'};
 const PE_HINT={dim:'拉一條線，放開後填尺寸',arrow:'從說明處拉向要指的地方',line:'拉一條直線',pen:'用手指直接畫',rect:'從一角拉到對角',oval:'從一角拉到對角',text:'點一下要放字的位置',mos:'框住人臉、門牌、文件'};
+const DELFAIL='刪除失敗：請關閉 App 重開後再試';
 /* 照片成品和編輯紀錄（原圖＋標註）放同一個交易刪，不留佔空間的孤兒 */
 function delPhoto(id){photoCache.delete(id);return store.batch([],['photo:'+id,'pe:'+id])}
 /* 案場清單裡拿掉這幾張（連同分類、座標） */
@@ -5001,6 +5013,9 @@ function forget(p,ids){p.photos=p.photos.filter(id=>!ids.includes(id));for(const
 /* 刪掉案場的幾張照片：圖檔與清單同一個交易，全部成功或全部不算 */
 async function dropPhotos(p,ids){const old={photos:p.photos,...(p.pt?{pt:{...p.pt}}:{}),...(p.pg?{pg:{...p.pg}}:{})};forget(p,ids);
   if(!await store.batchRetry([['projects',projects]],ids.flatMap(id=>['photo:'+id,'pe:'+id]))){Object.assign(p,old);return false}for(const id of ids)photoCache.delete(id);return true}
+/* 刪一個項目（平面圖、門窗、工項）連同它的效果圖：同一個交易，刪到一半被 iOS 關掉也不會留下打不開的圖；存不進去就還原 */
+async function dropItem(p,it){const i=p.items.indexOf(it),ids=(it.renders||[]).map(r=>r.id);if(i<0)return true;p.items.splice(i,1);
+  if(!await store.batchRetry([['projects',projects]],ids.flatMap(id=>['photo:'+id,'pe:'+id]))){p.items.splice(i,0,it);return false}for(const id of ids)photoCache.delete(id);return true}
 /* 有編輯紀錄就用裡面的原圖（可以繼續改標註），沒有就拿照片本身當原圖 */
 async function peSrc(id){const r=MARK.rec(await store.get('pe:'+id));if(r)return r;const d=await store.get('photo:'+id);return d?{src:d,m:[]}:null}
 function markDraw(x,m,W,H){const col=MARK.COL[m.c][1],hl=m.c===1||m.c===2?'rgba(0,0,0,.8)':'#fff',w=MARK.lw(m.z,W,H),p=m.p,[a,b]=p;x.lineCap=x.lineJoin='round';
@@ -5146,7 +5161,7 @@ async function peClick(e){const b=e.target.closest('[data-e]'),E=pe;if(!b||!E)re
       save();if(pe===E)peUI();return}
     case 'share':{if(!E.img||!d)return;try{const o=d.m.length?peBake(E.img,d):E.src;await saveFile(fname(E.p,`照片${E.i+1}`,'jpg'),dataURLtoBlob(o))}catch(err){toast('分享失敗：'+(err&&err.message||err))}return}
     case 'pdel':{const id=E.ids[E.i];if(!await ask2('刪除這張照片？','照片和上面的標註會一起刪除，無法復原。')||pe!==E)return;
-      if(!await dropPhotos(E.p,[id]))return toast('刪除失敗：請關閉 App 重開後再試');E.docs.delete(id);E.ids=E.ids.filter(x=>x!==id);toast('已刪除照片');
+      if(!await dropPhotos(E.p,[id]))return toast(DELFAIL);E.docs.delete(id);E.ids=E.ids.filter(x=>x!==id);toast('已刪除照片');
       if(!E.ids.length)return peClose();return peLoad(Math.min(E.i,E.ids.length-1))}
   }}
 /* ================= 案場複製 ================= */
