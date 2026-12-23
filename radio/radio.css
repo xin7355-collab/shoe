@@ -1,0 +1,6 @@
+/* 無線電大師的外觀：版面和丈量大師共用，只換標題列。丈量大師的捲尺刻度在這裡變成收音機的調頻刻度，紅色指針是唯一的記號 */
+:root{--tape:#0F3D4C;--tape-ink:#EAF6F8}
+.bar::after{height:14px;background:
+  linear-gradient(#FF5A3C,#FF5A3C) 61.8% 100%/3px 14px no-repeat,
+  repeating-linear-gradient(90deg,rgba(234,246,248,.55) 0 1.5px,transparent 1.5px 10px) left bottom/100% 5px no-repeat,
+  repeating-linear-gradient(90deg,rgba(234,246,248,.85) 0 2px,transparent 2px 50px) left bottom/100% 10px no-repeat}

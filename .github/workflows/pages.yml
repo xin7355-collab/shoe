@@ -1,6 +1,6 @@
 name: Deploy to GitHub Pages
 
-# 推 main 後把網站檔案發佈到 gh-pages 分支。
+# 推 main 後把網站檔案發佈到 gh-pages 分支：丈量大師在根目錄，無線電大師（同一份原始碼產生的）在 radio/。
 # 用 gh-pages 分支而不是 actions/deploy-pages：前者在 repo 尚未手動啟用 Pages 時也能運作
 # （GitHub 會在第一次推 gh-pages 時自動啟用），後者會直接 404 失敗。
 on:
@@ -30,6 +30,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html sw.js manifest.webmanifest icon-*.png _site/
+          node tools/build-radio.js _site/radio
           touch _site/.nojekyll
           cd _site
           git init -q -b gh-pages

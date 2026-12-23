@@ -63,11 +63,15 @@
 
 ## 7. 本專案資訊（每個專案自己填）
 - 用途：「丈量大師」——鋁門窗／採光罩現場丈量 PWA（尺寸、施工圖 SVG、3D、才數／坪數報價、PDF／DXF／CSV 匯出）。
-- 主要檔案：`index.html`（整個 App 單檔）、`sw.js`（離線快取，改版時 `VERSION` +1）、`manifest.webmanifest`、`icon-*.png`。
+- 主要檔案：`index.html`（整個 App 單檔）、`sw.js`（離線快取，改版時 `VERSION` +1，兩個 App 共用一個號碼）、`manifest.webmanifest`、`icon-*.png`；`radio/`＋`tools/build-radio.js`（產生無線電大師）。
 - 需要的 Secrets：無。
-- 部署在哪：GitHub Pages（`.github/workflows/pages.yml`，推 main 自動發佈到 gh-pages 分支）；同一份 HTML 也發佈為 Claude Artifact（在 Artifact 裡才有 AI 與 downloads 能力）。
+- 部署在哪：GitHub Pages（`.github/workflows/pages.yml`，推 main 自動發佈到 gh-pages 分支；根目錄＝丈量大師，`radio/`＝無線電大師，兩個都要確認是新版）；同一份 HTML 也發佈為 Claude Artifact（在 Artifact 裡才有 AI 與 downloads 能力）。
 - 特別注意：
-  - IndexedDB 名稱 `mw-measure` 與備份檔 `app:"mw-measure"` 不可改，否則使用者舊資料／舊備份讀不到。
+  - IndexedDB 名稱 `mw-measure` 與備份檔 `app:"mw-measure"` 不可改，否則使用者舊資料／舊備份讀不到。無線電大師的是 `mw-radio`（程式裡用 `DBN`），一樣不可改。
+  - 無線電大師（v21 獨立）：同一份 `index.html` 由 `tools/build-radio.js` 換名稱、顏色、圖示，接上 `radio/radio.css` 與 `radio/*.js`；成品不進 git。程式用 `RAPP` 分兩邊，新功能（車裝臺、站臺）只寫在 `radio/*.js`，丈量大師和它的 Artifact 不會有。要換的字必須剛好出現一次，改 `<title>`、`<meta>`、插入點（`@@RADIO-CSS`、`@@RADIO-APP`）時工具會報錯。
+    - 設備種類用登記的：純邏輯 `RADIO.addKind`（清單、欄位規格、清洗），畫面 `addUI`（分頁、提示、報告），按鈕 `ACT[data-act]`、欄位 `FLD`。清單代號 `k` 也是照片分類代號，各種類之間不可重複。`hide`＝記在哪個設定裡，連點標題 5 下才出現。認不得的種類（`RADIO.known` 為假）讀檔時跳過、不可存回去。
+    - 會勘案場的內容（照片、平面圖、標註）改了一定要走 `save()`，裡面的 `svTouch` 會把設備的修改時間一起更新，匯入時才分得出哪邊比較新。搬家與匯入的規則在純邏輯 `RIN`：手機上多出來的照片一律留著。
+    - 兩個 App 在同一個網域：`sw.js` 的 `PRE` 讓各自只清自己的快取，丈量大師的 SW 不可以接手 `radio/` 底下的請求。
   - 所有 `innerHTML` 樣板裡的使用者資料一律 `esc()`；匯入的備份檔視為不可信（id 由 `safeId()` 過濾、logo 只收 data:image）。
   - 照片以 dataURL 存 IndexedDB；任何「一次讀全部照片」的寫法都會讓低記憶體 iPhone 當掉，要逐張處理。
   - 室內平面圖的純邏輯（家具庫 `ROOM.C`、範本 `ROOM.TPL`、構想解析、用電估算 `ROOM.elec`）放在 index.html 的 `@@PURE-START`～`@@PURE-END` 區塊，不可碰 DOM；改完跑 `node tests/selftest.js`（部署工作流也會跑）。
@@ -79,7 +83,7 @@
   - DXF 匯入 `CADIN`（PURE 區塊，在 DAE 後面）：`parser()` 串流解析（`feed()` 一段段餵、`stop()` 為真就停讀；圖元段結束就停、上限 10 萬圖元），`toPlan(D,{unit,ext})` 轉成 FLOOR 平面。圖層用途靠名稱（`ROLE`），房名文字另用 `TXSKIP`；牆面配對前先移除牆端封口（`capOff`）；門弧可以是 ARC 或首尾相接的小直線；單線外牆＝室內牆面、牆厚往外加。畫面在 `dxfBox`／`dxfRead`（`Blob.stream()`＋`TextDecoder`，依 `$DWGCODEPAGE` 解 Big5／GBK）。改完跑 selftest，並用本 App 自己匯出的整層 DXF 做往返測試（應完全一致，只有落地窗會變一般窗）。
   - 掃描檔匯入（v8）：`CADIN.fromRP(json)` 吃 Apple RoomPlan 資料（Lagarsoft 的 `{rooms,structure}` 優先用 structure；只有 rooms 時重疊的只留最後一次），把牆、門窗畫成跟 DXF 一樣的線交給 `toPlan`，再用回傳的 `map` 把牆高、門窗高度／窗台、設備（`objs` 含 w/d/h，背面朝最近的牆）補回去；`CADIN.fromUSDA(texts)` 把 Lagarsoft USDZ 裡的文字 USDA 轉成同樣結構。畫面端 `scanRead` 看檔頭分 ZIP／JSON／DXF，`zipDir`／`zipGet` 只讀 ZIP 目錄與需要的那個檔（deflate 用 `DecompressionStream('deflate-raw')`）。使用者給的真實掃描檔含 GPS（meta.json），只在本機測，不進 repo。
   - 工項（v8）：項目類型 `work`（`TYPES.work`，`f` 是空的、有自己的畫面 `renderWork`），工項庫與換算在 PURE 區塊的 `WORK`（`LIB`、`UNITS`、`qty`、`amount`、`clean`）；`it.qty` 固定 1，數量在 `p.n` 或尺寸 `p.a`／`p.b`（mm）。單價記在 `settings.wp`（品名 → 單價，最多 300 筆）。工項沒有圖面：PDF 只進項目總表與報價單，CAD／DAE／3D 都跳過。新增會走遍全部項目的程式時，記得處理 `work`。
-  - 無線電固定臺（P0＋P1 v9、會勘規劃 v10、線槽／照片標註／整臺複製 v14、會勘清單與操作重做 v15、會勘報告 v16、電瓶與照片座標 v18、照片勾選分類與貼文字匯入 v19、平面圖分頁的匯入與刪除 v20 都已上線；檢測 P2～P7 暫停；規劃在 `docs/radio-plan.md`）：入口隱藏，`settings.radioOn` 為真才顯示（連點標題 `data-act="logo"` 5 下切換）。會勘：設備的 `sv` 欄位＋一個 `p.radio＝設備id` 的「會勘案場」（照片、平面圖都在那裡，`isSvProj` 為真時不列在案場清單，刪設備時一起刪）；配線與線槽／PVC 管都在平面圖 `p.routes`（種類 `k`：`ROUTE.K`＝線、`ROUTE.D`＝槽管，用 `ROUTE.isDuct` 分；走遍 routes 的程式兩種都要處理），純邏輯 `ROUTE`（PURE 區塊最後）；可畫範圍是 `rtArea`（外框外 3 公尺），不是 `FLOOR.bounds`。光達場景檔 `CADIN.fromScene`（OpenPlan3D render-scene：牆方塊兩個面都給 toPlan、門窗由不滿高的牆段還原，`nodup` 關掉重複掃描判斷）。純邏輯 `RADIO` 在 PURE 區塊最後（欄位規格 `F`、`parse`、`cleanStation`、單位、`mergeStations`）。資料庫**固定 v1、不升版**（升版後退回舊版會 VersionError 打不開），新資料一律用 key 前綴放進 `kv`：`radio:st:<設備id>`、`radio:in:<設備id>:<檢測id>`、`radio:is:<設備id>:<異常id>`、`radio:cfg`；用 `store.list(prefix)`／`store.keys`／`store.batch` 讀寫。備份 v3 多一段 `radio`（只有全部備份才有）。改版跟其他功能一樣自動上線（見第 2 節）。
+  - 無線電固定臺（P0＋P1 v9、會勘規劃 v10、線槽／照片標註／整臺複製 v14、會勘清單與操作重做 v15、會勘報告 v16、電瓶與照片座標 v18、照片勾選分類與貼文字匯入 v19、平面圖分頁的匯入與刪除 v20 都已上線；檢測 P2～P7 暫停；規劃在 `docs/radio-plan.md`）：在丈量大師裡入口隱藏，`settings.radioOn` 為真才顯示（連點標題 `data-act="logo"` 5 下切換），無線電大師打開就是。會勘：設備的 `sv` 欄位＋一個 `p.radio＝設備id` 的「會勘案場」（照片、平面圖都在那裡，`isSvProj` 為真時不列在案場清單，刪設備時一起刪）；配線與線槽／PVC 管都在平面圖 `p.routes`（種類 `k`：`ROUTE.K`＝線、`ROUTE.D`＝槽管，用 `ROUTE.isDuct` 分；走遍 routes 的程式兩種都要處理），純邏輯 `ROUTE`（PURE 區塊最後）；可畫範圍是 `rtArea`（外框外 3 公尺），不是 `FLOOR.bounds`。光達場景檔 `CADIN.fromScene`（OpenPlan3D render-scene：牆方塊兩個面都給 toPlan、門窗由不滿高的牆段還原，`nodup` 關掉重複掃描判斷）。純邏輯 `RADIO` 在 PURE 區塊最後（欄位規格 `F`、`parse`、`cleanStation`、單位、`mergeStations`）。資料庫**固定 v1、不升版**（升版後退回舊版會 VersionError 打不開），新資料一律用 key 前綴放進 `kv`：`radio:st:<設備id>`、`radio:in:<設備id>:<檢測id>`、`radio:is:<設備id>:<異常id>`、`radio:cfg`；用 `store.list(prefix)`／`store.keys`／`store.batch` 讀寫。備份 v3 多一段 `radio`（只有全部備份才有）。改版跟其他功能一樣自動上線（見第 2 節）。
   - 固定臺頁（v15）三個分頁，照填寫順序由左到右（v18）：`stTab`＝`info` 設備資料（預設）／`sv` 會勘／`plan` 平面圖。會勘清單由純邏輯 `RADIO.STEPS` 產生（欄位、選項、對應的圖塊 `obj`／線 `line`；選項字數要存得進 `RADIO.F` 的上限，selftest 會檢查）。選單選完只換那一列（`svRowSet`），打字離開欄位時不重畫，否則使用者接著點的那一下會落空。照片分類存在會勘案場的 `p.pt`（照片 id → 步驟代號；複製要換 id、刪照片要一起刪、`cleanTags` 清洗匯入的）。照片的順序與編號一律用 `phOrder(p)`（v17；會勘案場走 `REPORT.photos`），不要直接照 `p.photos` 列，否則畫面和報告的號碼會對不起來。
   - 照片分類頁（v19；`view.name==='sort'`，`renderSort`／`soDock`／`soMove`）：打勾後從底部選單選了就移，純邏輯 `RADIO.retag`（回傳新的對照表，復原只要把舊的放回去）。`addPhotos` 每一張都把 `photo:<id>` 和 `projects` 放同一個交易存、開始前先 `rFlush()` 把設備寫好；不可改回「全部處理完才存」，否則一次加幾十張時被 iOS 關掉會全部白做或留下孤兒照片。刪照片一律走 `dropPhotos(p,ids)`（清單、分類、座標、圖檔同一個交易）。
   - 貼文字匯入（v19；`view.name==='notes'`）：純邏輯 `NOTES`（PURE 區塊、`REPORT` 前面）：`parse` 分段讀項目、`plan` 決定放到哪一臺（`to`＝設備 id／`new`／`skip`／空字串＝要使用者選）、`make` 產生要存的內容（全是新物件，預覽和匯入共用同一份）。原則：看不懂的不猜，不認得的項目進備註、沒用到的列在 `left`，selftest 用亂數文字檢查「任何字都不可以不見」。使用者貼給你看的真實會勘文字、單位名不進 repo，測試與範例一律用虛構的（甲山、乙水…）。
@@ -92,6 +96,6 @@
   - 照片編輯（v13）：`photo:<id>` 永遠是畫好的成品（PDF、縮圖、備份、舊版都只讀它），`pe:<id>`＝`{src 原圖, W, H, m 標註}`，標註清空就刪掉 `pe:`。照片存長邊 2048；`photoCache` 只放縮圖（整張照片放進格子會把低記憶體手機撐爆），要原圖一律從 `store` 讀。刪照片時 `photo:` 和 `pe:` 兩個 key 都要刪（案場照片用 `dropPhotos`，沒有清單的用 `delPhoto`）；備份多一段 `edits`。純邏輯 `MARK`、案場複製 `PROJ` 在 PURE 區塊最後，標註物件不可變（改就換新的，復原只記參照）。畫布上要擋掉瀏覽器手勢（`touchstart` preventDefault），否則剛拖完馬上點按鈕會被吃掉。編輯器的畫布直接開成螢幕實際像素、縮放平移都重畫（`peFit`／`pePaint`），**不可改回 CSS transform 縮放**：iPhone 的 WebKit 會把那種畫布降成一倍解析度，整張照片糊掉（v17 以前的問題，Chromium 重現不出來，要用 WebKit 測）。
   - 備份匯入走純邏輯 `BKP.read`（分段讀、一次只有一張照片在記憶體），先整份檢查一遍再寫入；不可改回整份 `JSON.parse`，照片多時 iPhone 會當掉。
   - 刪檔案用 `ask2`（確認兩次、不打字）；刪一個項目一律走 `dropItem(p,it)`（清單和效果圖同一個交易，存不進去會還原）；剛跳出來的視窗用 `settle` 擋 0.45 秒點擊，測試要先等一下再點。
-  - 瀏覽器測試 `node tests/e2e.js`（自帶伺服器、可切換新舊版 HTML 測退版）；改了資料層或備份就要跑；`ONLY=1,2`／`3,5`／`6`／`7`／`8`／`9`／`10` 可分七個程序同時跑。系統沒設 UTF-8 語系時 Chromium 會把中文下載檔名變成 "download"，測試已在啟動時補 `LANG`。
+  - 瀏覽器測試 `node tests/e2e.js`（自帶伺服器、可切換新舊版 HTML 測退版）；改了資料層或備份就要跑；`ONLY=1,2`／`3,5`／`6`／`7`／`8`／`9`／`10`／`11`／`12` 可分九個程序同時跑（固定臺的段落在無線電大師上跑；11＝用真正的 v20 建資料再搬家，12＝兩個 App 的離線快取）。系統沒設 UTF-8 語系時 Chromium 會把中文下載檔名變成 "download"，測試已在啟動時補 `LANG`。
   - `<details>` 裡的元素要靠 `details>*{box-sizing:border-box}`：details 內容經過瀏覽器內部 slot，吃不到 `*{box-sizing:inherit}`。
   - 測試：`python3 -m http.server` + Playwright（Chromium 在 /opt/pw-browsers）；測 3D 時要 `serviceWorkers:'block'`，否則 SW 會繞過 route 攔截。主程式包在 IIFE 裡，測試要讀資料就從 IndexedDB `mw-measure` 的 `kv/projects` 讀（存檔有 350ms 延遲）；`pg.click` 會自動捲動頁面，點 3D／2D 畫布前要重新量位置。

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、貼文字匯入、照片標註、案場複製、照片座標、會勘報告與 Word、備份分段讀取）單獨驗證；另外抽出 PDF 報告的排版函式檢查換頁。
+/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、貼文字匯入、照片標註、案場複製、照片座標、會勘報告與 Word、備份分段讀取、搬到無線電大師）單獨驗證；另外抽出 PDF 報告的排版函式檢查換頁，並檢查 tools/build-radio.js 產生的無線電大師。
  * 用法：node tests/selftest.js　（不需網路、不需安裝套件） */
 'use strict';
 const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -709,6 +709,34 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const r=[[0,0],[3000,0],[3000,800]],c=TG.along(r,900,180,60);ok(c.length>0&&c.every(v=>v.every(Number.isFinite))&&TG.along([[5,5],[5,5]],10,10,1).length===0,'線標籤的候選位置（重複點不會出錯）');
   ok(TG.place([{w:10,h:10,c:[]}],{rects:[],segs:[]})[0]===null,'沒有候選位置回 null');
 }
+// 設備種類登記：車裝臺、站臺都是另外加進來的，加了之後固定臺不可以受影響（另開一份，不動到前面測試用的）
+{const {RADIO:Q,REPORT:P}=new Function(m[1]+'\nreturn {RADIO,REPORT};')(),J=v=>JSON.stringify(v),raw={id:'s1',code:'A1',sv:{host:'二樓'},zz:{a:'x'}},bf=J(Q.cleanStation(raw,'q'));
+  ok(Q.known({})&&Q.known({kind:'fixed'})&&!Q.known({kind:'zz'})&&!Q.known({kind:'toString'}),'認不得的種類要講得出來（不可以當成固定臺存回去）');
+  Q.addKind('zz',{n:'測試臺',pre:'ZZ-',F:{'zz.a':['s',5],'zz.n':['n',0,9]},steps:[{k:'zzh',n:'甲項',s:'甲',f:[{p:'zz.a',l:'哪裡',o:x=>[x.code+'一']}]}],
+    init(x){x.zz={a:'',n:null,l:[]}},clean(x,o){x.zz.l=Array.isArray(o.zz&&o.zz.l)?o.zz.l.slice(0,2).map(String):[]},words:x=>[x.zz.a],renew(x){x.zz.n=null}});
+  ok(J(Q.cleanStation(raw,'q'))===bf&&Q.blank('i','t').zz===undefined&&Q.stepsOf({kind:'fixed'}).length===7&&Q.known({kind:'zz'}),'加了新的種類：固定臺的資料和清單都不變');
+  const x=Q.cleanStation({id:'z1',kind:'zz',code:'ZZ-004',zz:{a:'  很長很長很長 ',n:'12',l:[1,2,3],bad:1}},'q');
+  ok(x.kind==='zz'&&J(x.zz)==='{"a":"很長很長很","n":null,"l":["1","2"]}','新種類的欄位照自己的規格清洗，不認得的丟掉：'+J(x.zz));
+  ok(J(Q.optsOf(x,Q.stepsOf(x)[0].f[0]))==='["ZZ-004一"]'&&J(Q.progress(x))==='{"n":1,"all":1}'&&Q.stepAt(x,'zz.a').k==='zzh','清單、進度、選項跟著種類走');
+  x.zz.n=3;const c=Q.copyStation(x,'z2','ZZ-005','t');ok(c.kind==='zz'&&c.zz.n===null&&c.zz.a===x.zz.a&&x.zz.n===3&&Q.search([x],'很長').length===1&&Q.nextCode([x],'ZZ-')==='ZZ-005','複製、搜尋、編號');
+  ok(J(Q.cleanTags({p1:'zzh',p2:'host',p3:'nope'},['p1','p2','p3']))==='{"p1":"zzh","p2":"host"}'&&P.photos(['p1','p2'],{p1:'zzh',p2:'host'},{}).map(o=>o.nm).join()==='主機＋電源供應器,甲項','照片分類認得兩種設備的項目')}
+// 搬到無線電大師：設備和它的會勘案場一起走，門窗案場不收，手機上的東西不可以不見
+{const mk=(id,sid,ph,it=[],o={})=>({id,...(sid?{radio:sid}:{}),photos:ph,items:it,...o}),st=(id,u,code=id)=>({id,code,updated:u}),J=v=>JSON.stringify(v);
+  let r=RN.plan([st('a','2'),st('b','2')],[mk('door',null,['x']),mk('pa','a',['1','2'],[{id:'i',renders:[{id:'r1'}]}]),mk('ghost','沒有這臺',['9'])],[],[]);
+  ok(r.mg.add===2&&r.take.length===1&&r.take[0].id==='pa'&&J([...r.photos])==='["1","2","r1"]'&&r.other===2&&!r.drop.length&&!r.kept,'空的手機：只收設備的案場與照片，門窗案場不收');
+  r=RN.plan([st('a','5')],[mk('pa2','a',['1'],[{id:'i'}],{pt:{1:'host'}})],[st('a','3')],[mk('pa','a',['1','7'],[{id:'k'}],{pt:{7:'ant'},pg:{7:{lat:1,lng:2}}})]);
+  ok(r.mg.upd===1&&J(r.take[0].photos)==='["1","7"]'&&J(r.take[0].items.map(i=>i.id))==='["i","k"]'&&J(r.take[0].pt)==='{"1":"host","7":"ant"}'&&r.take[0].pg[7].lng===2&&r.kept===1&&J(r.drop)==='["pa"]','檔案比較新：換成檔案的，手機上多的照片和平面圖接在後面');
+  r=RN.plan([st('a','3')],[mk('pa2','a',['1'])],[st('a','5')],[mk('pa','a',['1','7'])]);ok(r.mg.skip===1&&!r.take.length&&!r.drop.length,'手機上比較新：整組不動');
+  r=RN.plan([st('a','3')],[mk('pa2','a',['1'])],[st('a','3')],[]);ok(r.mg.skip===1&&r.take.length===1,'設備一樣新、但手機上沒有案場（上次只搬到一半）：把案場補進來');
+  const a=mk('p','a',['1']),b=mk('p','a',['1']),k=J([a,b]);RN.join(a,b);ok(J([a,b])===k&&RN.join(a,b).pt===undefined,'合併不改到原本的資料')}
+// 無線電大師的產生工具：同一份原始碼換名稱、圖示、快取代號
+{const {build}=require('../tools/build-radio.js'),o=build(),h=o['index.html'];
+  ok(['index.html','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].every(f=>o[f]&&o[f].length>100),'六個檔案都有內容');
+  ok(h.includes('<html lang="zh-Hant" data-app="radio">')&&h.includes('<title>無線電大師</title>')&&/<meta name="robots" content="noindex, nofollow">/.test(h)&&!/@@RADIO-(CSS|APP)/.test(h),'名稱換掉、不給搜尋引擎收錄、插入點都有填');
+  ok(/const PRE = 'radio-';/.test(o['sw.js'])&&/const PRE = '';/.test(fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8')),'兩個 App 的離線快取代號不同');
+  const mf=JSON.parse(o['manifest.webmanifest']);ok(mf.name==='無線電大師'&&mf.icons.every(i=>o[i.src.replace('./','')]),'圖示檔都在');
+  let e='';try{new Function(h.match(/<script>([\s\S]*)<\/script>/)[1])}catch(x){e=x.message}ok(!e,'接上去之後語法正確：'+e);
+  ok(html.includes('<html lang="zh-Hant">')&&Object.keys(RA.KIND).join()==='fixed','丈量大師本身只有固定臺：'+Object.keys(RA.KIND))}
 // 備份檔分段讀取：結果要和一次 JSON.parse 完全一樣，不管切在哪裡
 (async()=>{
   const {isDeepStrictEqual:same}=require('util');
@@ -725,11 +753,13 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   {const a=html.indexOf('async function repPDF('),b=html.indexOf('async function stReport()',a);ok(a>0&&b>a,'找得到 PDF 報告的排版函式');let cur=[],pages=[];
     const cx=()=>({font:'',measureText(t){let w=0;for(const c of String(t))w+=c.charCodeAt(0)>255?21:11.5;return {width:w}},fillText(t,x,y){cur.push([String(t),y])},drawImage(){cur.push(['圖',0])},fillRect(){},strokeRect(){}});
     const env={PW:1240,PH:1754,INK:'',MUTED:'',CF:()=>'',busy(){},document:{createElement:()=>({getContext:cx})},lines:(g,t,w)=>String(t).split('\n').flatMap(p=>{const o=[];let l='';for(const c of p){if(g.measureText(l+c).width>w){o.push(l);l=c}else l+=c}return [...o,l]}),
-      repPlan:async()=>({width:1700,height:1300}),repPhoto:async()=>({u:'',w:4,h:3}),newPage:()=>{pages.push(cur=[]);return [{toDataURL:()=>''},cx()]},window:{jspdf:{jsPDF:function(){return {setProperties(){},addPage(){},addImage(){},output:()=>0}}}}};
-    const pdf=new Function(...Object.keys(env),html.slice(a,b)+';return repPDF')(...Object.values(env)),rnd=RND(5),rep=(n,f)=>Array.from({length:n},f),E={h:0,hd:0,out:0,none:0};
-    for(let t=0;t<1000;t++){const bl=[{t:'title',s:'題'}];rep(1+rnd(5),()=>{bl.push({t:'h',s:'標題'});const k=rnd(5);if(k===0)bl.push({t:'p',s:'段'.repeat(1+rnd(600))});else if(k===1)bl.push({t:'list',items:rep(1+rnd(9),()=>'項'.repeat(1+rnd(90)))});else if(k===2)bl.push({t:'plan'});
+      repPhoto:async()=>({u:'',w:4,h:3}),newPage:()=>{pages.push(cur=[]);return [{toDataURL:()=>''},cx()]},window:{jspdf:{jsPDF:function(){return {setProperties(){},addPage(){},addImage(){},output:()=>0}}}}};
+    const pdf=new Function(...Object.keys(env),html.slice(a,b)+';return repPDF')(...Object.values(env)),rnd=RND(5),rep=(n,f)=>Array.from({length:n},f),E={h:0,hd:0,out:0,none:0},
+      fig=(W,H,mh)=>({mh,size:(w,h)=>{const k=Math.min(w/W,h/H);return [Math.round(W*k),Math.round(H*k)]},draw:async(width,height)=>({width,height})}),FG={plan:fig(1700,1300,780),tall:fig(700,2600,1380),flat:fig(3000,900,780)};
+    for(let t=0;t<1000;t++){const bl=[{t:'title',s:'題'}];rep(1+rnd(5),()=>{bl.push({t:'h',s:'標題'});const k=rnd(5);if(k===0)bl.push({t:'p',s:'段'.repeat(1+rnd(600))});else if(k===1)bl.push({t:'list',items:rep(1+rnd(9),()=>'項'.repeat(1+rnd(90)))});else if(k===2)bl.push([{t:'plan'},{t:'plan',k:'tall'},{t:'plan',k:'flat'}][rnd(3)]);
         else bl.push({t:'table',w:[20,20,20,40],al:'llrl',head:['甲','乙','丙','表頭'],rows:rep(1+rnd(24),()=>['a','b','c',rep(1+rnd(rnd(5)?4:70),()=>'字').join('\n')])})});if(rnd(3)===0)bl.push({t:'photos',s:'附件',items:rep(1+rnd(9),(_,i)=>({id:i,cap:'照片',geo:rnd(2)?'東經':''}))});
-      pages=[];await pdf({code:'x'},bl,{},[],'頁尾');for(const p of pages){const q=p.filter(v=>!v[0].startsWith('頁尾')),z=q[q.length-1];if(!z)E.none++;else if(z[0]==='標題')E.h++;else if(z[0]==='表頭')E.hd++;if(q.some(v=>v[1]>1616))E.out++}}
+      pages=[];await pdf('x',bl,FG,[],'頁尾');for(const p of pages){const q=p.filter(v=>!v[0].startsWith('頁尾')),z=q[q.length-1];if(!z)E.none++;else if(z[0]==='標題')E.h++;else if(z[0]==='表頭')E.hd++;if(q.some(v=>v[1]>1616))E.out++}}
+    pages=[];await pdf('x',[{t:'title',s:'題'},{t:'plan',k:'沒有這張'},{t:'p',s:'後面'}],FG,[],'頁尾');ok(pages.length===1&&!pages[0].some(v=>v[0]==='圖')&&pages[0].some(v=>v[0]==='後面'),'報告裡少了一張圖：略過那張，其他照印');
     ok(!E.h&&!E.hd&&!E.out&&!E.none,`PDF 換頁：標題落單 ${E.h}、表頭落單 ${E.hd}、超出版面 ${E.out}、空白頁 ${E.none}`)}
   console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0)
 })();

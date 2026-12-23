@@ -2,9 +2,11 @@
  * - 自家檔案（index.html 等）：網路優先，失敗才用快取 → 有網路時永遠拿到最新版。
  * - CDN 函式庫（jsPDF、three.js、字型）：快取優先 → 下載一次後離線可用。
  * 改版時把 VERSION +1，舊快取會在 activate 時清掉。 */
-const VERSION = 'v20';
-const CORE = `core-${VERSION}`;
-const CDN = `cdn-${VERSION}`;
+const VERSION = 'v21';
+/* 無線電大師（./radio/）和這裡同一個網域，快取是共用的：各自用不同的字首，只清自己的（tools/build-radio.js 會換掉這一行） */
+const PRE = '';
+const CORE = `${PRE}core-${VERSION}`;
+const CDN = `${PRE}cdn-${VERSION}`;
 const CORE_FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const CDN_WARM = [
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
@@ -35,7 +37,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CORE && k !== CDN) await caches.delete(k);
+    for (const k of await caches.keys()) if ((k.startsWith(`${PRE}core-`) || k.startsWith(`${PRE}cdn-`)) && k !== CORE && k !== CDN) await caches.delete(k);
     await self.clients.claim();
     await warmCDN();
   })());
@@ -56,6 +58,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  /* ./radio/ 是另一個 App，有自己的 Service Worker：這裡不代管，否則離線時會拿丈量大師的畫面頂替 */
+  if (!PRE && url.pathname.startsWith(new URL('./radio/', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     try {
       const ctl = new AbortController();
