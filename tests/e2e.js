@@ -294,6 +294,16 @@ async function main(){
     await pg.click('[data-act="openStation"]');await stTab(pg,'plan');ok(await pg.isVisible('text=槽管 2 段'),'固定臺頁顯示線與槽管數量');await pg.click('[data-act="svProj"]');
     ok(await pg.isVisible('[data-act="openStation"]:has-text("固定臺")'),'會勘案場的返回鍵回到固定臺');
     await pg.click('[data-act="openStation"]');ok(await pg.isVisible('td:has-text("同軸饋線")'),'返回後停在平面圖分頁，顯示配線材料');
+    /* 會勘報告：Word 不靠外部元件；iPhone 做檔案太久、分享被拒絕時要能再點一次 */
+    {const rep=async k=>{await pg.click('[data-act="stReport"]');await pg.waitForSelector('.sheet [data-r="docx"]');const t=await pg.innerText('.sheet');await pg.click(`.sheet [data-r="${k}"]`);return t};let note='';
+      const w=await download(pg,async()=>{note=await rep('docx')}),z=w.buf.toString();ok(/還沒填：.*單位.*接地/.test(note)&&!/平面圖和材料/.test(note)&&/照片 1 張/.test(note),'匯出前先說還有哪些沒填');
+      ok(/^APX6500-001_\d{4}-\d\d-\d\d_會勘報告\.docx$/.test(w.name)&&w.buf.readUInt32LE(0)===0x04034b50&&w.buf.slice(30,49).toString()==='[Content_Types].xml','Word 檔名與檔頭正確：'+w.name);
+      ok(z.includes('二樓值班臺旁')&&z.includes('同軸饋線')&&z.includes('室內線槽')&&z.includes('照片 1')&&(z.match(/word\/media\/image\d\.\w+/g)||[]).length===4&&!z.includes('讀不到'),'Word 有會勘紀錄、材料表、平面圖與照片');
+      if(JSPDF){const p=await download(pg,()=>rep('pdf'));ok(/會勘報告\.pdf$/.test(p.name)&&p.buf.slice(0,5).toString()==='%PDF-'&&p.buf.length>20000,'PDF 會勘報告')}
+      else{await rep('pdf');ok(/改匯出 Word/.test(await toast(pg)),'PDF 元件沒載入：說明可以改匯出 Word')}
+      await pg.evaluate(()=>{window.__sh=[];navigator.canShare=()=>true;navigator.share=async o=>{window.__sh.push([o.files[0].name,o.files[0].type,Object.keys(o).join()]);if(window.__sh.length===1)throw new DOMException('x','NotAllowedError')}});
+      await rep('docx');await pg.waitForSelector('.sheet:has-text("檔案做好了")');await pg.click('.sheet [data-r="1"]');await sleep(100);const S=await pg.evaluate(()=>window.__sh);ok(S.length===2&&S[1][0]===w.name&&/wordprocessingml/.test(S[1][1])&&S[1][2]==='files','分享被拒絕：檔案留著，再點一次就能分享（不帶 title）');
+      await pg.evaluate(()=>{delete navigator.canShare;delete navigator.share})}
     await pg.click('[data-act="home"]');
     for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await sleep(200);ok(!(await pg.$('[data-act="homeMode"]'))&&Object.keys(await kv(pg,'radio:st:')).length===1,'再點 5 下隱藏：資料還在');
     for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.click('[data-act="openStation"]');

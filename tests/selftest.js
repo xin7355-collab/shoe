@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製）單獨驗證。
+/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製、會勘報告與 Word）單獨驗證。
  * 用法：node tests/selftest.js　（不需網路、不需安裝套件） */
 'use strict';
 const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -534,5 +534,65 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   {const o=FL.place(p,'rhost',1500,2500);ok(o.x===1500&&o.y===2500&&o.r===0,'離牆遠：點哪裡放哪裡')}
   {const o=FL.place(p,'rant',1500,150);ok(o.x===1500&&o.y===150&&o.r===0,'天線不貼牆');ok(FL.place(p,'rant',-900,9999).x===0&&FL.place(p,'rant',-900,9999).y===5000,'點到外面：夾在外框內')}
   ok(FL.place(p,'沒有這種',1,1)===null,'不認得的設備不放');
+}
+// 會勘報告：內容模型（Word 與 PDF 共用）與 Word XML
+{ const mk=o=>RA.cleanStation({id:'s1',code:'T-01',...o}),find=(B,t)=>B.filter(b=>b.t===t),tbl=(B,h)=>B.find(b=>b.t==='table'&&b.head[0]===h);
+  const txt=B=>JSON.stringify(B);
+  /* 全空：不會壞，該印的欄位印「未填」，沒有的章節不出現 */
+  const e=mk({}),E=RP.build(e,{plan:null,photos:[]});
+  ok(E[0].t==='title'&&find(E,'h').map(b=>b.s).join('|')==='一、基本資料|二、安裝位置與作法|三、注意事項','沒填的報告：只有三章、章號連續');
+  ok(tbl(E,'項次').rows.length===RA.STEPS.length&&tbl(E,'項次').rows.every(r=>r[2]==='未填'&&r[3]==='—'),'沒填的項目印「未填」、沒照片印「—」');
+  ok(find(E,'photos').length===0&&find(E,'plan').length===0&&find(E,'sign').length===1,'沒照片、沒平面圖就不印那一段，簽名欄都有');
+  ok(find(E,'kv')[0].rows.flat().filter(v=>v==='未填').length===4,'單位、地點、日期、人員印「未填」');
+  ok(RP.missing(e,false).join('、')==='單位、會勘日期、會勘人員、'+RA.STEPS.map(s=>s.n).join('、')+'、平面圖','還沒填的清單');
+  /* 填滿 */
+  const x=mk({unit:{br:'甲',grp:'乙',post:'丙'},addr:'測試路 1 號',freqs:'158.725',note:'鑰匙在值班臺',sn:'SN9',psu:{model:'P1',sn:'Q2'},ant:{type:'八木',h:12},sv:{date:'2026-12-22',who:'甲君',host:'桌面',panel:'桌面',ant:'女兒牆',mast:'夾具',floors:4,fh:3.2,feed:'管道間',pwr:'專用插座',gnd:'銅排',wifi:'天花板',note:'第一行\n第二行'}});
+  const plan={FW:6400,FD:4900,ext:200,int:120,RH:2800,walls:[],openings:[],labels:[],objs:[],paint:{},wallH:{},routes:RT.clean([{id:'a',k:'feed',via:'tray',upVia:'pvc',pts:[[1000,600],[5000,600]],up:12.8,ext:6,spec:'LMR-400'},{id:'b',k:'pwr',via:'tray',upVia:'none',pts:[[1000,600],[1000,3000]],up:0,ext:0,note:'新增'},{id:'c',k:'lan',via:'none',upVia:'none',pts:[[1000,600]],up:0,ext:0}],null,()=>'n')};
+  const ids=['p1','p2','p3','p4','p5'],ph=RP.photos(ids,{p1:'ant',p3:'host',p4:'host',zz:'host',p5:'亂寫'});
+  ok(ph.map(p=>p.id).join()==='p3,p4,p1,p2,p5'&&ph.map(p=>p.n).join()==='1,2,3,4,5','照片照清單順序編號，沒分類的排最後、維持原順序');
+  ok(ph[0].cap==='照片 1　主機＋電源供應器'&&ph[4].cap==='照片 5　其他','照片說明');
+  const B=RP.build(x,{plan,size:'640 × 490 cm',photos:ph}),T=txt(B);
+  ok(find(B,'h').map(b=>b.s.slice(2)).join('|')==='基本資料|安裝位置與作法|會勘備註|平面圖|配線與線槽|材料估算（含一成餘裕）|注意事項','填滿的報告：章節順序');
+  ok(!T.includes('158.725')&&!T.includes('鑰匙'),'核定頻率與設備備註不可以出現在報告裡');
+  ok(T.includes('須由合格電匠／電機技師依用戶用電設備裝置規則確認')&&txt(E).includes('須由合格電匠／電機技師依用戶用電設備裝置規則確認'),'用電的提醒一定要在');
+  const st=tbl(B,'項次').rows;ok(st[0][3]==='1、2'&&st[2][3]==='3'&&st[2][2]==='女兒牆\n固定方式：夾具','清單對到照片編號、天線固定方式');
+  ok(st[3][2]==='管道間\n往上 4 層樓、每層 3.2 m，垂直約 12.8 m','饋線帶樓層與垂直長度');
+  const rt=tbl(B,'種類').rows;ok(rt.length===2&&rt[0][2]===RT.len(plan.routes[0]).tot+' m'&&rt[0][3].includes('垂直 12.8 m＋延伸 6 m')&&rt[1][3].endsWith('新增'),'配線表：只有一個點的線不列、長度與畫面同一個算法');
+  ok(tbl(B,'品名').rows.length===RT.bom(plan.routes).length,'材料表與畫面同一份');
+  ok(B.filter(b=>b.t==='table').every(b=>b.w.reduce((a,c)=>a+c,0)===100&&b.w.length===b.head.length&&b.al.length===b.head.length&&b.rows.every(r=>r.length===b.head.length&&r.every(v=>typeof v==='string'))),'每張表：欄寬加總 100、每列欄數一致、都是文字');
+  ok(RP.missing(x,true).length===0,'都填好就沒有缺項');
+  ok(RP.span([1,2,3,5,7,8])==='1～3、5、7、8'&&RP.span([])===''&&RP.span([4])==='4','照片編號合併');
+  ok(txt(RP.pairs([['a','1'],['b','2',1],['c','3'],['d','4'],['e','5']]))==='[["a","1"],["b","2"],["c","3","d","4"],["e","5"]]','欄位表：整列的自己一列，順序不變');
+  /* 只有線、沒有畫線槽：要提醒 */
+  ok(RT.warns([]).length===0&&RT.warns(null).length===0,'沒有線就沒有提醒');
+  ok(RT.warns(RT.clean([{id:'d',k:'tray',pts:[[0,500],[5000,500]]},{id:'a',k:'feed',via:'tray',upVia:'none',pts:[[0,500],[5000,500]]},{id:'b',k:'pwr',via:'tray',upVia:'none',pts:[[0,520],[5000,520]]}],null,()=>'n')).some(s=>s.includes('同時走電源線和訊號線')),'電源線與饋線同槽要提醒');
+
+  /* Word XML：標籤要成對、特殊字元要跳脫、關聯要對得上 */
+  const wf=s=>{const st=[];for(const m of s.replace(/<\?[^>]*\?>/,'').matchAll(/<(\/?)([\w:]+)([^>]*?)(\/?)>/g)){if(m[4])continue;if(m[1]){if(st.pop()!==m[2])return false}else st.push(m[2])}return !st.length&&!/&(?!(amp|lt|gt|quot);)/.test(s)};
+  const y=mk({...x,addr:'A&B <路>"',sv:{...x.sv,note:'甲\u0007\u0000乙\n<w:p>&amp;'}}),imgs=new Map([['plan',{rid:'rId10',w:1700,h:1200}],['p3',{rid:'rId11',w:900,h:1600}]]);
+  const P=DX.parts({blocks:RP.build(y,{plan,size:'',photos:ph}),imgs,media:[{rid:'rId10',file:'image1.png',ext:'png'},{rid:'rId11',file:'image2.jpg',ext:'jpg'}],foot:'T&01',title:'T<1>',now:'2026-12-22T00:00:00Z'}),by=Object.fromEntries(P.map(f=>[f.name,f.data])),doc=by['word/document.xml'];
+  ok(P.every(f=>wf(f.data)),'每個 XML：標籤成對、& 都跳脫');
+  ok(P[0].name==='[Content_Types].xml','[Content_Types].xml 要放第一個');
+  ok(!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(doc)&&doc.includes('甲 乙')&&DX.X('甲\u0007\u0000乙\uffff')==='甲乙'&&doc.includes('&lt;w:p&gt;&amp;amp;')&&doc.includes('A&amp;B &lt;路&gt;'),'控制字元拿掉、使用者的角括號不會變成標籤');
+  const used=[...doc.matchAll(/r:(?:embed|id)="(rId\d+)"/g)].map(m=>m[1]),rel=[...by['word/_rels/document.xml.rels'].matchAll(/ Id="(rId\d+)"/g)].map(m=>m[1]);ok(used.length===3&&used.every(r=>rel.includes(r))&&new Set(rel).size===rel.length,'圖片與頁尾的關聯都存在、不重複');
+  ok((doc.match(/（這張照片讀不到）/g)||[]).length===4&&doc.includes('照片 2　主機＋電源供應器'),'讀不到的照片：編號留著、註明讀不到');
+  ok(P.filter(f=>f.name.startsWith('word/')&&f.name.endsWith('.xml')).every(f=>by['[Content_Types].xml'].includes('/'+f.name+'"'))&&by['[Content_Types].xml'].includes('Extension="jpg" ContentType="image/jpeg"'),'每個檔案都有登記類型');
+  ok([...doc.matchAll(/<w:tbl>.*?<\/w:tbl>/gs)].every(m=>[...m[0].matchAll(/<w:gridCol w:w="(\d+)"/g)].reduce((a,c)=>a+ +c[1],0)===9638),'每張表總寬 17 cm');
+  const nums=[...doc.matchAll(/<w:numId w:val="(\d+)"/g)].map(m=>+m[1]);ok(Math.max(...nums)===(by['word/numbering.xml'].match(/<w:num /g)||[]).length,'清單編號都有定義');
+  {const [a,b]=DX.fit(1600,1200,8.1,6.6);ok(a===Math.round(8.1*360000)&&near(b/a,0.75,0.001),'橫的照片以寬為準');const [c,d]=DX.fit(500,2000,8.1,6.6);ok(d===Math.round(6.6*360000)&&near(c/d,0.25,0.001),'直的照片以高為準');ok(DX.fit(0,0,8,6).every(v=>v>0),'沒有尺寸也有合理大小')}
+  /* 圖片檔頭 */
+  {const png=[0x89,0x50,0x4e,0x47,13,10,26,10,0,0,0,13,73,72,68,82,0,0,6,64,0,0,4,176,8];ok(JSON.stringify(DX.imgInfo(Uint8Array.from(png)))==='{"ext":"png","w":1600,"h":1200}','PNG 尺寸');
+    const jpg=[0xff,0xd8,0xff,0xe0,0,4,1,2,0xff,0xff,0xc4,0,3,9,0xff,0xc2,0,17,8,4,176,6,64,3,0,0,0,0];const j=DX.imgInfo(Uint8Array.from(jpg));ok(j&&j.ext==='jpg'&&j.w===1600&&j.h===1200,'JPEG 尺寸（漸進式、有填充位元組、跳過 DHT）');
+    ok(DX.imgInfo(Uint8Array.from([0x52,0x49,0x46,0x46,1,2,3,4,5,6,7,8]))===null&&DX.imgInfo(new Uint8Array(0))===null&&DX.imgInfo(Uint8Array.from([0xff,0xd8,0xff,0xe0,0,0,0,0,0,0,0,0]))===null,'webp、空檔、壞檔回 null，不會卡住')}
+}
+// 圖上文字避讓
+{ ok(near(TG.inLen({x0:0,y0:0,x1:10,y1:10},[-5,5],[15,5]),10)&&TG.inLen({x0:0,y0:0,x1:10,y1:10},[-5,20],[15,20])===0&&near(TG.inLen({x0:0,y0:0,x1:10,y1:10},[2,2],[5,6]),5),'線段落在框內的長度');
+  const dev={x0:0,y0:200,x1:400,y1:500,wt:4},wall={x0:-1000,y0:0,x1:3000,y1:200,wt:3},seg=[[-500,560],[2500,560]],L=(b,s)=>({w:s*180,h:180,c:TG.around(b,s*180,180,36)});
+  const hit=(q,l,r)=>{const b=TG.box(q[0],q[1],l.w,l.h);return b.x0<r.x1&&b.x1>r.x0&&b.y0<r.y1&&b.y1>r.y0};
+  const l=L(dev,2),[q]=TG.place([l],{rects:[wall,dev],segs:[seg]});ok(!hit(q,l,wall)&&!hit(q,l,dev)&&TG.inLen(TG.box(q[0],q[1],l.w,l.h),...seg)===0,'設備靠牆、前面有線槽：名稱不壓到牆、線、設備');
+  const [a]=TG.place([l],{rects:[dev],segs:[]});ok(a[0]===200&&a[1]>500,'沒有東西擋：放在設備下面正中間');
+  const two=[L(dev,2),L(dev,2),L(dev,3)],P=TG.place(two,{rects:[wall,dev],segs:[seg]});ok(P.every((p,i)=>P.every((r,j)=>i===j||!hit(p,two[i],TG.box(r[0],r[1],two[j].w,two[j].h)))),'幾個標籤彼此不重疊');
+  const r=[[0,0],[3000,0],[3000,800]],c=TG.along(r,900,180,60);ok(c.length>0&&c.every(v=>v.every(Number.isFinite))&&TG.along([[5,5],[5,5]],10,10,1).length===0,'線標籤的候選位置（重複點不會出錯）');
+  ok(TG.place([{w:10,h:10,c:[]}],{rects:[],segs:[]})[0]===null,'沒有候選位置回 null');
 }
 console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0);

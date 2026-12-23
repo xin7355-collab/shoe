@@ -409,7 +409,7 @@ const DEF_SETTINGS={co:{name:'',phone:'',addr:'',taxid:'',line:'',staff:''},logo
   pdfQuote:true,pdfPhotos:true,pdfRenders:true,wake:true,lastBackup:'',home:'proj',radioOn:false,
   render:{style:'',light:'day',view:'eye',tool:'chatgpt',ref:'3d',lang:'zh'}};
 
-/*@@PURE-START 室內平面：家具庫、範本產生器、構想解析、用電估算；整層平面、DAE、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製。
+/*@@PURE-START 室內平面：家具庫、範本產生器、構想解析、用電估算；整層平面、DAE、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製、會勘報告與 Word。
  * 這一段只放純計算、不碰 DOM，tests/selftest.js 會單獨抽出來離線驗證；改這段請同步跑 node tests/selftest.js。 */
 const ROOM=(()=>{
   const CATS=['辦公桌','座椅','互動協作','應變指揮','會議視聽','辦公設備','收納','客餐廳臥室','廚房','廚房家電','浴室','電氣','弱電','無線電','照明','門窗開口'];
@@ -1819,6 +1819,9 @@ const ROUTE=(()=>{
     const lim=(d,set,a,lo,hi)=>{const v=[...set].map(i=>P[i][a]);return Math.min(Math.max(d,Math.min(0,lo-Math.min(...v))),Math.max(0,hi-Math.max(...v)))};
     const ax=Math.round(lim(dx,mx,0,B.x0,B.x1)),ay=Math.round(lim(dy,my,1,B.y0,B.y1));if(!ax&&!ay)return false;
     r.pts=P.map((q,i)=>[q[0]+(mx.has(i)?ax:0),q[1]+(my.has(i)?ay:0)]);return true}
+  /* 提醒（畫面與會勘報告共用）：線設定走槽管但圖上沒畫到、電源線與訊號線同槽 */
+  function warns(list){const L=list||[],mix=L.filter(isDuct).filter(d=>mixed(inside(L,d))).length;
+    return [...Object.entries(missing(L)).map(([v,m])=>`還有約 ${m} m 的線設定走${VIA[v]}，但圖上那段沒有畫${D[v].s}，材料沒算進去。`),...(mix?[`有 ${mix} 段槽管同時走電源線和訊號線（饋線／網路），容易干擾：建議分成兩個槽，或用有隔板的線槽。`]:[])]}
   const planM=r=>{let L=0;for(let i=1;i<r.pts.length;i++)L+=Math.hypot(r.pts[i][0]-r.pts[i-1][0],r.pts[i][1]-r.pts[i-1][1]);return L/1000};
   /* 長度（公尺）：平面段＋垂直段＋延伸段；buy＝含 10% 餘裕、無條件進位 */
   function len(r){const plan=planM(r),tot=plan+r.up+r.ext;return {plan:Math.round(plan*10)/10,up:r.up,ext:r.ext,tot:Math.round(tot*10)/10,buy:Math.ceil(tot*SLACK-1e-9)}}
@@ -1842,7 +1845,7 @@ const ROUTE=(()=>{
      以前只比品名，兩種規格的線槽（或饋線）會互相蓋掉，報價少一筆 */
   function pair(W,old){const used=new Set(),hit=Array(W.length).fill(null),sp=t=>String(t||'').split('；')[0];
     for(const same of [true,false])W.forEach((w,i)=>{if(hit[i])return;const o=old.find(x=>!used.has(x)&&x.name===w.name&&(!same||sp(x.spec)===sp(w.spec)));if(o){used.add(o);hit[i]=o}});return hit}
-  return {K,D,VIA,SLACK,MAXR,MAXP,isDuct,name,area,clean,make,move,len,size,band,dist,inside,mixed,missing,bends,bom,toWork,pair}})();
+  return {K,D,VIA,SLACK,MAXR,MAXP,isDuct,name,area,clean,make,move,len,size,band,dist,inside,mixed,missing,warns,bends,bom,toWork,pair}})();
 /* ================= 照片標註（純邏輯） =================
  * 座標一律是原圖的像素。原圖和標註分開存（kv 的 pe:<照片id>＝{src,m}），photo:<id> 放畫好的成品：
  * PDF、縮圖、舊版 App 照舊只讀 photo:，標註之後還能再改、也能還原原圖。
@@ -1915,6 +1918,131 @@ const PROJ={
   photoIds:p=>[...p.photos,...p.items.flatMap(x=>(x.renders||[]).map(r=>r.id))]
 };
 
+/* ================= 圖上文字避讓（純邏輯） =================
+ * 會勘的設備都靠牆、線也沿著牆走，名稱照固定位置放一定會被線槽或牆蓋住。
+ * 每個標籤先列出可以放的位置（帶一點「離本體越遠越貴」的成本），再依序挑壓到東西最少的那個。 */
+const TAGS=(()=>{
+  const box=(cx,cy,w,h)=>({x0:cx-w/2,y0:cy-h/2,x1:cx+w/2,y1:cy+h/2});
+  const area=(a,b)=>Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0))*Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0));
+  /* 線段落在框內的長度（Liang–Barsky 裁切） */
+  function inLen(b,p,q){const dx=q[0]-p[0],dy=q[1]-p[1];let t0=0,t1=1;for(const [d,n] of [[-dx,p[0]-b.x0],[dx,b.x1-p[0]],[-dy,p[1]-b.y0],[dy,b.y1-p[1]]]){if(d===0){if(n<0)return 0;continue}const t=n/d;if(d<0)t0=Math.max(t0,t);else t1=Math.min(t1,t)}return t1>t0?(t1-t0)*Math.hypot(dx,dy):0}
+  /* 設備四周：下、上、右、左，可左右（上下）滑動，最遠退開三行 */
+  function around(b,w,h,g){const mx=(b.x0+b.x1)/2,my=(b.y0+b.y1)/2,o=[];
+    for(let k=0;k<4;k++){const e=g+k*h*0.9,c=k*0.7;for(const [s,p] of [[0,0],[0.45,0.15],[-0.45,0.15]]){o.push([mx+s*w,b.y1+e+h/2,c+p],[mx+s*w,b.y0-e-h/2,c+p+0.05])}
+      for(const [s,p] of [[0,0],[0.8,0.15],[-0.8,0.15]]){o.push([b.x1+e+w/2,my+s*h,c+p+0.1],[b.x0-e-w/2,my+s*h,c+p+0.1])}}return o}
+  /* 線的兩側：每一段都可以放，偏好最長的那段 */
+  function along(pts,w,h,g){const o=[],L=pts.slice(1).map((q,i)=>Math.hypot(q[0]-pts[i][0],q[1]-pts[i][1])),mx=Math.max(...L,1);
+    L.forEach((l,i)=>{if(!l)return;const p=pts[i],q=pts[i+1],hz=Math.abs(q[0]-p[0])>=Math.abs(q[1]-p[1]);
+      for(const t of [0.5,0.35,0.65,0.2,0.8])for(const s of [-1,1])for(let k=0;k<3;k++){const e=(hz?h:w)/2+g+k*h*0.9;o.push([p[0]+(q[0]-p[0])*t+(hz?0:-s*e),p[1]+(q[1]-p[1])*t+(hz?s*e:0),(1-l/mx)*0.8+Math.abs(t-0.5)*0.3+k*0.6])}});return o}
+  /* list：[{w,h,c:候選}]；ob：{rects:[{x0,y0,x1,y1,wt}], segs:[[p,q]]}。回傳每個標籤的中心點 */
+  function place(list,ob){const put=[];return list.map(l=>{let best=null,bc=Infinity;
+    for(const [x,y,c0] of l.c){const b=box(x,y,l.w,l.h);let c=c0;for(const r of ob.rects){if(c>=bc)break;const a=area(b,r);if(a)c+=(r.wt||1)*(0.5+a/(l.w*l.h))}
+      for(const q of put){const a=area(b,q);if(a)c+=6*(0.5+a/(l.w*l.h))}for(const [p,q] of ob.segs){if(c>=bc)break;const n=inLen(b,p,q);if(n)c+=1+n/l.w}
+      if(c<bc){bc=c;best=[x,y]}}
+    if(best)put.push(box(best[0],best[1],l.w,l.h));return best})}
+  return {box,around,along,place,inLen};
+})();
+/* ================= 會勘報告（純邏輯） =================
+ * build 把一臺固定臺整理成一串「區塊」，Word 與 PDF 都照這一份排版，兩種檔案的內容才不會對不起來。
+ * 區塊：title／h（章節）／kv（欄位表）／table／p／list／plan（平面圖）／sign（簽名欄）／photos（附件）。
+ * 核定頻率與設備備註（例如鑰匙放哪裡）不放進報告：報告會傳給廠商或別的單位，這兩項是內部資料。 */
+const REPORT=(()=>{
+  const NA='未填',t=v=>v==null?'':String(v).replace(/\n{3,}/g,'\n\n').trim(),J=(...a)=>a.map(t).filter(Boolean).join(' ');
+  const NO=['一','二','三','四','五','六','七','八','九','十'];
+  /* 一列「位置與作法」：第一個欄位是位置，其他欄位接在下面一行 */
+  function how(x,k){const v=x.sv,o=[];if(k==='ant'&&t(v.mast))o.push('固定方式：'+t(v.mast));
+    if(k==='feed'){const r=RADIO.rise(v),a=[v.floors>0?`往上 ${v.floors} 層樓`:'',v.fh>0?`每層 ${v.fh} m`:''].filter(Boolean).join('、');if(a)o.push(a+(r!=null?`，垂直約 ${r} m`:''))}
+    return [t(v[k])||NA,...o].join('\n')}
+  /* 照片編號：照會勘清單的順序，沒分類的排最後；清單表格與照片說明用同一組編號 */
+  function photos(ids,pt){const T=RADIO.cleanTags(pt,ids),rank=id=>{const i=RADIO.STEPS.findIndex(s=>s.k===T[id]);return i<0?99:i};
+    return ids.map((id,i)=>[id,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(([id],i)=>({id,k:T[id]||'',n:i+1,cap:`照片 ${i+1}　${T[id]?RADIO.stepBy[T[id]].n:'其他'}`}))}
+  /* 1、2、3、5 → 1～3、5 */
+  function span(a){const o=[];for(const n of a){const l=o[o.length-1];if(l&&l[1]===n-1)l[1]=n;else o.push([n,n])}return o.map(([p,q])=>p===q?`${p}`:q===p+1?`${p}、${q}`:`${p}～${q}`).join('、')}
+  /* 還沒填的項目：匯出前先告訴使用者，報告上會印「未填」 */
+  function missing(x,hasPlan){return [RADIO.unitLabel(x.unit)?'':'單位',x.sv.date?'':'會勘日期',t(x.sv.who)?'':'會勘人員',...RADIO.STEPS.filter(s=>!RADIO.stepDone(x,s)).map(s=>s.n),hasPlan?'':'平面圖'].filter(Boolean)}
+  /* 欄位表一列放兩組；wide 的（單位、地點）自己一列 */
+  function pairs(rows){const o=[];let h=null;for(const r of rows){if(r[2]){if(h){o.push(h);h=null}o.push([r[0],r[1]])}else if(h){o.push([...h,r[0],r[1]]);h=null}else h=[r[0],r[1]]}if(h)o.push(h);return o}
+  /* o：{plan:平面圖資料或 null, size:外框尺寸文字, photos:photos() 的結果} */
+  function build(x,o){o=o||{};const B=[],ph=o.photos||[],rs=(o.plan&&o.plan.routes||[]).filter(r=>ROUTE.len(r).tot>0);let n=0;const H=s=>B.push({t:'h',s:`${NO[n++]||n}、${s}`});
+    B.push({t:'title',s:'無線電固定臺會勘報告'});
+    H('基本資料');const w=(l,v,wide)=>[l,t(v)||NA,wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[],u=(v,s)=>v==null?'':v+s;
+    B.push({t:'kv',rows:pairs([w('設備編號',x.code),w('設備型號',x.model),w('單位',RADIO.unitLabel(x.unit),1),w('設置地點',x.addr,1),w('會勘日期',x.sv.date),w('會勘人員',x.sv.who),
+      ...opt('主機序號',x.sn),...opt('面板型號',x.head),...opt('安裝日期',x.installed),...opt('電源供應器',J(x.psu.model,x.psu.sn&&`（序號 ${x.psu.sn}）`)),
+      ...opt('備用電瓶',J(x.bat.brand,x.bat.model,x.bat.type,u(x.bat.vNom,' V'),u(x.bat.ah,' Ah'))),...opt('室外天線',J(x.ant.type,x.ant.brand,x.ant.model,x.ant.h==null?'':`高 ${x.ant.h} m`)),...opt('饋線',J(x.fdr.type,u(x.fdr.len,' m')))])});
+    H('安裝位置與作法');B.push({t:'table',head:['項次','項目','位置與作法','照片'],w:[8,24,54,14],al:'cllc',rows:RADIO.STEPS.map((s,i)=>[String(i+1),s.n,how(x,s.k),span(ph.filter(p=>p.k===s.k).map(p=>p.n))||'—'])});
+    if(t(x.sv.note)){H('會勘備註');B.push({t:'p',s:t(x.sv.note)})}
+    if(o.plan){H('平面圖');B.push({t:'plan',alt:'會勘平面圖'});B.push({t:'p',s:`${o.size?`外框 ${o.size}，`:''}室內約 ${(FLOOR.summary(o.plan).tot/3.3058).toFixed(1)} 坪（牆中心線計）。`,small:1})}
+    if(rs.length){H('配線與線槽');const ds=rs.filter(ROUTE.isDuct),V=ROUTE.VIA;
+      B.push({t:'table',head:['種類','規格','長度','說明'],w:[24,18,13,45],al:'llrl',rows:[...rs.filter(r=>!ROUTE.isDuct(r)),...ds].map(r=>{const L=ROUTE.len(r),d=ROUTE.isDuct(r),up=L.up+L.ext>0;
+        const seg=up?[`平面 ${L.plan} m`,L.up>0?`垂直 ${L.up} m`:'',L.ext>0?`延伸 ${L.ext} m`:''].filter(Boolean).join('＋'):'',ins=d?ROUTE.inside(rs,r).map(q=>ROUTE.K[q.k].cable):[];
+        const via=d?[`離地 ${r.z} m`,ins.length?`裡面走${[...new Set(ins)].join('、')}`:''].filter(Boolean).join('，'):[r.via==='none'?'':`平面段走${V[r.via]}`,up&&r.upVia!=='none'?`垂直與延伸段走${V[r.upVia]}`:''].filter(Boolean).join('，');
+        return [ROUTE.name(r.k),r.spec||'—',`${L.tot} m`,[seg,via,t(r.note)].filter(Boolean).join('\n')||'—']})});
+      H('材料估算（含一成餘裕）');B.push({t:'table',head:['品名','規格','數量','說明'],w:[27,20,15,38],al:'llrl',rows:ROUTE.bom(rs).map(b=>[b.name,b.spec||'—',`${b.n} ${b.unit}`,b.note||'—'])});
+      const wa=ROUTE.warns(rs);if(wa.length)B.push({t:'list',items:wa});
+      B.push({t:'p',s:`長度是平面圖上的估算，施工前請現場複核。${ds.length?'線槽與管以圖上畫的長度計算，幾條線共用一段只算一次。':'圖上沒有畫線槽，線槽與管是用線的長度估的。'}`,small:1})}
+    H('注意事項');B.push({t:'list',items:['本報告是安裝前的初步規劃，實際位置與長度以施工前現場複核為準。','主機使用獨立的專用迴路；電源迴路須由合格電匠／電機技師依用戶用電設備裝置規則確認。','防雷與接地依建築物相關規定及設備原廠安裝手冊施工。']});
+    B.push({t:'sign',head:['會勘人員','單位代表','簽名日期']});
+    if(ph.length)B.push({t:'photos',s:'附件　現場照片',items:ph});
+    return B}
+  return {build,photos,missing,pairs,span,how};
+})();
+/* ================= Word 檔（.docx）的 XML（純邏輯） =================
+ * .docx 是 ZIP 包 XML；自己寫就不必多載入一個元件，沒有網路也能匯出。
+ * 元素順序是 OOXML 規格定死的（例如 pPr 裡 keepNext 要在 spacing 前面），放錯 Word 會說檔案損毀，改了要用 schema 驗過。 */
+const DOCX=(()=>{
+  /* XML 1.0 不收的控制字元要拿掉，否則整份檔案打不開 */
+  const X=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/\t/g,' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const HD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',R='xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const OR='http://schemas.openxmlformats.org/officeDocument/2006/relationships',OP='http://schemas.openxmlformats.org/package/2006',OW='application/vnd.openxmlformats-officedocument.wordprocessingml.';
+  const TW=9638,CM=360000;/* 內文寬 17 cm（twip）；圖片尺寸用 EMU */
+  const run=(s,o={})=>`<w:r>${o.b||o.sz||o.c?`<w:rPr>${o.b?'<w:b/>':''}${o.c?`<w:color w:val="${o.c}"/>`:''}${o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:''}</w:rPr>`:''}${String(s).split('\n').map((l,i)=>(i?'<w:br/>':'')+`<w:t xml:space="preserve">${X(l)}</w:t>`).join('')}</w:r>`;
+  const para=(inner,o={})=>{const p=(o.st?`<w:pStyle w:val="${o.st}"/>`:'')+(o.next?'<w:keepNext/>':'')+(o.pb?'<w:pageBreakBefore/>':'')+(o.num?'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="'+o.num+'"/></w:numPr>':'')+(o.sp?`<w:spacing w:before="${o.sp[0]}" w:after="${o.sp[1]}"/>`:'')+(o.jc?`<w:jc w:val="${o.jc}"/>`:'');return `<w:p>${p?`<w:pPr>${p}</w:pPr>`:''}${inner}</w:p>`};
+  const cell=(w,inner,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span?`<w:gridSpan w:val="${o.span}"/>`:''}${o.head?'<w:shd w:val="clear" w:color="auto" w:fill="EEF1F4"/>':''}<w:vAlign w:val="${o.va||'center'}"/></w:tcPr>${inner}</w:tc>`;
+  const row=(cells,o={})=>`<w:tr><w:trPr><w:cantSplit/>${o.h?`<w:trHeight w:val="${o.h}" w:hRule="atLeast"/>`:''}${o.head?'<w:tblHeader/>':''}</w:trPr>${cells.join('')}</w:tr>`;
+  const table=(ws,rows,plain)=>`<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a,b)=>a+b,0)}" w:type="dxa"/>${plain?'':`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="8A94A0"/>`).join('')}</w:tblBorders>`}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.join('')}</w:tbl>`;
+  /* 百分比 → 欄寬；四捨五入的差額補在最後一欄，總寬才會剛好 */
+  const cols=p=>{const a=p.map(v=>Math.round(TW*v/100));a[a.length-1]+=TW-a.reduce((x,y)=>x+y,0);return a};
+  const JC={l:'',c:'center',r:'right'};
+  /* 圖片等比縮到框內（cm）；沒有讀到尺寸就當 4:3 */
+  const fit=(w,h,mw,mh)=>{const a=w>0&&h>0?w/h:4/3,cw=Math.min(mw,mh*a);return [Math.round(cw*CM),Math.round(cw/a*CM)]};
+  const pic=(im,mw,mh,alt,id)=>{const [cx,cy]=fit(im.w,im.h,mw,mh);return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="圖片 ${id}" descr="${X(alt)}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="圖片 ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${im.rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
+  /* imgs：Map（照片 id 或 'plan'）→ {rid,w,h}；沒有的就印「讀不到」，不讓整份報告失敗 */
+  function body(blocks,imgs){let id=0,num=0;const o=[],T={sz:22},ct=(s,al,h)=>para(run(s,{...T,b:h}),{sp:[0,0],jc:JC[al]||''});
+    for(const b of blocks){
+      if(b.t==='title')o.push(para(run(b.s),{st:'Title'}));
+      else if(b.t==='h')o.push(para(run(b.s),{st:'Heading1'}));
+      else if(b.t==='p')o.push(para(run(b.s,b.small?{sz:20,c:'5D6B7A'}:{}),{sp:[60,120]}));
+      else if(b.t==='list'){num++;for(const s of b.items)o.push(para(run(s),{num,sp:[40,40]}))}
+      else if(b.t==='kv'){const w=cols([15,35,15,35]);o.push(table(w,b.rows.map(r=>row(r.length>2?r.map((s,i)=>cell(w[i],ct(s,'l',!(i%2)),{head:!(i%2)})):[cell(w[0],ct(r[0],'l',1),{head:1}),cell(w[1]+w[2]+w[3],ct(r[1],'l'),{span:3})]))))}
+      else if(b.t==='table'){const w=cols(b.w);o.push(table(w,[row(b.head.map((s,i)=>cell(w[i],ct(s,b.al[i],1),{head:1})),{head:1}),...b.rows.map(r=>row(r.map((s,i)=>cell(w[i],ct(s,b.al[i])))))]))}
+      else if(b.t==='sign'){const w=cols([34,33,33]);o.push(para('',{sp:[120,0]}),table(w,[row(b.head.map((s,i)=>cell(w[i],ct(s,'c',1),{head:1}))),row(b.head.map((_,i)=>cell(w[i],ct('','c'))),{h:900})]))}
+      else if(b.t==='plan'){const im=imgs.get('plan');o.push(para(im?pic(im,17,15,b.alt,++id):run('（平面圖產生失敗）'),{jc:'center',next:1,sp:[60,60]}))}
+      else if(b.t==='photos'){const w=cols([50,50]),one=p=>{const im=imgs.get(p.id);return para(im?pic(im,8.1,6.6,p.cap,++id):run('（這張照片讀不到）',T),{jc:'center',next:1,sp:[0,40]})+para(run(p.cap,T),{jc:'center',sp:[0,120]})},rows=[];
+        for(let i=0;i<b.items.length;i+=2)rows.push(row([0,1].map(j=>cell(w[j],b.items[i+j]?one(b.items[i+j]):para(''),{va:'top'}))));
+        o.push(para(run(b.s),{st:'Heading1',pb:1}),table(w,rows,1))}}
+    return {xml:o.join(''),lists:num}}
+  /* 整包檔案（圖片以外）：o={blocks,imgs,media:[{rid,file,ext}],foot,title,now} → [{name,data}] */
+  function parts(o){const {xml,lists}=body(o.blocks,o.imgs),F='<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="標楷體" w:cs="Times New Roman"/>',ext=[...new Set(o.media.map(m=>m.ext))];
+    const rel=(id,t,to)=>`<Relationship Id="${id}" Type="${t}" Target="${to}"/>`,RL=s=>`${HD}<Relationships xmlns="${OP}/relationships">${s}</Relationships>`,fld=k=>`<w:fldSimple w:instr=" ${k} "><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`,ft=s=>run(s,{sz:18});
+    return [{name:'[Content_Types].xml',data:`${HD}<Types xmlns="${OP}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${ext.map(e=>`<Default Extension="${e}" ContentType="image/${e==='jpg'?'jpeg':e}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="${OW}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${OW}styles+xml"/><Override PartName="/word/settings.xml" ContentType="${OW}settings+xml"/><Override PartName="/word/numbering.xml" ContentType="${OW}numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="${OW}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
+      {name:'_rels/.rels',data:RL(rel('rId1',OR+'/officeDocument','word/document.xml')+rel('rId2',OP+'/relationships/metadata/core-properties','docProps/core.xml'))},
+      {name:'docProps/core.xml',data:`${HD}<cp:coreProperties xmlns:cp="${OP}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${X(o.title)}</dc:title><dc:creator>丈量大師</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${X(o.now)}</dcterms:created></cp:coreProperties>`},
+      {name:'word/document.xml',data:`${HD}<w:document ${W} ${R} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${xml}${para('',{sp:[0,0]})}<w:sectPr><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`},
+      {name:'word/_rels/document.xml.rels',data:RL(rel('rId1',OR+'/styles','styles.xml')+rel('rId2',OR+'/settings','settings.xml')+rel('rId3',OR+'/numbering','numbering.xml')+rel('rId4',OR+'/footer','footer1.xml')+o.media.map(m=>rel(m.rid,OR+'/image','media/'+m.file)).join(''))},
+      {name:'word/styles.xml',data:`${HD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr>${F}<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:eastAsia="zh-TW" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="0" w:after="160"/><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style></w:styles>`},
+      {name:'word/settings.xml',data:`${HD}<w:settings ${W}><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:eastAsia="zh-TW"/></w:settings>`},
+      /* 每個清單各自一個編號，第二個清單才會重新從 1 開始 */
+      {name:'word/numbering.xml',data:`${HD}<w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="420" w:hanging="420"/></w:pPr></w:lvl></w:abstractNum>${Array.from({length:Math.max(1,lists)},(_,i)=>`<w:num w:numId="${i+1}"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`).join('')}</w:numbering>`},
+      {name:'word/footer1.xml',data:`${HD}<w:ftr ${W}>${para(ft(o.foot+'　第 ')+fld('PAGE')+ft(' 頁，共 ')+fld('NUMPAGES')+ft(' 頁'),{jc:'center'})}</w:ftr>`}]}
+  /* 從檔頭讀圖片種類與尺寸，不必整張解碼（一張 1600 px 照片解開要 8 MB）。Word 看不懂 webp 等格式，回 null 由呼叫端轉檔 */
+  function imgInfo(u){const n=u.length;if(n>24&&u[0]===0x89&&u[1]===0x50&&u[2]===0x4e&&u[3]===0x47)return {ext:'png',w:(u[16]<<24|u[17]<<16|u[18]<<8|u[19])>>>0,h:(u[20]<<24|u[21]<<16|u[22]<<8|u[23])>>>0};
+    if(!(n>4&&u[0]===0xff&&u[1]===0xd8))return null;
+    for(let i=2;i+9<n;){if(u[i]!==0xff)return null;const m=u[i+1];if(m===0xff){i++;continue}if(m>=0xc0&&m<=0xcf&&m!==0xc4&&m!==0xc8&&m!==0xcc)return {ext:'jpg',h:u[i+5]<<8|u[i+6],w:u[i+7]<<8|u[i+8]};
+      if(m===0xda)return null;const l=u[i+2]<<8|u[i+3];if(l<2)return null;i+=2+l}
+    return null}
+  return {X,parts,body,fit,imgInfo,MIME:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+})();
+
 /*@@PURE-END*/
 
 
@@ -1968,7 +2096,8 @@ async function copyText(s){
   t.remove();toast(ok?'已複製':'無法自動複製，請長按文字框手動複製');return ok;
 }
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('圖片讀取失敗'));i.src=src})}
-function dataURLtoBlob(d){const [h,b]=d.split(',');const mime=(h.match(/data:([^;]+)/)||[])[1]||'image/jpeg';const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:mime})}
+function dataURLtoU8(d){const bin=atob(d.slice(d.indexOf(',')+1)),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+function dataURLtoBlob(d){return new Blob([dataURLtoU8(d)],{type:(d.slice(0,d.indexOf(',')).match(/data:([^;]+)/)||[])[1]||'image/jpeg'})}
 
 /* ================= 儲存 ================= */
 /* DB 刻意固定版本 1、只有一個 kv Store：新功能用 key 前綴（radio: 等）擴充，不升版。
@@ -2275,7 +2404,7 @@ function toSVG(d,pw,ph,th,vb){
     else if(q.t==='r')o+=`<rect x="${r1(q.x)}" y="${r1(q.y)}" width="${r1(q.w)}" height="${r1(q.h)}" fill="${FL_(q.fill)}" stroke="${stroke}" stroke-width="${sw}"${ds}/>`;
     else if(q.t==='p')o+=`<${q.close?'polygon':'polyline'} points="${q.pts.map(([x,y])=>r1(x)+','+r1(y)).join(' ')}" fill="${FL_(q.fill)}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"${ds}${q.tag?(q.tag.startsWith('o:')?` data-obj="${esc(q.tag.slice(2))}"`:` data-cell="${q.tag}"`):''}/>`;
     else if(q.t==='c')o+=`<circle cx="${r1(q.cx)}" cy="${r1(q.cy)}" r="${r1(q.r)}" fill="${FL_(q.fill)}" stroke="${stroke}" stroke-width="${sw}"/>`;
-    else if(q.t==='t'){const a=`font-size="${r1(q.size)}" fill="${stroke}" text-anchor="${q.anchor}" font-family="${FONT}"${q.bold?' font-weight="700"':''}`;
+    else if(q.t==='t'){const a=`font-size="${r1(q.size)}" fill="${stroke}" text-anchor="${q.anchor}" font-family="${FONT}"${q.bold?' font-weight="700"':''}${q.halo?` stroke="${FL_('fbg')}" stroke-width="${r1(q.size*0.26)}" stroke-linejoin="round" paint-order="stroke"`:''}`;
       o+=q.rot?`<text transform="translate(${r1(q.x)} ${r1(q.y)}) rotate(${q.rot})" ${a}>${esc(q.s)}</text>`:`<text x="${r1(q.x)}" y="${r1(q.y)}" ${a}>${esc(q.s)}</text>`}
   }
   const size=pw?`width="${pw}" height="${ph}"`:'';
@@ -2338,12 +2467,14 @@ function toDXF(d,opt){const LN=n=>opt&&opt.aia?(AIA[n]||n):n;
   return o.join('\r\n')+'\r\n';
 }
 
-/* ---------- ZIP（不壓縮，給 DXF 打包） ---------- */
+/* ---------- ZIP（不壓縮，給 DXF 打包與 Word 檔） ---------- */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
-function makeZip(files){
+/* 照片多的時候先逐張算好 CRC、換成 Blob 放著，不用把全部照片的位元組同時留在記憶體 */
+const zipItem=(name,u)=>({name,blob:new Blob([u]),crc:crc32(u),size:u.length});
+function makeZip(files,type){
   const enc=new TextEncoder(),parts=[],cen=[];let off=0;
-  for(const f of files){const nm=enc.encode(f.name),data=typeof f.data==='string'?enc.encode(f.data):f.data,crc=crc32(data),sz=data.length;
+  for(const f of files){const nm=enc.encode(f.name),raw=f.blob?null:typeof f.data==='string'?enc.encode(f.data):f.data,data=f.blob||raw,crc=f.blob?f.crc:crc32(raw),sz=f.blob?f.size:raw.length;
     const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);
     lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nm.length,true);
     parts.push(new Uint8Array(lh.buffer),nm,data);
@@ -2352,7 +2483,7 @@ function makeZip(files){
     cen.push(new Uint8Array(ch.buffer),nm);off+=30+nm.length+sz}
   const cs=cen.reduce((a,b)=>a+b.length,0),end=new DataView(new ArrayBuffer(22));
   end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
-  return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:'application/zip'});
+  return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:type||'application/zip'});
 }
 /* ================= 採光罩 v3：不規則外形、障礙物、手動微調、封邊、出簷排水 ================= */
 const ENC=['無','固定玻璃','橫拉窗','百葉','隔柵','實牆'];
@@ -2787,7 +2918,8 @@ function bFloor(it,opt){opt=opt||{};const p=it.p,b=FLOOR.bounds(p),k=Math.max(b.
   if(dark&&!opt.fast&&opt.grid!==false){for(let x=0;x<=b.W+1;x+=1000)d.line(x,-k*0.015,x,b.D+k*0.015,'FGRID',1);for(let y=0;y<=b.D+1;y+=1000)d.line(-k*0.015,y,b.W+k*0.015,y,'FGRID',1)}
   for(const reg of R.regs){const l=reg.labels[0],f='r_'+((FLOOR.RT[l?l.type:'other']||FLOOR.RT.other).f),vd=FLOOR.isVoidReg(reg);
     for(const [x0,y0,x1,y1] of mergeRects(reg.rects)){d.rect(x0,y0,x1-x0,y1-y0,'FGAP',f,0);if(vd&&!opt.fast)hatch(d,x0,y0,x1,y1,Math.max(250,k*0.03),'FVOID')}}
-  if(opt.furn!==false){const objs=[...(p.objs||[])].sort((a,c)=>(objCat(a).top?1:0)-(objCat(c).top?1:0));for(const o of objs){const c=objCat(o);if(c.c==='門窗開口')continue;drawObj(furnDw(d,furnLayer(c)),o,0,fs*(opt.big&&c.c==='無線電'?1.9:0.8),k,false)}}
+  const rd=[];
+  if(opt.furn!==false){const objs=[...(p.objs||[])].sort((a,c)=>(objCat(a).top?1:0)-(objCat(c).top?1:0));for(const o of objs){const c=objCat(o);if(c.c==='門窗開口')continue;if(opt.big&&c.c==='無線電'){rd.push(o);continue}drawObj(furnDw(d,furnLayer(c)),o,0,fs*0.8,k,false)}}
   const pcs=FLOOR.wallPieces(p).filter(q=>q.full).sort((a,c)=>a.ext-c.ext);
   for(const q of pcs){d.rect(q.x0,q.y0,q.x1-q.x0,q.y1-q.y0,q.ext?'FWALL':'FWALLI',q.ext?'fwall':'fwallI',0.6);if(q.ext&&opt.hatch!==false&&!opt.fast)hatch(d,q.x0,q.y0,q.x1,q.y1,Math.max(90,b.e*0.6))}
   for(const w of (p.walls||[]).filter(w=>w.virt))d.line(w.x1,w.y1,w.x2,w.y2,'FVIRT',1.2);
@@ -2804,8 +2936,17 @@ function bFloor(it,opt){opt=opt||{};const p=it.p,b=FLOOR.bounds(p),k=Math.max(b.
       if(o.k==='fwin'){const a=P(0,-t*0.35),c=P(0,t*0.35);d.line(a[0],a[1],c[0],c[1],'FWIN',1)}}
     if(o.entry){const inward=((cx0-g.x)*g.nx+(cy0-g.y)*g.ny)>0?1:-1,q=P(0,-inward*(t/2+fs*1.6));d.text(q[0],q[1]+fs*0.35,'入口玄關',fs*0.85,'FENTRY','middle',0,true)}}
   for(const l of R.labs){const nm=String(l.name||'').slice(0,12);d.text(l.x,l.y-fs*0.15,nm,fs*1.02,'FROOM','middle',0,true);if(l.reg>=0&&l.type!=='void')d.text(l.x,l.y+fs*1.05,`${(l.area/1e6/3.3058).toFixed(1)} 坪`,fs*0.78,'FAREA')}
-  /* big：會勘畫面（手機上整間看），設備名稱與線的長度放大到不用縮放就看得到；匯出的圖維持原比例 */
-  if(opt.routes!==false){const rf=opt.big?fs*1.6:fs;drawDucts(d,p,fs,rf);drawRoutes(d,p,rf)}
+  /* big：會勘畫面與會勘報告（整間縮在一張圖裡看），設備名稱與線的長度放大，而且最後才畫、自動避開牆和線；施工圖與 CAD 維持原比例 */
+  const T=opt.big?[]:null,dev=[];
+  for(const o of rd){const n=d.p.length;drawObj(furnDw(d,furnLayer(objCat(o))),o,0,fs*1.9,k,false);const g=d.p.splice(n),tx=g.filter(q=>q.t==='t'),e=Object.assign(new Dw(k),{p:g.filter(q=>q.t!=='t')}).bounds(0),b={x0:e.x,y0:e.y,x1:e.x+e.w,y1:e.y+e.h,wt:4};dev.push(b);
+    d.p.push(...g.filter(q=>q.t!=='t'));for(const q of tx){const w=tw(q.s,q.size);T.push({s:q.s,sz:q.size,L:q.L,w,h:q.size,c:TAGS.around(b,w,q.size,q.size*0.2)})}}
+  if(opt.routes!==false){const rf=opt.big?fs*1.6:fs;drawDucts(d,p,fs,rf,T);drawRoutes(d,p,rf,T)}
+  if(T&&T.length){const rects=[...pcs.map(q=>({x0:q.x0,y0:q.y0,x1:q.x1,y1:q.y1,wt:3})),...dev,...R.labs.map(l=>({...TAGS.box(l.x,l.y+fs*0.3,tw(l.name,fs*1.02),fs*2.4),wt:4}))],W=b.W,D=b.D,far=k*2;
+    /* 外框外面盡量不放；尺寸線那一帶更不能放 */
+    for(const [x0,y0,x1,y1] of [[-far,-far,W+far,0],[-far,D,W+far,D+far],[-far,0,0,D],[W,0,W+far,D]])rects.push({x0,y0,x1,y1,wt:0.8});
+    if(opt.dims!==false)rects.push({x0:-far,y0:-far,x1:W+far,y1:-k*0.03,wt:6},{x0:-far,y0:-far,x1:-k*0.03,y1:D+far,wt:6});
+    const segs=opt.routes===false?[]:(p.routes||[]).flatMap(r=>r.pts.slice(1).map((q,i)=>[r.pts[i],q]));
+    TAGS.place(T,{rects,segs}).forEach((q,i)=>{const t=T[i];if(q){d.text(q[0],q[1]+t.sz*0.35,t.s,t.sz,t.L);d.p[d.p.length-1].halo=1}})}
   const sel=opt.sel;if(sel){const SL='FSEL';
     if(sel.k==='rt'){const r=(p.routes||[]).find(x=>x.id===sel.id);if(r&&r.pts.length){if(r.pts.length>1)d.poly(r.pts,SL,null,false,0.9);r.pts.forEach((q,i)=>{d.circle(q[0],q[1],fs*0.7,SL,sel.vi===i?'fsel':'fbg');d.text(q[0],q[1]+fs*0.3,i+1,fs*0.85,'FROOM','middle',0,true)})}}
     else if(sel.k==='wall'){const w=FLOOR.wallById(p,sel.id);if(w){const m=w.t/2+fs*0.3,hz=Math.abs(w.y2-w.y1)<1;for(const [a,c] of w.ext?FLOOR.extSpans(p)[w.id]:[hz?[w.x1,w.x2]:[w.y1,w.y2]])d.poly(hz?[[a,w.y1-m],[c,w.y1-m],[c,w.y1+m],[a,w.y1+m]]:[[w.x1-m,a],[w.x1+m,a],[w.x1+m,c],[w.x1-m,c]],SL,null,true,1)}}
@@ -2819,19 +2960,23 @@ const DU_LAYER={tray:['RT_TRAY','ftray'],pvc:['RT_PVC','fpvc']};
 const ductW=(r,fs)=>Math.max(ROUTE.size(r).w,fs*0.62);
 /* 最長那段與標籤位置 t（0～1）：同一段槽裡好幾條線的標籤要錯開，也避開正中央的房名 */
 const longSeg=(pts,t=0.5)=>{let bi=1,bl=-1;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(l>bl){bl=l;bi=i}}const a=pts[bi-1],b=pts[bi];return {hz:Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]),m:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}};
-function drawDucts(d,p,fs,lf=fs){for(const r of p.routes||[]){const Y=DU_LAYER[r.k];if(!Y||!r.pts.length)continue;const w=ductW(r,fs),q=r.pts[0];
+/* T：有給就把標籤收集起來，由 bFloor 統一避讓後再畫 */
+const tagRt=(T,r,s,sz,L,c)=>{const w=tw(s,sz);T.push({s,sz,L,w,h:sz,c:c?TAGS.around({x0:c[0]-sz*0.3,y0:c[1]-sz*0.3,x1:c[0]+sz*0.3,y1:c[1]+sz*0.3},w,sz,sz*0.2):TAGS.along(r.pts,w,sz,sz*0.35)})};
+function drawDucts(d,p,fs,lf=fs,T){for(const r of p.routes||[]){const Y=DU_LAYER[r.k];if(!Y||!r.pts.length)continue;const w=ductW(r,fs),q=r.pts[0];
   if(r.pts.length<2){d.circle(q[0],q[1],fs*0.25,Y[0],Y[1]);continue}
   d.poly(ROUTE.band(r.pts,w),Y[0],Y[1],true,0.7);const {hz,m}=longSeg(r.pts,0.25),sz=lf*0.75,t=`${ROUTE.D[r.k].s}${r.spec?' '+r.spec:''} ${ROUTE.len(r).tot} m`;
   /* 標籤放在線的標籤的另一側（下方／左側），兩個才不會疊在一起 */
-  d.text(m[0]-(hz?0:w/2+sz*0.3),m[1]+(hz?w/2+sz*1.05:-sz*0.35),t,sz,Y[0],hz?'middle':'end')}}
+  if(T)tagRt(T,r,t,sz,Y[0]);else d.text(m[0]-(hz?0:w/2+sz*0.3),m[1]+(hz?w/2+sz*1.05:-sz*0.35),t,sz,Y[0],hz?'middle':'end')}}
 /* 配線：折線＋起訖點；標籤放在最長那段的中點（種類＋總長），有垂直段的在終點加「↑」註明 */
 const RT_LAYER={feed:'RT_FEED',pwr:'RT_PWR',gnd:'RT_GND',lan:'RT_LAN'},RT_SHORT={feed:'饋線',pwr:'電源',gnd:'接地',lan:'網路'};
-function drawRoutes(d,p,fs){for(const r of p.routes||[]){const L=RT_LAYER[r.k];if(!L||!r.pts.length)continue;const pts=r.pts;
+function drawRoutes(d,p,fs,T){for(const r of p.routes||[]){const L=RT_LAYER[r.k];if(!L||!r.pts.length)continue;const pts=r.pts;
   if(pts.length>1)d.poly(pts,L,null,false,0.8);d.circle(pts[0][0],pts[0][1],fs*0.18,L,'fbg');if(pts.length<2)continue;
   const e=pts[pts.length-1];d.circle(e[0],e[1],fs*0.18,L,'fbg');
   const {hz,m}=longSeg(pts,{feed:0.35,pwr:0.6,gnd:0.72,lan:0.85}[r.k]),sz=fs*0.75,t=`${RT_SHORT[r.k]} ${ROUTE.len(r).tot} m`;
+  const up=r.up>0||r.ext>0?`↑${r.up>0?` 垂直 ${r.up} m`:''}${r.ext>0?` 延伸 ${r.ext} m`:''}`:'';
+  if(T){if(up)tagRt(T,r,up,sz*0.85,L,e);tagRt(T,r,t,sz,L);continue}
   d.text(m[0]+(hz?0:sz*0.4),m[1]+(hz?-sz*0.45:sz*0.35),t,sz,L,hz?'middle':'start');
-  if(r.up>0||r.ext>0)d.text(e[0]+sz*0.5,e[1]-sz*0.5,`↑${r.up>0?` 垂直 ${r.up} m`:''}${r.ext>0?` 延伸 ${r.ext} m`:''}`,sz*0.85,L,'start')}}
+  if(up)d.text(e[0]+sz*0.5,e[1]-sz*0.5,up,sz*0.85,L,'start')}}
 const floorSVG=(it,opt)=>toSVG(bFloor(it,opt),0,0,opt&&opt.th==='dark'?TH_DARK:null);
 
 /* ---------- 3D ---------- */
@@ -3131,6 +3276,7 @@ function stSurveyHTML(x,sp){const rest=stIds(sp,'');
       <label class="fld"><span>會勘人員</span><input data-rs="sv.who" value="${esc(x.sv.who)}" autocomplete="off"></label>
       <label class="fld full"><span>會勘備註</span><textarea data-rs="sv.note" placeholder="例：頂樓需申請上去、女兒牆高 1.2 m">${esc(x.sv.note)}</textarea></label></div>
     <button class="b primary" data-act="stTab" data-v="plan" style="margin:14px 0 10px">📐 下一步：畫平面圖</button>
+    <button class="b" data-act="stReport" style="margin-bottom:10px">📄 匯出會勘報告（Word／PDF）</button>
     <details class="panel" data-sec="svtip:${x.id}"${isOpen('svtip:'+x.id,false)?' open':''}><summary>規劃重點（設計建議）</summary><div class="pad" style="border-top:1px solid var(--line)">${SV_TIPS}</div></details>`}
 function stPlanHTML(x,sp){const fi=svPlanOf(sp);
   if(!planReady(fi))return `<div class="panel pad stack"><b>先建立房間</b><p class="note" style="margin:0">量房間的長和寬（室內牆到牆）就能開始，之後都可以再改。</p>
@@ -3144,7 +3290,8 @@ function stPlanHTML(x,sp){const fi=svPlanOf(sp);
   return `<button class="stplan" data-act="svPlan" aria-label="打開平面圖">${toSVG(bFloor({p:fi.p},{th:'dark',dims:false,grid:false,hatch:false,big:true}),0,0,TH_DARK)}</button>
     <p class="note">${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・設備 ${dv}／${SVDEV.length}・${rtCount(rs)}</p>
     <div class="stack"><button class="b primary" data-act="svPlan">✏️ 打開平面圖（放設備、畫線）</button>
-      <button class="b" data-act="svProj">📄 匯出 PDF、CAD、報價</button></div>
+      <button class="b" data-act="stReport">📄 匯出會勘報告（Word／PDF）</button>
+      <button class="b" data-act="svProj">匯出施工圖、CAD、報價</button></div>
     ${bm.length?`<div class="panel pad" style="margin-top:10px"><b>配線材料（含一成餘裕）</b><div class="tbl"><table style="min-width:0"><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small style="color:var(--muted)">${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:6px 0 0">${bomNote(rs)}</p></div>`:''}`}
 function stInfoHTML(x){
   const T=(k,lab,ph='',cls='fld',extra='')=>`<label class="${cls}"><span>${lab}</span><input data-rs="${k}" value="${esc(getP(x,k))}" placeholder="${esc(ph)}" autocomplete="off" ${extra}></label>`;
@@ -3543,9 +3690,8 @@ function fOpsHTML(it){const p=it.p,L=(p.openings||[]);if(!L.length)return '<p cl
 const rtCount=L=>{const n=(L||[]).filter(ROUTE.isDuct).length;return `線 ${(L||[]).length-n} 條・槽管 ${n} 段`};
 const bomNote=L=>(L||[]).some(ROUTE.isDuct)?'有畫線槽／PVC 管的，就以畫的長度為準（幾條線共用一段槽只算一次）。':'還沒畫線槽，槽管是用線的長度估的，共用同一段槽會重複計算；用「🛤️ 線槽」畫出來就會準。';
 function fRoutesHTML(it){const L=it.p.routes||[];if(!L.length)return '<p class="note" style="margin:0">用工具列的「〰️ 配線」畫饋線、電源線、接地線、網路線，用「🛤️ 線槽」畫室內線槽與戶外 PVC 管，這裡會算出長度與材料。</p>';
-  const bm=ROUTE.bom(L),ds=L.filter(ROUTE.isDuct),ms=ROUTE.missing(L),mix=ds.filter(d=>ROUTE.mixed(ROUTE.inside(L,d))).length;
+  const bm=ROUTE.bom(L),ds=L.filter(ROUTE.isDuct),warn=ROUTE.warns(L);
   const row=(r,sub)=>`<button class="citem" data-act="fSel" data-k="rt" data-id="${esc(r.id)}"><span>${esc(ROUTE.name(r.k))}</span><small>${sub}</small><span class="w">${ROUTE.len(r).tot} m</span></button>`;
-  const warn=[...Object.entries(ms).map(([v,m])=>`還有約 ${m} m 的線設定走${ROUTE.VIA[v]}，但圖上那段沒有畫${ROUTE.D[v].s}，材料沒算進去。`),...(mix?[`有 ${mix} 段槽管同時走電源線和訊號線（饋線／網路），容易干擾：建議分成兩個槽，或用有隔板的線槽。`]:[])];
   return `<div class="clist">${L.filter(r=>!ROUTE.isDuct(r)).map(r=>row(r,`${esc(ROUTE.VIA[r.via])}${r.up||r.ext?`・垂直／延伸走${esc(ROUTE.VIA[r.upVia])}`:''}${r.spec?'・'+esc(r.spec):''}`)).join('')}${ds.map(r=>row(r,`${esc(r.spec||'未填規格')}・離地 ${r.z} m・走 ${ROUTE.inside(L,r).length} 條線`)).join('')}</div>
     ${warn.length?`<ul class="note" style="padding-left:18px;margin:0;color:var(--danger)">${warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
     ${bm.length?`<div class="tbl"><table style="min-width:0"><thead><tr><th>材料（含一成餘裕）</th><th>數量</th><th>說明</th></tr></thead><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small>${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div>`:''}
@@ -4401,6 +4547,7 @@ app.addEventListener('click',async e=>{
     case 'openStation':if(view.name==='list')delete stTab[b.dataset.id];return go('station',b.dataset.id);
     case 'stPhoto':{const x=curSt();return peOpen(x&&svProjOf(x),b.dataset.id)}
     case 'stCopy':{const x=curSt();return x&&copyStationUI(x)}
+    case 'stReport':return stReport();
     case 'svProj':{const x=curSt();if(!x)return;return go('project',svEnsure(x).id)}
     case 'stTab':{const x=curSt();if(!x)return;stTab[x.id]=b.dataset.v;svOwn='';view.uown=false;render();return scrollTo(0,0)}
     case 'svPlan':{const x=curSt();if(!x)return;const ok=planReady(svPlanOf(svProjOf(x)));if(!ok){secOpen.dxfin=false;secOpen.svhelp=false}return void svOpen(x,ok?1:0)}
@@ -4736,7 +4883,10 @@ async function saveFile(name,blob){
       if(c==='too_large')return toast('檔案太大，請減少照片後再試')}}
   try{const file=new File([blob],name,{type:blob.type});
     /* 不帶 title：iOS 同時帶 title 時只會分享文字、檔案被丟掉 */
-    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file]});return}
+      /* 照片多、產生太久時，瀏覽器不再認剛才那一下點擊，會拒絕打開分享視窗：請使用者再點一次，不要讓檔案白做 */
+      catch(err){if(!err||err.name!=='NotAllowedError')throw err;if(await choose('檔案做好了',name,[['1','儲存或分享','primary']])==null)return;await navigator.share({files:[file]});return}}}
   catch(err){if(err&&err.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
@@ -4749,7 +4899,9 @@ const PW=1240,PH=1754,INK='#1B2430',MUTED='#5D6B7A',TB=1496;
 const CF=(w,s)=>`${w} ${s}px "PingFang TC","Heiti TC","Noto Sans TC",-apple-system,sans-serif`;
 function newPage(){const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.textBaseline='alphabetic';return [c,x]}
 function fit(x,s,w){s=String(s);if(x.measureText(s).width<=w)return s;while(s.length&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'}
-function lines(x,s,w){const out=[];for(const para of String(s).split('\n')){let l='';for(const ch of para){if(x.measureText(l+ch).width>w){out.push(l);l=ch}else l+=ch}out.push(l)}return out}
+function lines(x,s,w){const out=[];for(const para of String(s).split('\n')){let l='';for(const ch of para){if(x.measureText(l+ch).width<=w){l+=ch;continue}
+    /* 標點不放在行首：把上一行最後一個字一起帶下來 */
+    const a=[...l],k=a.length>1&&/[，。、；：！？）」』】》〉…～]/.test(ch)?a.pop():'';out.push(a.join(''));l=k+ch}out.push(l)}return out}
 function sheet(x,p,title,n,N){
   const c=settings.co;
   x.strokeStyle=INK;x.lineWidth=4;x.strokeRect(40,40,PW-80,PH-80);x.lineWidth=1.5;x.strokeRect(50,50,PW-100,PH-100);
@@ -4913,6 +5065,59 @@ async function exportPDF(){
   }catch(err){toast('匯出失敗：'+(err&&err.message||err))}
   finally{busy(false)}
 }
+/* ---------- 會勘報告：Word 與 PDF 用同一份內容（REPORT.build） ---------- */
+async function repPlan(p,mw,mh){const d=bFloor({p},{big:true}),b=d.bounds(),k=Math.min(mw/b.w,mh/b.h),w=Math.round(b.w*k),h=Math.round(b.h*k),c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(await svgImg(toSVG(d,w,h)),0,0,w,h);return c}
+async function repDocx(x,bl,p,ph,foot){const imgs=new Map(),media=[],files=[];let bad=0;
+  const add=(key,u,q)=>{const rid='rId'+(media.length+10),file=`image${media.length+1}.${q.ext}`;media.push({rid,file,ext:q.ext});imgs.set(key,{rid,w:q.w,h:q.h});files.push(zipItem('word/media/'+file,u))};
+  if(p){const c=await repPlan(p,1700,1500),u=dataURLtoU8(c.toDataURL('image/png'));add('plan',u,{ext:'png',w:c.width,h:c.height});c.width=c.height=0}
+  for(const [i,q] of ph.entries()){busy(true,`正在產生 Word…（照片 ${i+1}/${ph.length}）`);
+    try{let u=dataURLtoU8(await store.get('photo:'+q.id)),f=DOCX.imgInfo(u);
+      if(!f){const im=await loadImg(await store.get('photo:'+q.id)),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);f={ext:'jpg',w:c.width,h:c.height};u=dataURLtoU8(c.toDataURL('image/jpeg',0.85));c.width=c.height=0}
+      add(q.id,u,f)}catch(err){bad++}}
+  const xml=DOCX.parts({blocks:bl,imgs,media,foot,title:`${x.code} 會勘報告`,now:new Date().toISOString().replace(/\.\d+Z$/,'Z')});
+  return {blob:makeZip([...xml,...files],DOCX.MIME),bad}}
+/* PDF：先排版（每頁一串畫圖動作），知道總頁數後再一頁一頁畫，畫完就放掉，記憶體裡永遠只有一頁 */
+async function repPDF(x,bl,p,ph,foot){
+  const M=110,CW=PW-M*2,TOP=110,BOT=PH-140,LH=31,PAD=9,F=CF(500,21),FB=CF(700,21),mx=document.createElement('canvas').getContext('2d'),pages=[[]];let y=TOP,bad=0;
+  const put=f=>pages[pages.length-1].push(f),brk=()=>{pages.push([]);y=TOP},need=h=>{if(y+h>BOT&&y>TOP)brk()},wrap=(s,font,w)=>{mx.font=font;return lines(mx,s,w)};
+  const txt=(s,tx,ty,font,c,al)=>put(g=>{g.font=font;g.fillStyle=c||INK;g.textAlign=al||'left';g.fillText(s,tx,ty);g.textAlign='left'});
+  const widths=a=>a.map(v=>CW*v/100);
+  /* 一列：放不下就換頁（表頭重印）；一整頁都放不下的長文字才拆成兩頁 */
+  const cells=(ws,vals,al,hd)=>{let cx=M;return vals.map((s,i)=>{const w=ws[i],h=hd[i],c={x:cx,w,h,al:al[i],L:wrap(s,h?FB:F,w-24)};cx+=w;return c})};
+  const draw=(cs,a,b)=>{const y0=y,h=(b-a)*LH+PAD*2;for(const c of cs){const L=c.L.slice(a,b),off=a||b<Math.max(...cs.map(q=>q.L.length))?0:(b-L.length)*LH/2;
+      put(g=>{if(c.h){g.fillStyle='#EEF1F4';g.fillRect(c.x,y0,c.w,h)}g.strokeStyle='#8A94A0';g.lineWidth=1.5;g.strokeRect(c.x,y0,c.w,h);g.fillStyle=INK;g.font=c.h?FB:F;g.textAlign=c.al==='r'?'right':c.al==='c'?'center':'left';
+        const tx=c.al==='r'?c.x+c.w-12:c.al==='c'?c.x+c.w/2:c.x+12;L.forEach((l,i)=>g.fillText(l,tx,y0+PAD+off+i*LH+23));g.textAlign='left'})}y+=h};
+  const rowOut=(cs,head)=>{const n=Math.max(...cs.map(c=>c.L.length)),hh=head?Math.max(...head.map(c=>c.L.length))*LH+PAD*2:0,next=()=>{brk();if(head)draw(head,0,Math.max(...head.map(c=>c.L.length)))};
+    for(let a=0;a<n;){const room=Math.floor((BOT-y-PAD*2)/LH);if(n-a<=room){draw(cs,a,n);return}if(room<2||a===0&&n*LH+PAD*2+hh<=BOT-TOP){next();continue}draw(cs,a,a+room);a+=room;next()}};
+  const no=n=>Array(n).fill(false),yes=n=>Array(n).fill(true),pl=p?await repPlan(p,CW,780):null;
+  const heading=(s,keep)=>{need(62+keep);y+=y>TOP?26:0;txt(s,M,y+30,CF(700,29));y+=48};
+  bl.forEach((b,i)=>{const nx=bl[i+1];
+    if(b.t==='title'){txt(b.s,PW/2,y+40,CF(700,42),INK,'center');y+=66}
+    else if(b.t==='h')heading(b.s,nx&&nx.t==='plan'&&pl?pl.height+80:120);
+    else if(b.t==='p'){const f=b.small?CF(500,19):CF(500,22),h=b.small?28:33;for(const l of wrap(b.s,f,CW)){need(h);txt(l,M,y+h-9,f,b.small?MUTED:INK);y+=h}y+=8}
+    else if(b.t==='list'){b.items.forEach((s,k)=>{wrap(s,CF(500,22),CW-40).forEach((l,j)=>{need(33);if(!j)txt(`${k+1}.`,M,y+24,CF(500,22));txt(l,M+40,y+24,CF(500,22));y+=33})});y+=8}
+    else if(b.t==='kv'){const w=widths([15,35,15,35]);for(const r of b.rows)rowOut(r.length>2?cells(w,r,'llll',[true,false,true,false]):cells([w[0],CW-w[0]],r,'ll',[true,false]))}
+    else if(b.t==='table'){const w=widths(b.w),hd=cells(w,b.head,b.al,yes(b.head.length));need(hd.length?120:0);draw(hd,0,Math.max(...hd.map(c=>c.L.length)));for(const r of b.rows)rowOut(cells(w,r,b.al,no(r.length)),hd)}
+    else if(b.t==='sign'){const w=widths([34,33,33]);need(190);y+=20;draw(cells(w,b.head,'ccc',yes(3)),0,1);const y0=y;put(g=>{g.strokeStyle='#8A94A0';g.lineWidth=1.5;let cx=M;for(const q of w){g.strokeRect(cx,y0,q,100);cx+=q}});y+=100}
+    else if(b.t==='plan'){const y0=y+8;need(pl.height+16);const yy=y===TOP?TOP:y0;put(g=>g.drawImage(pl,M+(CW-pl.width)/2,yy));y=yy+pl.height+8}
+    else if(b.t==='photos'){brk();heading(b.s,0);const gw=(CW-20)/2,gh=400;b.items.forEach((q,k)=>{if(k%2===0)need(gh+56);const cx=M+(k%2)*(gw+20),y0=y;
+        put(async g=>{try{const im=await loadImg(await store.get('photo:'+q.id)),z=Math.min(gw/im.naturalWidth,gh/im.naturalHeight),w=im.naturalWidth*z,h=im.naturalHeight*z;g.drawImage(im,cx+(gw-w)/2,y0+(gh-h)/2,w,h)}
+          catch(err){bad++;g.fillStyle=MUTED;g.font=F;g.textAlign='center';g.fillText('（這張照片讀不到）',cx+gw/2,y0+gh/2);g.textAlign='left'}});
+        txt(q.cap,cx+gw/2,y+gh+32,F,INK,'center');if(k%2||k===b.items.length-1)y+=gh+56})}});
+  const doc=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});doc.setProperties({title:`${x.code} 會勘報告`});
+  for(let i=0;i<pages.length;i++){busy(true,`正在產生 PDF…（${i+1}/${pages.length}）`);const [c,g]=newPage();for(const f of pages[i])await f(g);
+    g.fillStyle=MUTED;g.font=CF(500,19);g.textAlign='center';g.fillText(`${foot}　第 ${i+1} 頁，共 ${pages.length} 頁`,PW/2,PH-70);
+    if(i)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',0.88),'JPEG',0,0,595.28,841.89);c.width=c.height=0}
+  return {blob:doc.output('blob'),bad}}
+async function stReport(){const x=curSt();if(!x)return;const sp=svProjOf(x),f0=svPlanOf(sp),p=planReady(f0)?f0.p:null,ph=REPORT.photos(sp?sp.photos:[],sp&&sp.pt),miss=REPORT.missing(x,!!p);
+  const k=await choose('匯出會勘報告',`${miss.length?`還沒填：${miss.join('、')}。可以先匯出，沒填的會印「未填」${p?'':'、不會有平面圖和材料'}。`:'會勘清單和平面圖都填好了。'}兩種檔案內容一樣，照片 ${ph.length} 張。`,[['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）','']]);if(!k)return;
+  if(k==='pdf'&&(!window.jspdf||!window.jspdf.jsPDF))return toast('PDF 元件沒有載入：請連上網路後重新開啟，或改匯出 Word');
+  busy(true,'正在產生報告…');
+  try{const bl=REPORT.build(x,{plan:p,size:p?`${fmtLen(p.FW)} × ${fmtLen(p.FD)} ${unit}`:'',photos:ph}),r=await (k==='pdf'?repPDF:repDocx)(x,bl,p,ph,`${x.code}　會勘日期 ${x.sv.date||'未填'}`);
+    busy(false);await saveFile(`${safeName(x.code)||'固定臺'}_${x.sv.date||today()}_會勘報告.${k}`,r.blob);if(r.bad)toast(`${r.bad} 張照片讀不到，報告裡已註明`)}
+  catch(err){toast('匯出失敗：'+(err&&err.message||err))}
+  finally{busy(false)}}
 /* ---------- 提案圖 PNG：A4 橫式 150 DPI，固定比例尺（圖上量得出尺寸），給 PowerPoint／Keynote 直接貼 ---------- */
 const PRW=1754,PRH=1240,DPMM=150/25.4;
 /* 在 PNG 寫入 pHYs（150 DPI）：PowerPoint／Keynote 會用實際尺寸（29.7 cm 寬）擺放，照 100% 列印時比例尺才對得上 */
