@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製、會勘報告與 Word）單獨驗證。
+/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、照片標註、案場複製、照片座標、會勘報告與 Word、備份分段讀取）單獨驗證；另外抽出 PDF 報告的排版函式檢查換頁。
  * 用法：node tests/selftest.js　（不需網路、不需安裝套件） */
 'use strict';
 const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
+/* 可重現的亂數（mulberry32）：RND(種子)(n)＝0～n-1。簡單的線性同餘拿來取餘數時低位元會一直重複，組合掃不開、該抓的抓不到 */
+const RND=a=>n=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)%n};
 
 // 家具庫
 const keys=new Set();for(const c of R.C){ok(!keys.has(c.k),'家具代號重複：'+c.k);keys.add(c.k);
@@ -429,8 +431,8 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(mg.changed.map(s=>s.id).join()==='a,c,d','只回報要寫入的設備');
   ok(RA.K.st==='radio:st:'&&RA.K.cfg==='radio:cfg'&&!'photo:'.startsWith(RA.K.st),'key 前綴不和照片、案場衝突');
   /* 會勘紀錄 */
-  const sv=RA.cleanStation({sv:{date:'2026-12-21',host:'二樓值班臺旁',floors:'4',fh:'3.2',feed:'沿樓梯間\r\n上頂樓',gnd:'<b>x</b>',wifi:'x'.repeat(200),bogus:1}},'v').sv;
-  ok(sv.date==='2026-12-21'&&sv.host==='二樓值班臺旁'&&sv.floors===4&&sv.fh===3.2&&sv.feed==='沿樓梯間\n上頂樓'&&sv.wifi.length===80&&!('bogus' in sv),'會勘欄位：數字轉型、多行保留換行、限長、不收未知欄位');
+  const sv=RA.cleanStation({sv:{date:'2026-12-21',host:'二樓值班臺旁',floors:'4',fh:'3.2',feed:'沿樓梯間\r\n上頂樓',gnd:'<b>x</b>',bat:'x'.repeat(200),wifi:'舊資料',bogus:1}},'v').sv;
+  ok(sv.date==='2026-12-21'&&sv.host==='二樓值班臺旁'&&sv.floors===4&&sv.fh===3.2&&sv.feed==='沿樓梯間\n上頂樓'&&sv.bat.length===80&&!('bogus' in sv)&&!('wifi' in sv),'會勘欄位：數字轉型、多行保留換行、限長、不收未知欄位');
   ok(RA.cleanStation({sv:{floors:-1,fh:'abc',date:'2026-02-30'}},'v').sv.floors===null&&RA.cleanStation({sv:{fh:'abc'}},'v').sv.fh===null&&RA.cleanStation({sv:{date:'2026-02-30'}},'v').sv.date==='','會勘欄位：負數、看不懂、不存在的日期 → 空白');
   ok(RA.cleanStation({sv:'壞掉'},'v').sv.host===''&&RA.blank('q').sv.floors===null,'舊資料沒有會勘欄位：補空白');
   ok(RA.rise({floors:4,fh:3.2})===12.8&&RA.rise({floors:4,fh:null})===null&&RA.rise(null)===null,'饋線垂直段＝樓層數 × 樓高，缺一個就不估');
@@ -517,6 +519,10 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
 // 會勘清單、照片分類、點圖放設備（v15）
 { const b=RA.blank('s1','2026-01-01T00:00:00Z');ok(RA.STEPS.length===7&&RA.progress(b).n===0&&RA.progress(b).all===7,'會勘清單 7 列，新的一臺從 0 開始');
   ok(new Set(RA.STEPS.map(q=>q.k)).size===RA.STEPS.length,'步驟代號不重複');
+  ok(RA.STEPS.map(q=>q.n).join()==='主機＋電源供應器,控制面板,天線,饋線,電源插座,電瓶,接地系統','清單項目與順序（有電瓶、接地系統，沒有 WiFi）');
+  /* WiFi 接收器不再提供，但之前畫過的平面圖要打得開 */
+  ok(!!R.byK.rwifi&&!R.search('','').some(c=>c.k==='rwifi')&&!R.search('WiFi 接收器').length&&R.search('電瓶').some(c=>c.k==='rbat')&&R.search('接地').some(c=>c.k==='rgnd'),'WiFi 接收器從家具庫拿掉、舊圖塊還認得；找得到電瓶與接地系統');
+  ok(JSON.stringify(RA.cleanTags({a:'wifi',b:'bat'},['a','b']))==='{"b":"bat"}','以前歸在 WiFi 的照片：變成沒分類，不會不見');
   for(const st of RA.STEPS){if(st.obj)ok(!!R.byK[st.obj],'步驟對應的圖塊存在：'+st.obj);if(st.line)ok(Object.hasOwn(RT.K,st.line),'步驟對應的線存在：'+st.line);
     /* 選單的字要存得進欄位（不會被截斷、不會超出數字範圍），否則選了之後畫面顯示的和存的不一樣 */
     for(const f of st.f){ok(!!RA.F[f.p],'欄位存在：'+f.p);for(const o of f.o){const r=RA.parse(f.p,String(o));ok(!r.err&&String(r.v)===String(o),`選項原樣存進去：${f.p} ${o}`)}}}
@@ -544,18 +550,20 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const e=mk({}),E=RP.build(e,{plan:null,photos:[]});
   ok(E[0].t==='title'&&find(E,'h').map(b=>b.s).join('|')==='一、基本資料|二、安裝位置與作法|三、注意事項','沒填的報告：只有三章、章號連續');
   ok(tbl(E,'項次').rows.length===RA.STEPS.length&&tbl(E,'項次').rows.every(r=>r[2]==='未填'&&r[3]==='—'),'沒填的項目印「未填」、沒照片印「—」');
-  ok(find(E,'photos').length===0&&find(E,'plan').length===0&&find(E,'sign').length===1,'沒照片、沒平面圖就不印那一段，簽名欄都有');
-  ok(find(E,'kv')[0].rows.flat().filter(v=>v==='未填').length===4,'單位、地點、日期、人員印「未填」');
-  ok(RP.missing(e,false).join('、')==='單位、會勘日期、會勘人員、'+RA.STEPS.map(s=>s.n).join('、')+'、平面圖','還沒填的清單');
+  ok(find(E,'photos').length===0&&find(E,'plan').length===0,'沒照片、沒平面圖就不印那一段');
+  ok(find(E,'kv')[0].rows.flat().filter(v=>v==='未填').length===4,'單位、地點、座標、日期印「未填」');
+  ok(RP.missing(e,false).join('、')==='單位、座標、會勘日期、'+RA.STEPS.map(s=>s.n).join('、')+'、平面圖','還沒填的清單');
   /* 填滿 */
-  const x=mk({unit:{br:'甲',grp:'乙',post:'丙'},addr:'測試路 1 號',freqs:'158.725',note:'鑰匙在值班臺',sn:'SN9',psu:{model:'P1',sn:'Q2'},ant:{type:'八木',h:12},sv:{date:'2026-12-22',who:'甲君',host:'桌面',panel:'桌面',ant:'女兒牆',mast:'夾具',floors:4,fh:3.2,feed:'管道間',pwr:'專用插座',gnd:'銅排',wifi:'天花板',note:'第一行\n第二行'}});
+  const x=mk({unit:{br:'甲',grp:'乙',post:'丙'},addr:'測試路 1 號',freqs:'158.725',note:'鑰匙在值班臺',sn:'SN9',psu:{model:'P1',sn:'Q2'},ant:{type:'八木',h:12},geo:{lat:24.5,lng:120.25},sv:{date:'2026-12-22',who:'甲君',host:'桌面',panel:'桌面',ant:'女兒牆',mast:'夾具',floors:4,fh:3.2,feed:'管道間',pwr:'專用插座',gnd:'銅排',bat:'主機旁',note:'第一行\n第二行'}});
   const plan={FW:6400,FD:4900,ext:200,int:120,RH:2800,walls:[],openings:[],labels:[],objs:[],paint:{},wallH:{},routes:RT.clean([{id:'a',k:'feed',via:'tray',upVia:'pvc',pts:[[1000,600],[5000,600]],up:12.8,ext:6,spec:'LMR-400'},{id:'b',k:'pwr',via:'tray',upVia:'none',pts:[[1000,600],[1000,3000]],up:0,ext:0,note:'新增'},{id:'c',k:'lan',via:'none',upVia:'none',pts:[[1000,600]],up:0,ext:0}],null,()=>'n')};
-  const ids=['p1','p2','p3','p4','p5'],ph=RP.photos(ids,{p1:'ant',p3:'host',p4:'host',zz:'host',p5:'亂寫'});
+  const ids=['p1','p2','p3','p4','p5'],ph=RP.photos(ids,{p1:'ant',p3:'host',p4:'host',zz:'host',p5:'亂寫'},{p3:{lat:24.5,lng:120.25}});
   ok(ph.map(p=>p.id).join()==='p3,p4,p1,p2,p5'&&ph.map(p=>p.n).join()==='1,2,3,4,5','照片照清單順序編號，沒分類的排最後、維持原順序');
-  ok(ph[0].cap==='照片 1　主機＋電源供應器'&&ph[4].cap==='照片 5　其他','照片說明');
+  ok(ph[0].cap==='照片 1　主機＋電源供應器'&&ph[4].cap==='照片 5　其他'&&ph[0].geo==='東經120度15分0.0秒　北緯24度30分0.0秒'&&ph[1].geo==='','照片說明與座標');
   const B=RP.build(x,{plan,size:'640 × 490 cm',photos:ph}),T=txt(B);
   ok(find(B,'h').map(b=>b.s.slice(2)).join('|')==='基本資料|安裝位置與作法|會勘備註|平面圖|配線與線槽|材料估算（含一成餘裕）|注意事項','填滿的報告：章節順序');
   ok(!T.includes('158.725')&&!T.includes('鑰匙'),'核定頻率與設備備註不可以出現在報告裡');
+  ok(!/會勘人員|單位代表|簽名|甲君/.test(T),'會勘人員、單位代表、簽名日期不出現在報告裡');
+  ok(find(B,'kv')[0].rows.some(r=>r.length===2&&r[0]==='座標'&&r[1]==='東經120度15分0.0秒　北緯24度30分0.0秒'),'座標自己一列，用度分秒');
   ok(T.includes('須由合格電匠／電機技師依用戶用電設備裝置規則確認')&&txt(E).includes('須由合格電匠／電機技師依用戶用電設備裝置規則確認'),'用電的提醒一定要在');
   const st=tbl(B,'項次').rows;ok(st[0][3]==='1、2'&&st[2][3]==='3'&&st[2][2]==='女兒牆\n固定方式：夾具','清單對到照片編號、天線固定方式');
   ok(st[3][2]==='管道間\n往上 4 層樓、每層 3.2 m，垂直約 12.8 m','饋線帶樓層與垂直長度');
@@ -578,14 +586,45 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(doc)&&doc.includes('甲 乙')&&DX.X('甲\u0007\u0000乙\uffff')==='甲乙'&&doc.includes('&lt;w:p&gt;&amp;amp;')&&doc.includes('A&amp;B &lt;路&gt;'),'控制字元拿掉、使用者的角括號不會變成標籤');
   const used=[...doc.matchAll(/r:(?:embed|id)="(rId\d+)"/g)].map(m=>m[1]),rel=[...by['word/_rels/document.xml.rels'].matchAll(/ Id="(rId\d+)"/g)].map(m=>m[1]);ok(used.length===3&&used.every(r=>rel.includes(r))&&new Set(rel).size===rel.length,'圖片與頁尾的關聯都存在、不重複');
   ok((doc.match(/（這張照片讀不到）/g)||[]).length===4&&doc.includes('照片 2　主機＋電源供應器'),'讀不到的照片：編號留著、註明讀不到');
+  ok((doc.match(/東經120度15分0\.0秒/g)||[]).length===2,'Word：基本資料與有座標的那張照片都印座標');
   ok(P.filter(f=>f.name.startsWith('word/')&&f.name.endsWith('.xml')).every(f=>by['[Content_Types].xml'].includes('/'+f.name+'"'))&&by['[Content_Types].xml'].includes('Extension="jpg" ContentType="image/jpeg"'),'每個檔案都有登記類型');
   ok([...doc.matchAll(/<w:tbl>.*?<\/w:tbl>/gs)].every(m=>[...m[0].matchAll(/<w:gridCol w:w="(\d+)"/g)].reduce((a,c)=>a+ +c[1],0)===9638),'每張表總寬 17 cm');
   const nums=[...doc.matchAll(/<w:numId w:val="(\d+)"/g)].map(m=>+m[1]);ok(Math.max(...nums)===(by['word/numbering.xml'].match(/<w:num /g)||[]).length,'清單編號都有定義');
   {const [a,b]=DX.fit(1600,1200,8.1,6.6);ok(a===Math.round(8.1*360000)&&near(b/a,0.75,0.001),'橫的照片以寬為準');const [c,d]=DX.fit(500,2000,8.1,6.6);ok(d===Math.round(6.6*360000)&&near(c/d,0.25,0.001),'直的照片以高為準');ok(DX.fit(0,0,8,6).every(v=>v>0),'沒有尺寸也有合理大小')}
   /* 圖片檔頭 */
-  {const png=[0x89,0x50,0x4e,0x47,13,10,26,10,0,0,0,13,73,72,68,82,0,0,6,64,0,0,4,176,8];ok(JSON.stringify(DX.imgInfo(Uint8Array.from(png)))==='{"ext":"png","w":1600,"h":1200}','PNG 尺寸');
-    const jpg=[0xff,0xd8,0xff,0xe0,0,4,1,2,0xff,0xff,0xc4,0,3,9,0xff,0xc2,0,17,8,4,176,6,64,3,0,0,0,0];const j=DX.imgInfo(Uint8Array.from(jpg));ok(j&&j.ext==='jpg'&&j.w===1600&&j.h===1200,'JPEG 尺寸（漸進式、有填充位元組、跳過 DHT）');
-    ok(DX.imgInfo(Uint8Array.from([0x52,0x49,0x46,0x46,1,2,3,4,5,6,7,8]))===null&&DX.imgInfo(new Uint8Array(0))===null&&DX.imgInfo(Uint8Array.from([0xff,0xd8,0xff,0xe0,0,0,0,0,0,0,0,0]))===null,'webp、空檔、壞檔回 null，不會卡住')}
+  {const jpg=[0xff,0xd8,0xff,0xe0,0,4,1,2,0xff,0xff,0xc4,0,3,9,0xff,0xc2,0,17,8,4,176,6,64,3,0,0,0,0];ok(JSON.stringify(DX.jpgSize(Uint8Array.from(jpg)))==='{"h":1200,"w":1600}','JPEG 尺寸（漸進式、有填充位元組、跳過 DHT）');
+    ok([[0x89,0x50,0x4e,0x47,13,10,26,10,0,0,0,13],[0x52,0x49,0x46,0x46,1,2,3,4,5,6,7,8],[],[0xff,0xd8,0xff,0xe0,0,0,0,0,0,0,0,0]].every(u=>DX.jpgSize(Uint8Array.from(u))===null),'png、webp、空檔、壞檔回 null，不會卡住')}
+}
+// 照片座標：EXIF、度分秒
+{ const {into,gps:g}=require('./exif.js'),jpg=(le,gps,date)=>Uint8Array.from(into(Buffer.from([0xff,0xd8,0xff,0xd9]),{le,gps,date}));
+  const LA=[[24,1],[35,1],[2010,100]],LN=[[120,1],[41,1],[1230,100]];
+  for(const le of [false,true]){const r=GE.exif(jpg(le,g('N',LA,'E',LN,[47,10])));ok(r.date===true&&near(r.geo.lat,24.588917,1e-6)&&near(r.geo.lng,120.68675,1e-6)&&r.geo.acc===5&&!('src' in r.geo),'EXIF 座標、誤差、拍攝日期（'+(le?'小':'大')+'端序）');
+    ok(GE.text(r.geo)==='東經120度41分12.3秒　北緯24度35分20.1秒','換成度分秒')}
+  ok(GE.text(GE.exif(jpg(true,g('S',LA,'W',LN))).geo)==='西經120度41分12.3秒　南緯24度35分20.1秒','南緯、西經');
+  ok(near(GE.exif(jpg(false,g('N',[[24,1],[3533500,100000],[0,1]],'E',LN))).geo.lat,24.588917,1e-6),'分有小數、秒是 0 的寫法');
+  {const r=GE.exif(jpg(false,null));ok(r.date===true&&!('geo' in r),'拍照時沒開定位：有日期、沒座標');ok(GE.exif(jpg(false,null,'')).date===false,'沒有拍攝日期')}
+  ok([g('N',[[24,1],[35,1],[0,0]],'E',LN),g('N',[[0,1],[0,1],[0,1]],'E',[[0,1],[0,1],[0,1]]),g('N',[[99,1],[0,1],[0,1]],'E',LN),g('N',[[24,1]],'E',LN)].every(q=>{const r=GE.exif(jpg(false,q));return r&&r.date&&!('geo' in r)}),'分母 0、剛好 0,0、超出範圍、格數不對：當成沒有座標');
+  const J=jpg(false,g('N',LA,'E',LN));let bad=0;for(let k=0;k<J.length;k++){try{const r=GE.exif(J.subarray(0,k));if(r&&r.geo&&GE.text(r.geo)!=='東經120度41分12.3秒　北緯24度35分20.1秒')bad++}catch(e){bad++}}ok(bad===0,'檔案在任何地方被切斷都不會出錯，也不會讀出錯的座標');
+  {let n=0;const rnd=RND(7);for(let k=0;k<3000;k++){const u=Uint8Array.from(J);for(let i=0;i<8;i++)u[6+rnd(u.length-6)]=rnd(256);try{const r=GE.exif(u);if(r&&r.geo&&!(Math.abs(r.geo.lat)<=90&&Math.abs(r.geo.lng)<=180))n++}catch(e){n++}}ok(n===0,'亂改內容 3000 次：不出錯、不給出範圍外的座標')}
+  {const pre=Uint8Array.from([...'EEExif'].map(c=>c.charCodeAt(0)).concat([0,0,1,2,3,4,5,6,7,8,9])),u=new Uint8Array(pre.length+J.length+5);u.set(pre,5);u.set(J,5+pre.length);ok(!!GE.exif(u.subarray(5)).geo,'前面有假的 Exif 字樣、從陣列中間開始：照樣找得到')}
+  ok(GE.exif(new Uint8Array(0))===null&&GE.exif(new Uint8Array(5000).fill(69))===null,'空檔、沒有 EXIF 的檔案');
+  /* 度分秒進位與來回換算 */
+  ok(GE.dms(24.9999999).join()==='25,0,0'&&GE.dms(-120.5).join()==='120,30,0'&&GE.dms(24.99998).join()==='24,59,59.9','四捨五入會進位，不會出現 60 秒');
+  {let n=0;for(let i=0;i<2000;i++){const v=i*0.0607131%180,[d,m,s]=GE.dms(v),r=GE.fromDMS([String(d),String(m),String(s)],'lng');if(m>59||s>=60||r.err||Math.abs(r.v-v)>0.05001/3600+1e-6)n++}ok(n===0,'度分秒來回換算誤差在 0.05 秒內')}
+  const D=(a,k)=>GE.fromDMS(a,k||'lng');
+  ok(near(D(['１２０','41','12.3']).v,120.68675,1e-6)&&D(['120','','']).v===120&&D(['24.588917','',''],'lat').v===24.588917&&D(['180','0','0']).v===180,'三格換成小數度（全形數字、只填度、直接貼小數度）');
+  ok(D(['','','']).v===null&&!('v' in D(['','41',''])) && !D(['','41','']).err,'三格都空＝清掉；度還沒填＝先不算、不跳錯誤');
+  ok([['120','60','0'],['120','0','60'],['120','-1','0'],['181','0','0'],['180','0','1'],['-1','0','0'],['a','0','0']].every(a=>!!D(a).err)&&!!D(['91','0','0'],'lat').err,'超出範圍、不是數字要說明');
+  /* 清洗 */
+  ok([null,'x',{},{lat:'24',lng:120},{lat:NaN,lng:120},{lat:91,lng:0},{lat:0,lng:0},{lat:0.0000001,lng:0}].every(v=>GE.clean(v)===null),'壞的座標不收');
+  ok(JSON.stringify(GE.clean({lat:24.1234567,lng:120.1,acc:-1,src:'<b>',x:1}))==='{"lat":24.123457,"lng":120.1}'&&JSON.stringify(GE.clean({lat:1,lng:2,acc:4.2,src:'g'}))==='{"lat":1,"lng":2,"acc":5,"src":"g"}','只留認得的欄位');
+  ok(JSON.stringify(GE.cleanMap({a:{lat:1,lng:2},b:{lat:1,lng:2},c:1},['a','c','constructor']))==='{"a":{"lat":1,"lng":2}}'&&JSON.stringify(GE.cleanMap('x',['a']))==='{}','照片座標：只留還在的照片');
+  ok(GE.good({lat:1,lng:2})&&GE.good({lat:1,lng:2,acc:100})&&!GE.good({lat:1,lng:2,acc:101})&&!GE.good(null),'誤差超過 100 m 不自動填');
+  ok(GE.text(null)===''&&GE.text({lat:null,lng:120})===''&&GE.text(RA.blank('q').geo)==='','缺一個就不算有座標');
+  /* 設備座標：清洗、複製 */
+  {const s=RA.cleanStation({geo:{lat:24.5,lng:120.25}},'v');ok(s.geo.lat===24.5&&s.geo.lng===120.25&&RA.cleanStation({geo:{lat:'x',lng:999}},'v').geo.lat===null&&RA.cleanStation({geo:{lat:'x',lng:999}},'v').geo.lng===null&&RA.cleanStation({geo:5},'v').geo.lat===null,'設備座標：壞的變空白');
+    ok(GE.text(RA.copyStation(s,'w','B','t').geo)===''&&GE.text(s.geo)!=='','複製設備：座標不帶過去，原本的不變')}
+  {let n=0;const uid=()=>'n'+(++n),pr={id:'p',photos:['a','b'],pg:{a:{lat:1,lng:2},b:{lat:3,lng:4}},items:[]},q=PJ.copy(pr,{uid,photos:new Map([['a','A']])});ok(JSON.stringify(q.pg)==='{"A":{"lat":1,"lng":2}}'&&!!pr.pg.b,'複製案場：照片座標換成新照片的 id')}
 }
 // 圖上文字避讓
 { ok(near(TG.inLen({x0:0,y0:0,x1:10,y1:10},[-5,5],[15,5]),10)&&TG.inLen({x0:0,y0:0,x1:10,y1:10},[-5,20],[15,20])===0&&near(TG.inLen({x0:0,y0:0,x1:10,y1:10},[2,2],[5,6]),5),'線段落在框內的長度');
@@ -597,4 +636,27 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const r=[[0,0],[3000,0],[3000,800]],c=TG.along(r,900,180,60);ok(c.length>0&&c.every(v=>v.every(Number.isFinite))&&TG.along([[5,5],[5,5]],10,10,1).length===0,'線標籤的候選位置（重複點不會出錯）');
   ok(TG.place([{w:10,h:10,c:[]}],{rects:[],segs:[]})[0]===null,'沒有候選位置回 null');
 }
-console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0);
+// 備份檔分段讀取：結果要和一次 JSON.parse 完全一樣，不管切在哪裡
+(async()=>{
+  const {isDeepStrictEqual:same}=require('util');
+  const J={app:'mw-measure',v:3,s:'引號" 反斜線\\ 結尾\\',projects:[{id:'p',photos:['a'],note:'}{][,:"\\'}],photos:{a:'data:image/jpeg;base64,'+'A/+'.repeat(120),'b"\\':'x\\\\"',c:''},edits:{a:{v:1,m:[{s:'\\"}'},[1,[2]]]}},settings:{logo:null,n:-1.5e3,t:true,e:{},f:[]}};
+  const run=async(t,cut)=>{const o={};let i=0;await BK.read(async()=>{if(i>=t.length)return null;const n=cut(),r=t.slice(i,i+n);i+=n;return r},async(sec,k,raw)=>{await null;if(sec)(o[sec]=o[sec]||{})[k]=JSON.parse(raw);else o[k]=JSON.parse(raw)});return o};
+  const T=[JSON.stringify(J),JSON.stringify(J,null,2),'\ufeff'+JSON.stringify({...J,photos:undefined,edits:undefined,at:'x',photos2:1})];let bad=0;const rnd=RND(3);
+  for(const t of T){const want=JSON.parse(t.replace(/^\ufeff/,''));for(const c of [1,2,3,7,64,1e6])if(!same(await run(t,()=>c),want))bad++;for(let k=0;k<60;k++)if(!same(await run(t,()=>1+rnd(40)),want))bad++}
+  ok(bad===0,'備份分段讀：切成任何大小，結果都和整份解析一樣');
+  /* 舊格式：照片寫在設定前面；photos 不是物件的怪檔案當成一般欄位 */
+  ok(same(await run('{"photos":{"a":"1"},"app":"mw-measure","projects":[]}',()=>5),{photos:{a:'1'},app:'mw-measure',projects:[]})&&same(await run('{"photos":null,"edits":[1,{"x":2}]}',()=>4),{photos:null,edits:[1,{x:2}]})&&same(await run('{"photos":{}}',()=>3),{}),'舊格式的欄位順序、空的照片段');
+  let miss=0;for(const t of T.slice(0,2))for(let k=0;k<t.length;k+=k<t.length-30?11:1){try{await run(t.slice(0,k),()=>17);miss++}catch(e){}}ok(miss===0,'傳到一半斷掉的檔案一定會報錯，不會當成完整的');
+  let j=0;for(const t of ['','[]','abc','{"a" 1}','{a:1}'])try{await run(t,()=>9)}catch(e){j++}ok(j===5,'不是備份檔：報錯');
+  /* PDF 報告換頁：用假的畫布只記「在哪裡寫了什麼字」，掃一千種長短組合。標題、表頭不可以落單在頁尾，字不可以超出版面 */
+  {const a=html.indexOf('async function repPDF('),b=html.indexOf('async function stReport()',a);ok(a>0&&b>a,'找得到 PDF 報告的排版函式');let cur=[],pages=[];
+    const cx=()=>({font:'',measureText(t){let w=0;for(const c of String(t))w+=c.charCodeAt(0)>255?21:11.5;return {width:w}},fillText(t,x,y){cur.push([String(t),y])},drawImage(){cur.push(['圖',0])},fillRect(){},strokeRect(){}});
+    const env={PW:1240,PH:1754,INK:'',MUTED:'',CF:()=>'',busy(){},document:{createElement:()=>({getContext:cx})},lines:(g,t,w)=>String(t).split('\n').flatMap(p=>{const o=[];let l='';for(const c of p){if(g.measureText(l+c).width>w){o.push(l);l=c}else l+=c}return [...o,l]}),
+      repPlan:async()=>({width:1700,height:1300}),repPhoto:async()=>({u:'',w:4,h:3}),newPage:()=>{pages.push(cur=[]);return [{toDataURL:()=>''},cx()]},window:{jspdf:{jsPDF:function(){return {setProperties(){},addPage(){},addImage(){},output:()=>0}}}}};
+    const pdf=new Function(...Object.keys(env),html.slice(a,b)+';return repPDF')(...Object.values(env)),rnd=RND(5),rep=(n,f)=>Array.from({length:n},f),E={h:0,hd:0,out:0,none:0};
+    for(let t=0;t<1000;t++){const bl=[{t:'title',s:'題'}];rep(1+rnd(5),()=>{bl.push({t:'h',s:'標題'});const k=rnd(5);if(k===0)bl.push({t:'p',s:'段'.repeat(1+rnd(600))});else if(k===1)bl.push({t:'list',items:rep(1+rnd(9),()=>'項'.repeat(1+rnd(90)))});else if(k===2)bl.push({t:'plan'});
+        else bl.push({t:'table',w:[20,20,20,40],al:'llrl',head:['甲','乙','丙','表頭'],rows:rep(1+rnd(24),()=>['a','b','c',rep(1+rnd(rnd(5)?4:70),()=>'字').join('\n')])})});if(rnd(3)===0)bl.push({t:'photos',s:'附件',items:rep(1+rnd(9),(_,i)=>({id:i,cap:'照片',geo:rnd(2)?'東經':''}))});
+      pages=[];await pdf({code:'x'},bl,{},[],'頁尾');for(const p of pages){const q=p.filter(v=>!v[0].startsWith('頁尾')),z=q[q.length-1];if(!z)E.none++;else if(z[0]==='標題')E.h++;else if(z[0]==='表頭')E.hd++;if(q.some(v=>v[1]>1616))E.out++}}
+    ok(!E.h&&!E.hd&&!E.out&&!E.none,`PDF 換頁：標題落單 ${E.h}、表頭落單 ${E.hd}、超出版面 ${E.out}、空白頁 ${E.none}`)}
+  console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0)
+})();
