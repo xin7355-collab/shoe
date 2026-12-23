@@ -68,8 +68,11 @@
 - 部署在哪：GitHub Pages（`.github/workflows/pages.yml`，推 main 自動發佈到 gh-pages 分支；根目錄＝丈量大師，`radio/`＝無線電大師，兩個都要確認是新版）；同一份 HTML 也發佈為 Claude Artifact（在 Artifact 裡才有 AI 與 downloads 能力）。
 - 特別注意：
   - IndexedDB 名稱 `mw-measure` 與備份檔 `app:"mw-measure"` 不可改，否則使用者舊資料／舊備份讀不到。無線電大師的是 `mw-radio`（程式裡用 `DBN`），一樣不可改。
-  - 無線電大師（v21 獨立）：同一份 `index.html` 由 `tools/build-radio.js` 換名稱、顏色、圖示，接上 `radio/radio.css` 與 `radio/*.js`；成品不進 git。程式用 `RAPP` 分兩邊，新功能（車裝臺、站臺）只寫在 `radio/*.js`，丈量大師和它的 Artifact 不會有。要換的字必須剛好出現一次，改 `<title>`、`<meta>`、插入點（`@@RADIO-CSS`、`@@RADIO-APP`）時工具會報錯。
+  - 無線電大師（v21 獨立）：同一份 `index.html` 由 `tools/build-radio.js` 換名稱、顏色、圖示，接上 `radio/radio.css` 與 `radio/*.js`；成品不進 git。程式用 `RAPP` 分兩邊，新功能（車裝臺、站臺）只寫在 `radio/*.js`（`tools/build-radio.js` 的 `MODS` 決定順序），丈量大師和它的 Artifact 不會有。要換的字必須剛好出現一次，改 `<title>`、`<meta>`、插入點（`@@RADIO-CSS`、`@@RADIO-APP`）時工具會報錯。
     - 設備種類用登記的：純邏輯 `RADIO.addKind`（清單、欄位規格、清洗），畫面 `addUI`（分頁、提示、報告），按鈕 `ACT[data-act]`、欄位 `FLD`。清單代號 `k` 也是照片分類代號，各種類之間不可重複。`hide`＝記在哪個設定裡，連點標題 5 下才出現。認不得的種類（`RADIO.known` 為假）讀檔時跳過、不可存回去。
+    - `addUI` 的掛鉤（沒給就用固定臺的作法）：`tabs`／`page`／`next`（分頁）、`head`／`lead`／`top`／`note`／`hint`（清單上的字與建議值；有 `hint` 就多一顆「✓ 確認」）、`peers`（自己打過的選項從哪幾臺抓）、`picked`（選完要整張清單一起換時回傳 true）、`geo:false`（照片不記座標）、`dock`（底下的操作列）、`nud`＝`{step,live,end}`（方向鍵；`step` 有動到要回傳 true，按住才會繼續走）、`report`。
+    - 車裝臺（v22）在 `radio/car.js`：純邏輯 `CAR`（車種 `T`、`plan` 建議、`cables` 線長、`warns`、`retype`、`move`、`report`），畫面 `bCar`。**位置的名稱就是存檔內容**，只能新增、不可以改名。座標：車頭朝上、x 往副駕駛側為正、mm，z 是離地高（m）。主機、天線的順序是使用者訂的（selftest 會檢查）。建議值不存檔，按了確認才存進 `x.car`；`car.pos`＝方向鍵移動的距離。
+    - 兩種以上設備共用的圖紙、說明文字排列、操作列、PNG／DXF 匯出放 `radio/kit.js`（`KIT` 純邏輯、`kCan`、`kPNG`…）。報告裡的圖用 `figs`＋區塊 `{t:'plan',k,h}`（`h`＝最高幾公分，Word 與 PDF 共用）。
     - 會勘案場的內容（照片、平面圖、標註）改了一定要走 `save()`，裡面的 `svTouch` 會把設備的修改時間一起更新，匯入時才分得出哪邊比較新。搬家與匯入的規則在純邏輯 `RIN`：手機上多出來的照片一律留著。
     - 兩個 App 在同一個網域：`sw.js` 的 `PRE` 讓各自只清自己的快取，丈量大師的 SW 不可以接手 `radio/` 底下的請求。
   - 所有 `innerHTML` 樣板裡的使用者資料一律 `esc()`；匯入的備份檔視為不可信（id 由 `safeId()` 過濾、logo 只收 data:image）。
@@ -96,6 +99,6 @@
   - 照片編輯（v13）：`photo:<id>` 永遠是畫好的成品（PDF、縮圖、備份、舊版都只讀它），`pe:<id>`＝`{src 原圖, W, H, m 標註}`，標註清空就刪掉 `pe:`。照片存長邊 2048；`photoCache` 只放縮圖（整張照片放進格子會把低記憶體手機撐爆），要原圖一律從 `store` 讀。刪照片時 `photo:` 和 `pe:` 兩個 key 都要刪（案場照片用 `dropPhotos`，沒有清單的用 `delPhoto`）；備份多一段 `edits`。純邏輯 `MARK`、案場複製 `PROJ` 在 PURE 區塊最後，標註物件不可變（改就換新的，復原只記參照）。畫布上要擋掉瀏覽器手勢（`touchstart` preventDefault），否則剛拖完馬上點按鈕會被吃掉。編輯器的畫布直接開成螢幕實際像素、縮放平移都重畫（`peFit`／`pePaint`），**不可改回 CSS transform 縮放**：iPhone 的 WebKit 會把那種畫布降成一倍解析度，整張照片糊掉（v17 以前的問題，Chromium 重現不出來，要用 WebKit 測）。
   - 備份匯入走純邏輯 `BKP.read`（分段讀、一次只有一張照片在記憶體），先整份檢查一遍再寫入；不可改回整份 `JSON.parse`，照片多時 iPhone 會當掉。
   - 刪檔案用 `ask2`（確認兩次、不打字）；刪一個項目一律走 `dropItem(p,it)`（清單和效果圖同一個交易，存不進去會還原）；剛跳出來的視窗用 `settle` 擋 0.45 秒點擊，測試要先等一下再點。
-  - 瀏覽器測試 `node tests/e2e.js`（自帶伺服器、可切換新舊版 HTML 測退版）；改了資料層或備份就要跑；`ONLY=1,2`／`3,5`／`6`／`7`／`8`／`9`／`10`／`11`／`12` 可分九個程序同時跑（固定臺的段落在無線電大師上跑；11＝用真正的 v20 建資料再搬家，12＝兩個 App 的離線快取）。系統沒設 UTF-8 語系時 Chromium 會把中文下載檔名變成 "download"，測試已在啟動時補 `LANG`。
+  - 瀏覽器測試 `node tests/e2e.js`（自帶伺服器、可切換新舊版 HTML 測退版）；改了資料層或備份就要跑；`ONLY=1,2`／`3,5`／`6`／`7`／`8`／`9`／`10`／`11`／`12`／`13` 可分十個程序同時跑（固定臺的段落在無線電大師上跑；11＝用真正的 v20 建資料再搬家，12＝兩個 App 的離線快取，13＝車裝臺）。系統沒設 UTF-8 語系時 Chromium 會把中文下載檔名變成 "download"，測試已在啟動時補 `LANG`。
   - `<details>` 裡的元素要靠 `details>*{box-sizing:border-box}`：details 內容經過瀏覽器內部 slot，吃不到 `*{box-sizing:inherit}`。
   - 測試：`python3 -m http.server` + Playwright（Chromium 在 /opt/pw-browsers）；測 3D 時要 `serviceWorkers:'block'`，否則 SW 會繞過 route 攔截。主程式包在 IIFE 裡，測試要讀資料就從 IndexedDB `mw-measure` 的 `kv/projects` 讀（存檔有 350ms 延遲）；`pg.click` 會自動捲動頁面，點 3D／2D 畫布前要重新量位置。

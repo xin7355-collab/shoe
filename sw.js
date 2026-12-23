@@ -2,7 +2,7 @@
  * - 自家檔案（index.html 等）：網路優先，失敗才用快取 → 有網路時永遠拿到最新版。
  * - CDN 函式庫（jsPDF、three.js、字型）：快取優先 → 下載一次後離線可用。
  * 改版時把 VERSION +1，舊快取會在 activate 時清掉。 */
-const VERSION = 'v21';
+const VERSION = 'v22';
 /* 無線電大師（./radio/）和這裡同一個網域，快取是共用的：各自用不同的字首，只清自己的（tools/build-radio.js 會換掉這一行） */
 const PRE = '';
 const CORE = `${PRE}core-${VERSION}`;

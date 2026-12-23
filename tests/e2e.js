@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除。
+/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺。
  * 用法：node tests/e2e.js
  *   需要 playwright（require('playwright') 找得到）與 Chromium；git 找得到 v8（49ce210）時才跑退版測試。
  *   環境變數：JSPDF=jspdf.umd.min.js 的本機路徑（沒給就跳過 PDF 測試，因為 CDN 可能連不到）
@@ -584,6 +584,48 @@ async function main(){
     ver='v999';await p1.goto(U);await p1.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration('/');await r.update();for(let i=0;i<100&&!(await caches.keys()).every(k=>!/^core-/.test(k)||k==='core-v999');i++)await new Promise(d=>setTimeout(d,50))});
     {const k=(await keys()).split(',');ok(k.includes('core-v999')&&!k.includes('core-'+V)&&k.includes('radio-core-'+V),'丈量大師更新後只清自己的舊快取：'+k.join())}
     await ctx.close();await down()}
+
+  // ===== 13. 車裝臺（無線電大師）：選車種、建議位置、平面圖方向鍵、照片、報告與圖檔、備份 =====
+  if(want(13)){const ctx=await newCtx(browser);let pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);
+    const st=async(g=pg)=>{await sleep(450);return Object.values(await kv(g,'radio:st:')).filter(x=>x.kind==='car').sort((a,b)=>a.code.localeCompare(b.code))},hint=k=>pg.$eval(`[data-svs="car.${k}"]`,e=>e.options[e.selectedIndex].text),svg=()=>pg.$eval('#carcan svg',e=>e.outerHTML);
+    await pg.click('[data-act="homeMode"][data-m="car"]');ok(await pg.isVisible('text=還沒有車裝臺'),'車裝臺分頁');await pg.click('[data-act="newStation"]');ok((await st())[0].code==='APX6500-V001'&&await pg.isVisible('[data-kd="type"]'),'新增車裝臺：先看車輛資料，自動編號');
+    /* 沒選車種就到架設位置：看圖選 */
+    await stTab(pg,'sv');ok(await pg.$$eval('[data-act="carType"] svg',e=>e.length)===5,'沒選車種：看圖選五種車');await pg.click('[data-act="carType"][data-v="sedan"]');await pg.waitForSelector('#svrows');
+    ok(await hint('host')==='建議：副駕駛座下面'&&await hint('ant')==='建議：後車廂右側（夾式）','轎車的建議：主機在副駕駛座下，天線夾後車廂右側');
+    await pg.selectOption('[data-svs="car.host"]','駕駛座下面');ok(await hint('ant')==='建議：後車廂左側（夾式）'&&(await st())[0].car.host==='駕駛座下面','主機改到駕駛座下，天線的建議跟著換到左側');
+    await pg.selectOption('[data-svs="car.host"]','副駕駛座下面');await pg.click('[data-svr="cpanel"] [data-act="svHint"]');ok((await st())[0].car.panel==='中控臺下方','單獨一項按「確認」');
+    await pg.click('[data-act="carAll"]');{const x=(await st())[0];ok(x.car.ant==='後車廂右側（夾式）'&&x.car.pwr==='直接接電瓶'&&/架設位置 6\/6/.test(await pg.innerText('.tabs'))&&!(await pg.$('[data-act="carAll"]')),'全部照建議：六項都完成')}
+    /* 自己打的位置：打字時不重畫，接著點別的不會落空 */
+    await pg.selectOption('[data-svs="car.gps"]','__own');await pg.fill('[data-rs="car.gps"]','車頂天窗旁');await pg.selectOption('[data-svs="car.wifi"]','中央扶手旁');{const x=(await st())[0];ok(x.car.gps==='車頂天窗旁'&&x.car.wifi==='中央扶手旁','自己打的位置有存到，接著選別項也有存到')}
+    /* 照片掛在項目下面；車子的照片不記座標 */
+    {const b=Buffer.from(await pg.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=400;const x=c.getContext('2d');x.fillStyle='#888';x.fillRect(0,0,600,400);return c.toDataURL('image/jpeg',.9).split(',')[1]}),'base64');
+      await pg.setInputFiles('[data-stph="cant"]',{name:'a.jpg',mimeType:'image/jpeg',buffer:EX.into(b,{gps:EX.gps('N',[[24,1],[30,1],[0,1]],'E',[[120,1],[30,1],[0,1]])})})}await pg.waitForSelector('[data-svr="cant"] img[src^="data:image"]');{await sleep(450);const D=await kv(pg),p=D.projects.find(p=>p.radio);ok(Object.values(p.pt).join()==='cant'&&!Object.keys(p.pg||{}).length&&!(await pg.isVisible('text=北緯')),'天線的照片放在天線那一項；不記座標')}
+    await pg.click('[data-svr="cant"] [data-act="stPhoto"]');await peReady(pg);ok(!(await pg.$('.pe [data-e="geo"]')),'照片編輯器打得開，沒有座標按鈕');await pg.click('.pe [data-e="cancel"]');await pg.waitForSelector('.pe',{state:'detached'});
+    /* 一次加兩張、打勾分到 GPS：分類頁列的是車裝臺的項目 */
+    await pg.setInputFiles('[data-stph="*"]',[1,2].map(i=>({name:`b${i}.png`,mimeType:'image/png',buffer:photoPNG(80,60)})));await pg.waitForSelector('.tick .ph');for(const i of [0,1])await pg.click(`.tick .ph >> nth=${i}`);const sorts=await pg.$$eval('[data-so="to"] option',e=>e.map(o=>o.value).filter(Boolean));await pg.selectOption('[data-so="to"]','cgps');
+    {await sleep(450);const p=(await kv(pg)).projects.find(p=>p.radio);ok(['chost','cpanel','cant','cgps','cwifi','cpwr'].every(k=>sorts.includes(k))&&!sorts.includes('host')&&Object.values(p.pt).sort().join()==='cant,cgps,cgps','一次加多張：打勾分到 GPS，選單只有車裝臺的項目：'+sorts)}await pg.click('.back');
+    /* 平面圖：點圖選設備、方向鍵點一下／按住、放回、從選單換位置 */
+    await stTab(pg,'plan');ok(await pg.isVisible('.dock [data-kd="f"]')&&/自己打的位置/.test(await pg.innerText('main')),'平面圖：底下有操作列；自己打的位置會提醒要移');
+    await pg.$eval('#carcan [data-obj="ant"]',e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true})));ok(await pg.$eval('[data-kd="f"]',e=>e.value)==='ant'&&/無線電天線/.test(await pg.innerText('main .stack')),'點圖上的天線就選到天線');
+    const s0=await svg();await pg.click('[data-nud="-1,0"]');ok((await st())[0].car.pos.ant.join()==='-50,0'&&await svg()!==s0,'點一下方向鍵：移 5 公分，圖跟著變');
+    {const b=await pg.locator('[data-nud="0,-1"]').boundingBox();await pg.mouse.move(b.x+9,b.y+9);await pg.mouse.down();await sleep(1000);await pg.mouse.up();const y=(await st())[0].car.pos.ant[1];ok(y<=-200&&y>=-900,'按住方向鍵會一直走：'+y);const k=await pg.locator('[data-nud="0,1"]');await k.click();await k.click();await k.click();ok((await st())[0].car.pos.ant[1]===y+150,'連續快點三下，三下都有算')}
+    await pg.click('[data-act="carHome"]');ok(!(await st())[0].car.pos.ant&&await pg.isDisabled('[data-act="carHome"]'),'放回原位');await pg.selectOption('[data-kd="at"]','車頂中間（吸盤式）');ok((await st())[0].car.ant==='車頂中間（吸盤式）'&&/鐵的才吸得住/.test(await pg.innerText('main')),'在平面圖換位置，說明跟著換');
+    await pg.selectOption('[data-kd="f"]','panel');await pg.selectOption('[data-kd="at"]','__own');ok(await pg.evaluate(()=>document.activeElement.dataset.rs)==='car.panel','選「自己打」：跳到架設位置，游標已經在欄位裡');await pg.keyboard.type('排檔桿前面');await stTab(pg,'info');ok((await st())[0].car.panel==='排檔桿前面','打完直接換分頁也有存到');
+    /* 車輛資料、尺寸 */
+    await setField(pg,'[data-rs="car.plate"]','abc-1234');await pg.click('summary:has-text("實車尺寸")');await setField(pg,'[data-rs="car.L"]','4800');await setField(pg,'[data-rs="car.W"]','12');{const x=(await st())[0];ok(x.car.L===4800&&x.car.W===null,'車長有存；不合理的車寬不收')}
+    /* 匯出：圖片、CAD、Word、PDF */
+    await stTab(pg,'plan');{const a=await download(pg,()=>pg.click('[data-act="carPNG"]')),w=a.buf.readUInt32BE(16);ok(/APX6500-V001_.*車子平面圖\.png$/.test(a.name)&&w>=1900,'平面圖存成圖片，寬 '+w);const c=await download(pg,()=>pg.click('[data-act="carDXF"]')),t=c.buf.toString();ok(/\.dxf$/.test(c.name)&&['T-COMM-ANTN','E-POWR-CIRC','Q-VHCL-BODY'].every(l=>t.includes(l))&&!/\nHIT\n/.test(t),'匯出 CAD：設備、線、車身分圖層')}
+    const rep=async k=>download(pg,async()=>{await pg.click('[data-act="stReport"]');await pg.click(`.sheet [data-r="${k}"]`)});{const w=await rep('docx'),t=w.buf.toString();ok(/架設報告\.docx$/.test(w.name)&&t.includes('無線電車裝臺架設報告')&&t.includes('車頂中間（吸盤式）')&&t.includes('abc-1234')&&t.includes('word/media/image1'),'架設報告 Word');if(JSPDF){const p=await rep('pdf');ok(p.buf.slice(0,5).toString()==='%PDF-'&&p.buf.length>1e5,'架設報告 PDF')}else skip('沒有 jsPDF，不測架設報告 PDF')}
+    /* 換車種：新車沒有的位置要重選 */
+    await stTab(pg,'info');await pg.selectOption('[data-kd="type"]','truck');await sleep(100);ok(/位置要重選/.test(await toast(pg))&&!(await st())[0].car.host&&(await st())[0].car.panel==='排檔桿前面','換成卡旺：主機要重選，自己打的留著：'+await toast(pg));
+    await stTab(pg,'sv');ok(await hint('host')==='建議：座椅後面（副駕駛側）'&&/引擎多半在副駕駛座下面/.test(await pg.innerText('[data-svr="chost"]')),'卡旺：建議放座椅後面，並說明原因');
+    /* 複製、備份單一臺、另一支手機匯入、刪除 */
+    await stTab(pg,'info');await pg.click('[data-act="stCopy"]');await sleep(480);await pg.click('.sheet [data-r="1"]');await sleep(300);{const L=await st();ok(L.length===2&&L[1].code==='APX6500-V002'&&L[1].car.plate===''&&L[1].car.type==='truck','複製一臺：編號接下去、車牌留空')}
+    await pg.click('[data-act="home"]');await pg.click('[data-act="openStation"]:has-text("APX6500-V001")');const one=await download(pg,()=>pg.click('[data-act="stBackup"]')),c2=await newCtx(browser),g=await open(c2,URLR);await g.setInputFiles('#importIn',{name:'b.json',mimeType:'application/json',buffer:one.buf});await g.waitForFunction(()=>/新增 1/.test(document.querySelector('#toast').textContent));
+    {const [a]=await st(g),b=(await st())[0];ok(JSON.stringify(a.car)===JSON.stringify(b.car)&&(await kv(g,'photo:'))&&Object.keys(await kv(g,'photo:')).length===3,'另一支手機匯入：車種、位置、照片都一樣');await c2.close()}
+    await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(500);{const D=await kv(pg);ok(Object.keys(D).filter(k=>k.startsWith('radio:st:')).length===1&&D.projects.length===1&&Object.keys(D).filter(k=>k.startsWith('photo:')).sort().join()===D.projects[0].photos.map(i=>'photo:'+i).sort().join()&&D.projects[0].photos.length===3,'刪除：只刪這一臺和它的照片')}
+    /* 丈量大師沒有車裝臺的程式：收到檔案也不會壞 */
+    pg=await open(ctx,URL0);ok(!(await pg.content()).includes('車裝臺架設報告'),'丈量大師裡沒有車裝臺');await ctx.close()}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
   await browser.close();server.close();

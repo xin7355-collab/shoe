@@ -737,6 +737,51 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const mf=JSON.parse(o['manifest.webmanifest']);ok(mf.name==='無線電大師'&&mf.icons.every(i=>o[i.src.replace('./','')]),'圖示檔都在');
   let e='';try{new Function(h.match(/<script>([\s\S]*)<\/script>/)[1])}catch(x){e=x.message}ok(!e,'接上去之後語法正確：'+e);
   ok(html.includes('<html lang="zh-Hant">')&&Object.keys(RA.KIND).join()==='fixed','丈量大師本身只有固定臺：'+Object.keys(RA.KIND))}
+// ===== 無線電大師自己的純邏輯（radio/*.js 的 @@PURE 區塊接在主程式後面執行；另外一份，不會動到上面的 RADIO） =====
+const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSync(path.join(__dirname,'..','radio',f),'utf8'),q=t.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
+  ok(q&&!/\b(document|window|view)\b[.[]/.test(q[1]),f+'：有純邏輯區塊，而且不碰畫面');return q[1]}).join('\n')+'\nreturn {RADIO,REPORT,DOCX,KIT,CAR}')();
+{const {RADIO:Q,REPORT:P,DOCX:D,KIT:K,CAR:C}=radPure(['kit.js','car.js']),now='2026-12-23T00:00:00.000Z',car=(t,o={})=>{const x=Q.blank('c1',now,'car');Object.assign(x.car,{type:t},o);return x},TY=Object.keys(C.T);
+  /* 圖旁邊的說明：放得下的時候，一定不重疊、不超出 */
+  {const rnd=RND(11);let bad=0;for(let t=0;t<800;t++){const L=Array.from({length:1+rnd(7)},()=>({y:rnd(4000),h:100+rnd(400)})),need=L.reduce((a,q)=>a+q.h+60,0),y1=need+rnd(3000),A=K.stack(L,0,y1,60);
+      if(A.some((q,i)=>q.t<-1e-6||q.t+q.h>y1+1e-6||(i&&q.t<A[i-1].t+A[i-1].h+60-1e-6)||(i&&q.y<A[i-1].y)))bad++}ok(!bad,'圖旁的說明不重疊、不超出、順序和設備一樣：'+bad)}
+  ok(K.wrap('後車廂右側（夾式）',9).join('|')==='後車廂右側|（夾式）'&&K.wrap('中控臺下方',9).join('|')==='中控臺下方'&&K.wrap('一二三四五六七八九十',9).join('|')==='一二三四五六七八九|十'&&K.wrap('字'.repeat(40),9).length===3&&/…$/.test(K.wrap('字'.repeat(40),9)[2]),'位置名稱斷行');
+  ok(Q.KIND.car&&Q.stepsOf({kind:'car'}).map(s=>s.k).join()==='chost,cpanel,cant,cgps,cwifi,cpwr'&&Object.keys(Q.KIND).join()==='fixed,car','車裝臺登記好了：六個架設項目');
+  ok(TY.map(t=>C.T[t].n).join('、')==='轎車、休旅車、皮卡、貨車（卡旺）、廂型車','車種');
+  /* 位置名稱就是存檔內容：同一項不可重複、存得進 40 個字、每一個都在車上、每一個都有說明 */
+  for(const t of TY){const T=C.T[t],x=car(t),HW=T.W/2+170;for(const d of C.DEV){const L=C.opts(x,d.f);ok(L.length>=2&&new Set(L).size===L.length&&L.every(n=>n.length<=40&&!/#|undefined/.test(n)&&Q.parse('car.'+d.f,n).v===n),`${T.n}・${d.n}：位置不重複、存得進欄位`);
+      for(const n of L){x.car[d.f]=n;const p=C.plan(x).P[d.f];ok(p.ok&&!p.own&&Math.abs(p.x)<=HW&&p.y>=0&&p.y<=T.L&&p.z>0&&p.z<2.3&&C.tip(x,d.f).length>10,`${T.n}・${n}：在車上、有說明`)}x.car[d.f]=''}
+    const S=C.shape(t),xs=S.o.flatMap(q=>q.pts).flat();ok(xs.every(Number.isFinite)&&S.o.length>12&&S.o.every(q=>q.pts.every(([a,b])=>Math.abs(a)<=T.W/2+200&&b>=-5&&b<=T.L+5)),T.n+'：車身線條都在範圍內')}
+  /* 使用者訂的順序：主機＝副駕駛座下 → 駕駛座下 → 後車廂；天線＝夾後車廂（和主機同側）→ 吸盤 → 引擎蓋 */
+  for(const t of ['sedan','suv','van'])ok(/^副駕駛座下面,駕駛座下面,後車廂右側,後車廂左側/.test(C.opts(car(t),'host').join()),C.T[t].n+'：主機的優先順序');
+  ok(/^副駕駛座下面,駕駛座下面,後座/.test(C.opts(car('pickup'),'host').join())&&C.plan(car('truck')).S.host==='座椅後面（副駕駛側）'&&C.opts(car('truck'),'host').includes('副駕駛座下面')&&/引擎/.test(C.tip(car('truck'),'host')),'皮卡沒有後車廂改放後座；卡旺引擎在副駕駛座下，建議放座椅後面，但還是選得到');
+  for(const t of TY)for(const h of C.T[t].host){const x=car(t,{host:h[0]}),L=C.opts(x,'ant'),kind=n=>/引擎蓋|支架/.test(n)?2:/吸盤/.test(n)?1:0,ks=L.map(kind),side=Math.sign(h[1])||1,y=C.plan(x);ok(ks.every((k,i)=>!i||k>=ks[i-1])&&Math.sign(y.P.ant.x)===side&&(h[1]?L[0].includes(side>0?'右':'左'):true),`${C.T[t].n}・主機在${h[0]}：天線先夾後面同一側，再吸盤，再引擎蓋`)}
+  /* 不管主機、天線放哪裡，GPS 與 WiFi 的建議位置都離天線 1 m 以上，也不會疊在主機上。只有廂型車主機放後車廂會超過面板線 5 m */
+  {let n=0,far=[];for(const t of TY)for(const h of C.T[t].host)for(const a of C.opts(car(t,{host:h[0]}),'ant')){const x=car(t,{host:h[0],ant:a}),y=C.plan(x),w=C.warns(x);n++;ok(C.dist(y.P.gps,y.P.ant)>=1&&C.dist(y.P.wifi,y.P.ant)>=1&&C.dist(y.P.wifi,y.P.host)>=.3,`${C.T[t].n}・${h[0]}・${a}：GPS、WiFi 離天線 1 m 以上`);for(const q of w)far.push(t+q.f+h[0].slice(0,3))}ok(n>150&&[...new Set(far)].join()==='vanpanel後車廂','會跳的提醒只有「廂型車主機放後車廂，面板線超過 5 m」：'+[...new Set(far)])}
+  /* 線長 */
+  for(const t of TY){const x=car(t),y=C.plan(x),L=C.cables(x);ok(L.length===5&&L.every(c=>{const a=c.pts[0],b=c.pts[c.pts.length-1],d=y.P[c.f],h=y.P.host;return a[0]===d.x&&a[1]===d.y&&b[0]===h.x&&Math.abs(b[1]-h.y)<130&&c.len>=C.dist(d,h)&&c.len<12&&c.len*2===Math.round(c.len*2)&&!c.ok}),C.T[t].n+'：線從設備接到主機，長度比直線長、進位到半公尺')}
+  {const a=car('sedan'),b=car('sedan',{L:5200});ok(C.plan(b).L===5200&&C.plan(b).W===1780&&C.plan(b).P.ant.y>C.plan(a).P.ant.y&&C.lenOf(b,'ant')>=C.lenOf(a,'ant'),'填了實車長度：位置照比例，線長跟著變')}
+  /* 建議 → 確認 */
+  {const x=car('sedan'),L=C.left(x);ok(L.length===7&&L[6].f==='pwr'&&Q.progress(x).n===0&&C.missing(x).join()==='車牌,單位,日期,主機,控制面板,無線電天線,GPS 天線,WiFi 天線,電瓶,電從哪裡拉','還沒選的都列出來：'+C.missing(x));
+    for(const q of L)x.car[q.f]=q.v;ok(!C.left(x).length&&Q.progress(x).n===6&&C.cables(x).every(c=>c.ok)&&!C.warns(x).length,'全部照建議：六項都完成、沒有提醒')}
+  /* 移動 */
+  {const x=car('sedan'),p0=C.plan(x).P.ant;ok(C.move(x,'ant',-50,0)&&x.car.ant==='後車廂右側（夾式）'&&C.plan(x).P.ant.x===p0.x-50&&x.car.pos.ant.join()==='-50,0','移動還沒確認的設備＝選了建議的位置');
+    let k=0;while(C.move(x,'ant',50,0)&&k<99)k++;ok(k>2&&k<20&&C.plan(x).P.ant.x<=1780/2+150&&!C.move(x,'ant',50,0),'移到車邊就停');k=0;while(C.move(x,'ant',0,-50)&&k<200)k++;ok(C.plan(x).P.ant.y===0,'移到車頭就停');ok(!C.move(x,'沒有這個',50,0)&&!C.move(car(''),'ant',50,0),'沒有這個設備、還沒選車種：不動作')}
+  {const x=car('sedan',{gps:'車頂天窗旁'});ok(C.plan(x).P.gps.own&&/自己打的位置/.test(C.warns(x)[0].s)&&C.opts(x,'gps')[0]===C.plan(x).S.gps,'自己打的位置：先放在建議的地方，提醒去平面圖移');C.move(x,'gps',50,0);ok(!C.warns(x).length&&x.car.gps==='車頂天窗旁','移過之後就不再提醒')}
+  /* 換車種 */
+  {const x=car('sedan',{host:'後車廂右側',panel:'中控臺下方',ant:'我自己打的',bat:'引擎室左側',pwr:C.PWR[0],pos:{host:[50,0]}}),g=C.retype(x,'truck');ok(g.join()==='主機,電瓶'&&x.car.type==='truck'&&!x.car.host&&!x.car.bat&&x.car.panel==='中控臺下方'&&x.car.ant==='我自己打的'&&x.car.pwr===C.PWR[0]&&!Object.keys(x.car.pos).length,'換車種：新車沒有的位置清掉並講出來，其他留著：'+g);
+    {const y=car('sedan',{host:'副駕駛座下面'});ok(C.retype(y,'truck').join()==='主機'&&!y.car.host,'轎車換成卡旺：座椅下面是引擎，主機要重選');y.car.host='副駕駛座下面';ok(!C.retype(y,'truck').length&&y.car.host==='副駕駛座下面','同一種車再選一次：不動')}
+    ok(!C.retype(x,'truck').length&&(C.retype(x,'沒有這種'),x.car.type==='')&&C.plan(x)===null&&!C.opts(x,'host').length&&!C.cables(x).length&&!C.bom(x).length&&!C.warns(x).length&&C.tip(x,'ant')==='','沒有車種：什麼都不算，也不會出錯')}
+  /* 讀檔清洗 */
+  {const x=Q.cleanStation({kind:'car',code:'A',car:{type:'__proto__',plate:'P'.repeat(99),L:'5e9',W:-1,host:7,ant:'X'.repeat(99),pos:{ant:['a',1],gps:[1e9,-1e9],host:[0,0],bat:[10.4,3],x:[1,1]}}},'c9');ok(x.car.type===''&&x.car.plate.length===20&&x.car.L===null&&x.car.W===null&&x.car.host==='7'&&x.car.ant.length===40&&JSON.stringify(x.car.pos)==='{"gps":[6000,-6000],"bat":[10,3]}','惡意檔案：車種、尺寸、位移都清洗過：'+JSON.stringify(x.car));
+    ok(JSON.stringify(Q.cleanStation(x,'c9'))===JSON.stringify(x)&&Q.cleanStation({kind:'car',car:'不是物件'},'z').car.type===''&&Q.cleanStation({kind:'car'},'z').car.pos,'清洗兩次一樣；沒有車輛資料也不會壞')}
+  {const x=car('pickup',{plate:'ABC-1234',make:'甲牌',host:'駕駛座下面',pos:{ant:[50,0]}});x.code='APX6500-V001';const y=Q.copyStation(x,'c2',Q.nextCode([x],Q.kindOf(x).pre),now);ok(y.car.plate===''&&y.car.make==='甲牌'&&y.car.host==='駕駛座下面'&&y.car.pos.ant.join()==='50,0'&&y.code==='APX6500-V002'&&y.car!==x.car&&y.car.pos!==x.car.pos,'複製車裝臺：位置照抄、車牌清空、編號接下去：'+y.code);
+    ok(Q.search([x,y],'abc 皮卡').length===1&&Q.search([x,y],'皮卡').length===2,'搜尋車牌、車種')}
+  /* 報告 */
+  {const x=car('truck',{plate:'<b>&"',host:'座椅後面（駕駛側）'});x.code='APX6500-V001';x.note='不可以印出來的備註';x.sv.who='王小明';x.sv.date='2026-12-23';x.sv.note='座椅後面有工具箱';const ph=[{id:'a',n:1,k:'chost',cap:'主機'},{id:'b',n:2,k:'chost',cap:'主機'}],B=C.report(x,ph),t=JSON.stringify(B),H=B.filter(b=>b.t==='h').map(b=>b.s);
+    ok(H.join()==='一、基本資料,二、架設位置,三、備註,四、注意事項,五、車子平面圖,六、材料（估算）','架設報告的章節：'+H);ok(/座椅後面（駕駛側）/.test(t)&&/（建議，尚未確認）/.test(t)&&!/座椅後面（駕駛側）（建議/.test(t)&&JSON.stringify(B.find(b=>b.t==='table').rows[0]).includes('1、2'),'確認過的照印，沒確認的註明是建議，照片寫號碼');
+    ok(!/不可以印出來|王小明/.test(t),'設備備註、規劃人員不印在報告');const z=D.parts({blocks:B.filter(b=>b.t!=='photos'),imgs:new Map([['plan',{rid:'rId10',w:1000,h:1200}]]),media:[{rid:'rId10',file:'image1.png',ext:'png'}],foot:'頁尾',title:'架設報告',now}).find(f=>f.name==='word/document.xml').data;ok(z.includes('&lt;b&gt;&amp;')&&z.includes('rId10'),'Word：車牌裡的特殊字元有轉換、車子平面圖有放進去');
+    ok(C.report(car(''),[]).filter(b=>b.t==='h').length===2,'沒選車種：只有基本資料和注意事項');const b=C.bom(x);ok(b[0].name==='天線座'&&b[0].spec==='夾式'&&b.every(q=>q.n>0&&q.unit)&&b.some(q=>/保險絲/.test(q.name)),'材料表')}
+}
 // 備份檔分段讀取：結果要和一次 JSON.parse 完全一樣，不管切在哪裡
 (async()=>{
   const {isDeepStrictEqual:same}=require('util');
@@ -755,8 +800,8 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
     const env={PW:1240,PH:1754,INK:'',MUTED:'',CF:()=>'',busy(){},document:{createElement:()=>({getContext:cx})},lines:(g,t,w)=>String(t).split('\n').flatMap(p=>{const o=[];let l='';for(const c of p){if(g.measureText(l+c).width>w){o.push(l);l=c}else l+=c}return [...o,l]}),
       repPhoto:async()=>({u:'',w:4,h:3}),newPage:()=>{pages.push(cur=[]);return [{toDataURL:()=>''},cx()]},window:{jspdf:{jsPDF:function(){return {setProperties(){},addPage(){},addImage(){},output:()=>0}}}}};
     const pdf=new Function(...Object.keys(env),html.slice(a,b)+';return repPDF')(...Object.values(env)),rnd=RND(5),rep=(n,f)=>Array.from({length:n},f),E={h:0,hd:0,out:0,none:0},
-      fig=(W,H,mh)=>({mh,size:(w,h)=>{const k=Math.min(w/W,h/H);return [Math.round(W*k),Math.round(H*k)]},draw:async(width,height)=>({width,height})}),FG={plan:fig(1700,1300,780),tall:fig(700,2600,1380),flat:fig(3000,900,780)};
-    for(let t=0;t<1000;t++){const bl=[{t:'title',s:'題'}];rep(1+rnd(5),()=>{bl.push({t:'h',s:'標題'});const k=rnd(5);if(k===0)bl.push({t:'p',s:'段'.repeat(1+rnd(600))});else if(k===1)bl.push({t:'list',items:rep(1+rnd(9),()=>'項'.repeat(1+rnd(90)))});else if(k===2)bl.push([{t:'plan'},{t:'plan',k:'tall'},{t:'plan',k:'flat'}][rnd(3)]);
+      fig=(W,H)=>({size:(w,h)=>{const k=Math.min(w/W,h/H);return [Math.round(W*k),Math.round(H*k)]},draw:async(width,height)=>({width,height})}),FG={plan:fig(1700,1300),tall:fig(700,2600),flat:fig(3000,900)};
+    for(let t=0;t<1000;t++){const bl=[{t:'title',s:'題'}];rep(1+rnd(5),()=>{bl.push({t:'h',s:'標題'});const k=rnd(5);if(k===0)bl.push({t:'p',s:'段'.repeat(1+rnd(600))});else if(k===1)bl.push({t:'list',items:rep(1+rnd(9),()=>'項'.repeat(1+rnd(90)))});else if(k===2)bl.push([{t:'plan'},{t:'plan',k:'tall',h:23},{t:'plan',k:'flat'}][rnd(3)]);
         else bl.push({t:'table',w:[20,20,20,40],al:'llrl',head:['甲','乙','丙','表頭'],rows:rep(1+rnd(24),()=>['a','b','c',rep(1+rnd(rnd(5)?4:70),()=>'字').join('\n')])})});if(rnd(3)===0)bl.push({t:'photos',s:'附件',items:rep(1+rnd(9),(_,i)=>({id:i,cap:'照片',geo:rnd(2)?'東經':''}))});
       pages=[];await pdf('x',bl,FG,[],'頁尾');for(const p of pages){const q=p.filter(v=>!v[0].startsWith('頁尾')),z=q[q.length-1];if(!z)E.none++;else if(z[0]==='標題')E.h++;else if(z[0]==='表頭')E.hd++;if(q.some(v=>v[1]>1616))E.out++}}
     pages=[];await pdf('x',[{t:'title',s:'題'},{t:'plan',k:'沒有這張'},{t:'p',s:'後面'}],FG,[],'頁尾');ok(pages.length===1&&!pages[0].some(v=>v[0]==='圖')&&pages[0].some(v=>v[0]==='後面'),'報告裡少了一張圖：略過那張，其他照印');
