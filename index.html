@@ -116,6 +116,7 @@ select{padding-right:32px;background-image:linear-gradient(45deg,transparent 50%
 .tabs{display:flex;gap:6px;margin-bottom:8px}
 .tabs button{appearance:none;flex:1;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px;font-weight:600;min-height:44px}
 .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs.many button{padding:9px 0}
 .chip:disabled{opacity:.4}
 .frow{display:grid;grid-template-columns:1fr 1.2fr 46px;gap:8px;align-items:center;margin-bottom:10px}
 .urow{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
@@ -545,8 +546,8 @@ const ROOM=(()=>{
     F('rgnd','接地系統','無線電',300,60,100,'rgnd',{top:1,kw:'接地 銅排 端子 地線 避雷'}),
     /* old＝不再提供、家具庫裡找不到；定義要留著，否則之前畫過的平面圖一打開圖塊就被清掉，使用者也來不及自己決定 */
     F('rwifi','WiFi 接收器','無線電',200,200,60,'rwifi',{watt:12,top:1,old:1}),
-    F('rant','天線（頂樓女兒牆）','無線電',300,300,3000,'rant',{top:1,kw:'天線 女兒牆 頂樓 屋頂'}),
-    F('rriser','饋線上頂樓點（穿樓板／立管）','無線電',200,200,100,'rriser',{top:1,kw:'饋線 立管 穿牆 穿樓板 頂樓'}),
+    F('rant','天線（頂樓女兒牆）','無線電',300,300,3000,'rant',{top:1,free:1,kw:'天線 女兒牆 頂樓 屋頂'}),
+    F('rriser','饋線上頂樓點（穿樓板／立管）','無線電',200,200,100,'rriser',{top:1,free:1,kw:'饋線 立管 穿牆 穿樓板 頂樓'}),
     F('led','LED 平板燈 60×60','照明',600,600,50,'light',{watt:40,light:1,top:1}),
     F('down','崁燈','照明',150,150,50,'down',{watt:12,light:1,top:1}),
     F('elight','緊急照明燈','照明',300,100,100,'light',{watt:10,light:1,top:1}),
@@ -867,9 +868,8 @@ const FLOOR=(()=>{
     return best}
 
   /* 點圖放設備：離牆 50 公分內就自動背靠牆。主機、插座、接地銅排都是貼牆的東西，手指點不準，點完還要轉向、慢慢推很煩。
-     天線、上頂樓點不貼牆，點哪裡就放哪裡 */
-  const NOWALL=new Set(['rant','rriser']);
-  function place(p,k,x,y){const c=ROOM.byK[k];if(!c)return null;const b=bounds(p),o={k,x,y,r:0},nw=NOWALL.has(k)?null:nearestWall(p,x,y);
+     天線、上頂樓點不貼牆（圖塊的 free），點哪裡就放哪裡 */
+  function place(p,k,x,y){const c=ROOM.byK[k];if(!c)return null;const b=bounds(p),o={k,x,y,r:0},nw=c.free?null:nearestWall(p,x,y);
     if(nw&&nw.d<=nw.w.t/2+500){const w=nw.w,e=w.ext?w.t:0,lo=c.w/2+e,hi=nw.L-c.w/2-e;let n=[-nw.uy,nw.ux];
       if(hi>=lo){/* 外牆一定放在室內側；內牆放在手指點的那一側 */
         const sg=w.ext?(w.id==='N'||w.id==='W'?1:-1)*(Math.sign(n[0]+n[1])||1):Math.sign((x-nw.px)*n[0]+(y-nw.py)*n[1])||1;n=[n[0]*sg,n[1]*sg];
@@ -1733,10 +1733,10 @@ const RADIO=(()=>{
     {k:'bat',n:'電瓶',s:'電瓶',obj:'rbat',f:[{p:'sv.bat',l:'放在哪裡',o:['主機旁地面','主機下方','值班臺桌下','機櫃內下層','電瓶箱內（主機旁）','機房內','不裝電瓶']}]},
     {k:'gnd',n:'接地系統',s:'接地',obj:'rgnd',line:'gnd',f:[{p:'sv.gnd',l:'接到哪裡',o:['沿用既有接地（25 Ω 內）','沿用既有接地，更換鏽蝕的銅排','接地箱損壞，更換接地箱','廳舍接地','需新設接地極']}]}];
   /* 設備種類。這裡只有固定臺；車裝臺等只有「無線電大師」才有，由 radio/*.js 用 addKind 加進來。
-   * d＝{n 名稱, pre 自動編號的字首, steps 清單, F 自己的欄位規格, init(x) 補上自己的資料, clean(x,原始資料) 規格管不到的另外清洗, words(x) 給搜尋用的字, renew(x) 複製成新的一臺時要清掉的}。
+   * d＝{n 名稱, q 量詞（沒寫是「臺」）, pre 自動編號的字首, steps 清單, F 自己的欄位規格, init(x) 補上自己的資料, clean(x,原始資料) 規格管不到的另外清洗, words(x) 給搜尋用的字, renew(x) 複製成新的一臺時要清掉的}。
    * 清單的代號 k 也是照片分類的代號，各種類之間不可以重複；選項 o 可以是函式（依這一臺的內容給不同選項） */
   const BASE=Object.keys(F),KIND={},stepBy={};
-  function addKind(k,d){KIND[k]={F:{},init(){},clean(){},words:()=>[],renew(){},...d};Object.assign(F,KIND[k].F);for(const s of d.steps)stepBy[s.k]=s}
+  function addKind(k,d){KIND[k]={q:'臺',F:{},init(){},clean(){},words:()=>[],renew(){},...d};Object.assign(F,KIND[k].F);for(const s of d.steps)stepBy[s.k]=s}
   addKind('fixed',{n:'固定臺',pre:'APX6500-',steps:STEPS});
   const kindOf=x=>KIND[x.kind]||KIND.fixed,stepsOf=x=>kindOf(x).steps,stepAt=(x,p)=>stepsOf(x).find(s=>s.f.some(f=>f.p===p)),optsOf=(x,q)=>typeof q.o==='function'?q.o(x):q.o;
   /* 認不得的種類（較新版本才有的）不可以硬當成固定臺：存回去會毀掉原本的資料，由呼叫端跳過 */
@@ -2143,7 +2143,7 @@ const NOTES=(()=>{
  * 核定頻率與設備備註（例如鑰匙放哪裡）不放進報告：報告會傳給廠商或別的單位，這兩項是內部資料。 */
 const REPORT=(()=>{
   const NA='未填',t=v=>v==null?'':String(v).replace(/\n{3,}/g,'\n\n').trim(),J=(...a)=>a.map(t).filter(Boolean).join(' ');
-  const NO=['一','二','三','四','五','六','七','八','九','十'];
+  const NO=['一','二','三','四','五','六','七','八','九','十','十一','十二'];
   /* 一列「位置與作法」：第一個欄位是位置，其他欄位接在下面一行 */
   function how(x,k){const v=x.sv,o=[];if(k==='ant'&&t(v.mast))o.push('固定方式：'+t(v.mast));
     if(k==='feed'){const c=[t(x.fdr.type)&&`線材 ${t(x.fdr.type)}`,x.fdr.len>0?`長度約 ${x.fdr.len} m`:''].filter(Boolean).join('、');if(c)o.push(c);
@@ -2160,8 +2160,18 @@ const REPORT=(()=>{
   function pairs(rows){const o=[];let h=null;for(const r of rows){if(r[2]){if(h){o.push(h);h=null}o.push([r[0],r[1]])}else if(h){o.push([...h,r[0],r[1]]);h=null}else h=[r[0],r[1]]}if(h)o.push(h);return o}
   /* 大標題自動編「一、二、三」：沒有資料的章節不印，號碼要接著排 */
   const heads=B=>{let n=0;return s=>B.push({t:'h',s:`${NO[n++]||n}、${s}`})};
+  /* 配線與材料兩個表：平面圖上有畫線或線槽才有 */
+  function cabling(B,H,plan){const rs=(plan&&plan.routes||[]).filter(r=>ROUTE.len(r).tot>0);if(!rs.length)return;
+    H('配線與線槽');const ds=rs.filter(ROUTE.isDuct),V=ROUTE.VIA;
+      B.push({t:'table',head:['種類','規格','長度','說明'],w:[24,18,13,45],al:'llrl',rows:[...rs.filter(r=>!ROUTE.isDuct(r)),...ds].map(r=>{const L=ROUTE.len(r),d=ROUTE.isDuct(r),up=L.up+L.ext>0;
+        const seg=up?[`平面 ${L.plan} m`,L.up>0?`垂直 ${L.up} m`:'',L.ext>0?`延伸 ${L.ext} m`:''].filter(Boolean).join('＋'):'',ins=d?ROUTE.inside(rs,r).map(q=>ROUTE.K[q.k].cable):[];
+        const via=d?[`離地 ${r.z} m`,ins.length?`裡面走${[...new Set(ins)].join('、')}`:''].filter(Boolean).join('，'):[r.via==='none'?'':`平面段走${V[r.via]}`,up&&r.upVia!=='none'?`垂直與延伸段走${V[r.upVia]}`:''].filter(Boolean).join('，');
+        return [ROUTE.name(r.k),r.spec||'—',`${L.tot} m`,[seg,via,t(r.note)].filter(Boolean).join('\n')||'—']})});
+      H('材料估算（含一成餘裕）');B.push({t:'table',head:['品名','規格','數量','說明'],w:[27,20,15,38],al:'llrl',rows:ROUTE.bom(rs).map(b=>[b.name,b.spec||'—',`${b.n} ${b.unit}`,b.note||'—'])});
+      const wa=ROUTE.warns(rs);if(wa.length)B.push({t:'list',items:wa});
+      B.push({t:'p',s:`長度是平面圖上的估算，施工前請現場複核。${ds.length?'線槽與管以圖上畫的長度計算，幾條線共用一段只算一次。':'圖上沒有畫線槽，線槽與管是用線的長度估的。'}`,small:1})}
   /* o：{plan:平面圖資料或 null, size:外框尺寸文字, photos:photos() 的結果} */
-  function build(x,o){o=o||{};const B=[],ph=o.photos||[],rs=(o.plan&&o.plan.routes||[]).filter(r=>ROUTE.len(r).tot>0),H=heads(B);
+  function build(x,o){o=o||{};const B=[],ph=o.photos||[],H=heads(B);
     B.push({t:'title',s:'無線電固定臺會勘報告'});
     H('基本資料');const w=(l,v,wide)=>[l,t(v)||NA,wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[],u=(v,s)=>v==null?'':v+s;
     B.push({t:'kv',rows:pairs([w('設備編號',x.code),w('設備型號',x.model),w('單位',RADIO.unitLabel(x.unit),1),w('設置地點',x.addr,1),w('座標',GEO.text(x.geo),1),w('會勘日期',x.sv.date),
@@ -2170,18 +2180,11 @@ const REPORT=(()=>{
     H('安裝位置與作法');B.push({t:'table',head:['項次','項目','位置與作法','照片'],w:[8,24,54,14],al:'cllc',rows:RADIO.STEPS.map((s,i)=>[String(i+1),s.n,how(x,s.k),span(ph.filter(p=>p.k===s.k).map(p=>p.n))||'—'])});
     if(t(x.sv.note)){H('會勘備註');B.push({t:'p',s:t(x.sv.note)})}
     if(o.plan){H('平面圖');B.push({t:'plan',alt:'會勘平面圖'});B.push({t:'p',s:`${o.size?`外框 ${o.size}，`:''}室內約 ${(FLOOR.summary(o.plan).tot/3.3058).toFixed(1)} 坪（牆中心線計）。`,small:1})}
-    if(rs.length){H('配線與線槽');const ds=rs.filter(ROUTE.isDuct),V=ROUTE.VIA;
-      B.push({t:'table',head:['種類','規格','長度','說明'],w:[24,18,13,45],al:'llrl',rows:[...rs.filter(r=>!ROUTE.isDuct(r)),...ds].map(r=>{const L=ROUTE.len(r),d=ROUTE.isDuct(r),up=L.up+L.ext>0;
-        const seg=up?[`平面 ${L.plan} m`,L.up>0?`垂直 ${L.up} m`:'',L.ext>0?`延伸 ${L.ext} m`:''].filter(Boolean).join('＋'):'',ins=d?ROUTE.inside(rs,r).map(q=>ROUTE.K[q.k].cable):[];
-        const via=d?[`離地 ${r.z} m`,ins.length?`裡面走${[...new Set(ins)].join('、')}`:''].filter(Boolean).join('，'):[r.via==='none'?'':`平面段走${V[r.via]}`,up&&r.upVia!=='none'?`垂直與延伸段走${V[r.upVia]}`:''].filter(Boolean).join('，');
-        return [ROUTE.name(r.k),r.spec||'—',`${L.tot} m`,[seg,via,t(r.note)].filter(Boolean).join('\n')||'—']})});
-      H('材料估算（含一成餘裕）');B.push({t:'table',head:['品名','規格','數量','說明'],w:[27,20,15,38],al:'llrl',rows:ROUTE.bom(rs).map(b=>[b.name,b.spec||'—',`${b.n} ${b.unit}`,b.note||'—'])});
-      const wa=ROUTE.warns(rs);if(wa.length)B.push({t:'list',items:wa});
-      B.push({t:'p',s:`長度是平面圖上的估算，施工前請現場複核。${ds.length?'線槽與管以圖上畫的長度計算，幾條線共用一段只算一次。':'圖上沒有畫線槽，線槽與管是用線的長度估的。'}`,small:1})}
+    cabling(B,H,o.plan);
     H('注意事項');B.push({t:'list',items:['本報告是安裝前的初步規劃，實際位置與長度以施工前現場複核為準。','電源不使用延長線，現場有延長線的要新增延伸插座；電源迴路須由合格電匠／電機技師依用戶用電設備裝置規則確認。','防雷與接地系統依建築物相關規定及設備原廠安裝手冊施工。']});
     if(ph.length)B.push({t:'photos',s:'附件　現場照片',items:ph});
     return B}
-  return {build,photos,missing,pairs,span,how,heads,t,NA};
+  return {build,cabling,photos,missing,pairs,span,how,heads,t,NA};
 })();
 /* ================= Word 檔（.docx）的 XML（純邏輯） =================
  * .docx 是 ZIP 包 XML；自己寫就不必多載入一個元件，沒有網路也能匯出。
@@ -3007,6 +3010,8 @@ function roomWarnings(it){const p=it.p,w=[],W=+p.RW||0,D=+p.RD||0;
   const out=(p.objs||[]).filter(o=>o.x<0||o.x>W||o.y<0||o.y>D);if(out.length)w.push(`${out.length} 件物件超出房間範圍：${out.slice(0,3).map(o=>shortName(objCat(o).n)).join('、')}`);
   const e=ROOM.elec(p.objs);if(e.Imain>100)w.push(`估算主幹電流 ${Math.round(e.Imain)}A，可能超過一般住宅契約容量`);
   return w}
+/* 無線電大師自己的圖塊（radio/*.js）怎麼畫：圖形代號 → 畫法 */
+const OBJ_SHAPE={};
 function drawObj(d,o,t,fs,k,hit){
   const {w,d:dd,c}=objSize(o),s=c.s||'rect',r=+o.r||0,hw=w/2,hd=dd/2;
   const P=(lx,ly)=>{const [a,b]=ROOM.rot(r,lx,ly);return [o.x+a,o.y+b]};
@@ -3072,7 +3077,7 @@ function drawObj(d,o,t,fs,k,hit){
     case 'door2':Rr(-hw,0,hw,t,'WALL','white',0.3);Ln(-hw,0,-hw,-hw,'SASH',1.4);arc(-hw,0,hw,-90,0);Ln(hw,0,hw,-hw,'SASH',1.4);arc(hw,0,hw,180,270);label=false;break;
     case 'sdoor':Rr(-hw,0,hw,t,'WALL','white',0.3);Rr(-hw,t*0.15,hw*0.08,t*0.45,'SASH','sash');Rr(-hw*0.08,t*0.55,hw,t*0.85,'SASH','sash');label=false;break;
     case 'win':Rr(-hw,0,hw,t,'WALL','white',0.6);Ln(-hw,t*0.35,hw,t*0.35,'GLASS',1);Ln(-hw,t*0.65,hw,t*0.65,'GLASS',1);label=false;break;
-    default:Rr(-hw,-hd,hw,hd)}
+    default:if(OBJ_SHAPE[s])OBJ_SHAPE[s]({Rr,Ln,Cc,tag,hw,hd,sym},o);else Rr(-hw,-hd,hw,hd)}
   if(label){const n=shortName(o.label||c.n),sz=Math.min(fs,w*0.85/Math.max(2,n.length),dd*0.42);
     if(sz>fs*0.38)d.text(o.x,o.y+sz*0.35,n,sz,'NOTE')}
   if(hit){const m=Math.max(sym*2.4,0),hx=Math.max(hw,m),hy=Math.max(hd,m),y0=s.startsWith('door')||s==='sdoor'||s==='win'?-Math.min(w,1000)*0.6:-hy,y1=s.startsWith('door')||s==='sdoor'||s==='win'?t:hy;
@@ -3097,7 +3102,7 @@ function bRoom(it,sel,opt){
   return d}
 /* 家具 3D（室內平面、整層平面共用）：桌椅畫成板件，其他方塊／圓柱；o.h 可覆寫高度、o.color 可覆寫顏色 */
 function furn3D(T,o,ctx){const {add,matOf,s,H}=ctx,{w,d:dd,c}=objSize(o),sh=c.s||'rect';if(['door','door2','sdoor','win','hood','rant','rriser'].includes(sh))return;
-    let h=s(+o.h||c.h||800),y0=0;const ww=Math.max(s(w),0.03),dd3=Math.max(s(dd),0.03),ry=-(+o.r||0)*Math.PI/180;
+    let h=s(+o.h||c.h||800),y0=c.z0||0;/* z0＝掛在牆上的高度（m） */const ww=Math.max(s(w),0.03),dd3=Math.max(s(dd),0.03),ry=-(+o.r||0)*Math.PI/180;
     if(c.light||sh==='fan'){h=0.03;y0=H-0.03}else if(sh==='ac'){y0=H-0.45}else if(['outlet','data'].includes(sh)){h=0.08;y0=sh==='outlet'&&c.h===0?0:0.3}
     else if(['weak','panel'].includes(sh)){y0=1.2}else if(sh==='rpanel'){y0=0.75}else if(sh==='rgnd'){y0=0.3}else if(sh==='rwifi'){y0=1.8}else if(sh==='screen'&&dd<400&&h<2){y0=0.9}else if(['ap','cam'].includes(sh)){h=0.05;y0=H-0.06}
     h=Math.max(h,0.02);const m=o.color?ctx.mat(o.color):matOf(c.c);
@@ -3155,7 +3160,7 @@ function bFloor(it,opt){opt=opt||{};const p=it.p,b=FLOOR.bounds(p),k=Math.max(b.
   for(const reg of R.regs){const l=reg.labels[0],f='r_'+((FLOOR.RT[l?l.type:'other']||FLOOR.RT.other).f),vd=FLOOR.isVoidReg(reg);
     for(const [x0,y0,x1,y1] of mergeRects(reg.rects)){d.rect(x0,y0,x1-x0,y1-y0,'FGAP',f,0);if(vd&&!opt.fast)hatch(d,x0,y0,x1,y1,Math.max(250,k*0.03),'FVOID')}}
   const rd=[];
-  if(opt.furn!==false){const objs=[...(p.objs||[])].sort((a,c)=>(objCat(a).top?1:0)-(objCat(c).top?1:0));for(const o of objs){const c=objCat(o);if(c.c==='門窗開口')continue;if(opt.big&&c.c==='無線電'){rd.push(o);continue}drawObj(furnDw(d,furnLayer(c)),o,0,fs*0.8,k,false)}}
+  if(opt.furn!==false){const objs=[...(p.objs||[])].sort((a,c)=>(objCat(a).top?1:0)-(objCat(c).top?1:0));for(const o of objs){const c=objCat(o);if(c.c==='門窗開口')continue;if(opt.big&&(c.c==='無線電'||BIGK.has(o.k))){rd.push(o);continue}drawObj(furnDw(d,furnLayer(c)),o,0,fs*0.8,k,false)}}
   const pcs=FLOOR.wallPieces(p).filter(q=>q.full).sort((a,c)=>a.ext-c.ext);
   for(const q of pcs){d.rect(q.x0,q.y0,q.x1-q.x0,q.y1-q.y0,q.ext?'FWALL':'FWALLI',q.ext?'fwall':'fwallI',0.6);if(q.ext&&opt.hatch!==false&&!opt.fast)hatch(d,q.x0,q.y0,q.x1,q.y1,Math.max(90,b.e*0.6))}
   for(const w of (p.walls||[]).filter(w=>w.virt))d.line(w.x1,w.y1,w.x2,w.y2,'FVIRT',1.2);
@@ -3449,10 +3454,10 @@ let rQuery='';
 /* 清單上直接看得到會勘做到哪裡 */
 function stBrief(x){const g=RADIO.progress(x),sp=svProjOf(x),n=sp?sp.photos.length:0;return `${stUI[x.kind].sv} ${g.n}／${g.all}${n?`・照片 ${n}`:''}${stUI[x.kind].brief(x,sp)}`}
 const stOf=k=>radio.st.filter(x=>x.kind===k);
-function stCardsHTML(){const k=homeKind(),nm=RADIO.KIND[k].n,all=stOf(k);
+function stCardsHTML(){const k=homeKind(),{n:nm,q:qw}=RADIO.KIND[k],all=stOf(k);
   if(radio.err)return `<p class="empty" style="color:var(--danger)">讀不到${nm}資料。請關閉 App 再重新開啟；若一直這樣，先到「設定」備份，再聯絡維護者。</p>`;
   const list=RADIO.search(all,rQuery);
-  if(!list.length)return all.length?`<p class="empty">找不到符合的${nm}。</p>`:`<p class="empty">還沒有${nm}。按「新增${nm}」建立第一臺。</p>`;
+  if(!list.length)return all.length?`<p class="empty">找不到符合的${nm}。</p>`:`<p class="empty">還沒有${nm}。按「新增${nm}」建立第一${qw}。</p>`;
   return RADIO.group(list).map(g=>`<h2>${esc(g.label)}</h2><div class="list" style="margin-top:0">${g.list.map(x=>{const d=RADIO.dupCode(radio.st,x.code,x.id);
     return `<button class="card" data-act="openStation" data-id="${x.id}"><b>${esc(stUI[k].title(x))}</b><span class="big"><small>${esc(stUI[k].side(x))}</small></span>
       <small>${d?'<span class="st" style="color:var(--danger);border-color:var(--danger)">編號重複</span>':''}${esc(stUI[k].sub(x))}</small><small>${stBrief(x)}</small></button>`}).join('')}</div>`).join('');
@@ -3471,7 +3476,7 @@ const moveInHTML=()=>`<div class="panel pad stack" style="margin-bottom:12px;bor
     <p class="note" style="margin:0">1. 打開丈量大師，連點標題 5 下，到「無線電固定臺」，按「匯出搬家檔」，選「儲存到檔案」。<br>2. 回到這裡，按下面的按鈕選那個檔案。</p>
     <label class="b primary" for="importIn" style="cursor:pointer">選搬家檔</label><input type="file" id="importIn" class="vh" accept=".json,application/json">
     <p class="note" style="margin:0">沒有舊資料就不用做這一步。</p></div>`;
-function renderRadio(){const K=homeKind(),nm=RADIO.KIND[K].n,all=stOf(K);
+function renderRadio(){const K=homeKind(),{n:nm,q:qw}=RADIO.KIND[K],all=stOf(K);
   app.innerHTML=bar(`${logoTitle()}<button class="barbtn" data-act="settings">設定</button>`)
   +`<main>${homeTabs()}
   ${RAPP||radio.err?'':moveHTML()}
@@ -3484,7 +3489,7 @@ function renderRadio(){const K=homeKind(),nm=RADIO.KIND[K].n,all=stOf(K);
   <div id="rlist">${stCardsHTML()}</div>
   <button class="b" data-act="units" style="margin-top:14px">單位清單（分署 › 岸巡隊 › 安檢所）</button>
   ${backupDue()?`<div class="panel pad" style="margin-top:14px;border-color:var(--warn)"><b>⏰ ${settings.lastBackup?`已經 ${daysSince(settings.lastBackup)} 天沒備份`:'還沒備份過'}</b><p class="note" style="margin:6px 0 10px">資料只存在這支手機，換機、清除 Safari 或手機故障就會消失。</p><button class="b primary" data-act="backupAll">立即備份全部資料</button></div>`:''}
-  <p class="note">共 ${all.length} 臺。資料只存在這支手機，不會上傳；記得定期到「設定」備份。</p></main>`;
+  <p class="note">共 ${all.length} ${qw}。資料只存在這支手機，不會上傳；記得定期到「設定」備份。</p></main>`;
 }
 /* 會勘規劃重點：內容是使用者定的作法（電瓶那條除外），改字前先問；會勘清單的選項、饋線提示、避雷器數量、報告的注意事項都要跟這裡一致。
  * 最後那段提醒要保留 */
@@ -3556,10 +3561,10 @@ function stSurveyHTML(x,sp){const rest=stPh(sp,''),U=stUI[x.kind];
     <div class="panel form"><label class="fld"><span>${U.sv}日期</span><input type="date" data-rs="sv.date" value="${esc(x.sv.date)}"></label>
       <label class="fld"><span>${U.sv}人員（不印在報告）</span><input data-rs="sv.who" value="${esc(x.sv.who)}" autocomplete="off"></label>
       <label class="fld full"><span>${U.sv}備註</span><textarea data-rs="sv.note" placeholder="${U.ph}">${esc(x.sv.note)}</textarea></label></div>
-    <button class="b primary" data-act="stTab" data-v="plan" style="margin:14px 0 10px">${U.next}</button>
+    <button class="b primary" data-act="stTab" data-v="${nextTab(x,'sv')}" style="margin:14px 0 10px">${U.next}</button>
     <button class="b" data-act="stReport" style="margin-bottom:10px">📄 匯出${U.rep}（Word／PDF）</button>
     <details class="panel" data-sec="svtip:${x.id}"${isOpen('svtip:'+x.id,false)?' open':''}><summary>規劃重點（設計建議）</summary><div class="pad" style="border-top:1px solid var(--line)">${U.tips(x)}</div></details>`}
-function stPlanHTML(x,sp){const fi=svPlanOf(sp),FMT='掃描檔可以是 ZIP、USDZ、DXF，或 OpenPlan3D 的 scene.json';
+function stPlanHTML(x,sp){const fi=svPlanOf(sp),U=stUI[x.kind],FMT='掃描檔可以是 ZIP、USDZ、DXF，或 OpenPlan3D 的 scene.json';
   const imp=t=>`<label class="b" for="stScanIn" style="cursor:pointer">📂 ${t}</label><input type="file" id="stScanIn" class="vh">`;
   if(!planReady(fi))return `<div class="panel pad stack"><b>先建立房間</b><p class="note" style="margin:0">量房間的長和寬（室內牆到牆）就能開始，之後都可以再改。</p>
       <div class="two"><label class="fld"><span>寬（左右）</span><div class="suf"><input id="stW" inputmode="decimal" autocomplete="off"><i>${unit}</i></div></label><label class="fld"><span>深（前後）</span><div class="suf"><input id="stD" inputmode="decimal" autocomplete="off"><i>${unit}</i></div></label></div>
@@ -3568,11 +3573,12 @@ function stPlanHTML(x,sp){const fi=svPlanOf(sp),FMT='掃描檔可以是 ZIP、US
     <div class="stack">${imp('匯入光達掃描檔')}
       <button class="b" data-act="svPlan">📏 房間不是長方形：繞一圈丈量</button></div>
     <p class="note">${FMT}。</p>`;
-  const rs=fi.p.routes||[],bm=ROUTE.bom(rs),dv=[...new Set((fi.p.objs||[]).map(o=>o.k).filter(k=>SVDEV.includes(k)))].length;
+  const rs=fi.p.routes||[],bm=ROUTE.bom(rs),dv=[...new Set((fi.p.objs||[]).map(o=>o.k).filter(k=>U.dev.includes(k)))].length;
   return `<button class="stplan" data-act="svPlan" aria-label="打開平面圖">${toSVG(bFloor({p:fi.p},{th:'dark',dims:false,grid:false,hatch:false,big:true}),0,0,TH_DARK)}</button>
-    <p class="note">${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・設備 ${dv}／${SVDEV.length}・${rtCount(rs)}</p>
+    <p class="note">${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・設備 ${dv}／${U.dev.length}・${rtCount(rs)}</p>
+    ${U.plan(x,fi)}
     <div class="stack"><button class="b primary" data-act="svPlan">✏️ 打開平面圖（放設備、畫線）</button>
-      <button class="b" data-act="stReport">📄 匯出會勘報告（Word／PDF）</button>
+      <button class="b" data-act="stReport">📄 匯出${U.rep}（Word／PDF）</button>
       <button class="b" data-act="svProj">匯出施工圖、CAD、報價</button>
       <div class="two">${imp('匯入掃描檔')}<button class="b danger" data-act="stPlanDel">🗑 刪除平面圖</button></div></div>
     <p class="note">匯入會先給你看預覽，按確定才換掉這張圖。${FMT}。</p>
@@ -3623,20 +3629,23 @@ function stInfoHTML(x){const {T,N,Dt,Sel,own,unit:us}=stForm(x),age=RADIO.ageTex
     <h2>管理</h2>
     ${stManage(x)}`}
 /* 每一種設備的「管理」都一樣 */
-function stManage(x){const nm=RADIO.kindOf(x).n,dt=v=>v?new Date(v).toLocaleString('zh-TW',{hour12:false}):'—';
-  return `<button class="b" data-act="stCopy" style="margin-bottom:10px">複製這臺${nm}</button>
-    ${RAPP?`<button class="b" data-act="stBackup" style="margin-bottom:10px">備份這一臺（可傳到另一支手機匯入）</button>`:''}
-    <button class="b danger" data-act="stDel">刪除這臺${nm}</button>
+function stManage(x){const {n:nm,q:qw}=RADIO.kindOf(x),dt=v=>v?new Date(v).toLocaleString('zh-TW',{hour12:false}):'—';
+  return `<button class="b" data-act="stCopy" style="margin-bottom:10px">複製這${qw}${nm}</button>
+    ${RAPP?`<button class="b" data-act="stBackup" style="margin-bottom:10px">備份這一${qw}（可傳到另一支手機匯入）</button>`:''}
+    <button class="b danger" data-act="stDel">刪除這${qw}${nm}</button>
     <p class="note">建立：${dt(x.created)}　最後修改：${dt(x.updated)}</p>`}
 /* 各種設備自己的畫面（固定臺在這裡，其他種類由 radio/*.js 加進來）。
  * title／side／sub(x)＝清單卡片的三段文字；sv＝第二頁的名稱；rep＝報告的名稱；brief＝卡片進度後面接的字；tabs＝分頁；page(x, 分頁, 會勘案場)＝那一頁的內容；
  * hint(x, 欄位)＝還沒選時的建議值；note(x, 列)＝那一列下面的提示；top＝清單上方多一顆按鈕；next＝做完清單接著去哪；ph＝備註的例子；tips＝規劃重點；
  * picked(x, 欄位)＝選完之後要不要自己處理重畫；report(x, 會勘案場)＝報告的內容；geo＝照片要不要記座標；head(x)＝會勘頁最上面兩行；lead(x)＝清單前面多放的東西；
+ * dev＝平面圖上要放的設備（照放的順序）；room＝新房間的名稱；fill(平面圖, 設備)＝建好長方形房間後先照建議擺好；plan(x, 平面圖項目)＝平面圖下面多放的東西；copy＝複製時的說明與要重新填的；
  * peers(x)＝選單裡「別臺打過的」從哪些設備找；nud＝{step(dx,dy) 移一格, live() 按住時只重畫圖, end() 放開}＝方向鍵（data-nud） */
-const stUI={};
-const addUI=(k,d)=>{stUI[k]={title:x=>x.code||'未編號',side:x=>x.unit.post||'未填安檢所',sub:x=>x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',picked:()=>false,geo:true,
-  head:x=>[RADIO.unitLabel(x.unit)||'還沒填單位，點這裡填',geoLine(x)],lead:()=>'',peers:x=>stOf(x.kind),nud:null,...d}};
-addUI('fixed',{brief:(x,sp)=>planReady(svPlanOf(sp))?'・有平面圖':'',tabs:[['info','設備資料'],['sv','會勘'],['plan','平面圖']],
+const stUI={},BIGK=new Set();/* BIGK＝會勘平面圖上名稱要放大的圖塊：各種類的 dev 都算 */
+const addUI=(k,d)=>{for(const v of d.dev||[])BIGK.add(v);stUI[k]={title:x=>x.code||'未編號',side:x=>x.unit.post||'未填安檢所',sub:x=>x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',picked:()=>false,geo:true,
+  head:x=>[RADIO.unitLabel(x.unit)||'還沒填單位，點這裡填',geoLine(x)],lead:()=>'',peers:x=>stOf(x.kind),nud:null,room:'值班室',fill:null,plan:()=>'',copy:['單位、型號、會勘紀錄、平面圖與配線都會複製；主機序號、座標、安裝日期留空，要重新填。','主機序號、座標與安裝日期'],...d}};
+const nextTab=(x,t)=>{const T=stUI[x.kind].tabs;return T[T.findIndex(q=>q[0]===t)+1][0]};
+/* 放設備的順序：從主機開始，照線路走到頂樓天線 */
+addUI('fixed',{dev:['rhost','rpanel','rout','rbat','rgnd','rriser','rant'],brief:(x,sp)=>planReady(svPlanOf(sp))?'・有平面圖':'',tabs:[['info','設備資料'],['sv','會勘'],['plan','平面圖']],
   page:(x,t,sp)=>t==='plan'?stPlanHTML(x,sp):t==='sv'?stSurveyHTML(x,sp):stInfoHTML(x),
   top:()=>'<button class="b" data-act="notes">📋 貼文字</button>',next:'📐 下一步：畫平面圖',ph:'例：頂樓需申請上去、女兒牆高 1.2 m',tips:()=>SV_TIPS,
   report(x,sp){const f=svPlanOf(sp),p=planReady(f)?f.p:null;return {miss:REPORT.missing(x,!!p),less:p?'':'、不會有平面圖和材料',figs:p?{plan:repFig(bFloor({p},{big:true}))}:{},
@@ -3645,7 +3654,7 @@ const stTabOf=x=>stTab[x.id]||stUI[x.kind].tabs[0][0];
 function renderStation(x){const U=stUI[x.kind],t=stTabOf(x),sp=svProjOf(x),g=RADIO.progress(x);
   app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.kindOf(x).n}</button><div class="title">${esc(U.title(x))}</div>`)
   +`<main>
-    <div class="tabs" role="tablist">${U.tabs.map(([v,l])=>`<button role="tab" aria-selected="${t===v}" class="${t===v?'on':''}" data-act="stTab" data-v="${v}">${l}${v==='sv'?` <span id="svprog">${g.n}/${g.all}</span>`:''}</button>`).join('')}</div>
+    <div class="tabs${U.tabs.length>3?' many':''}" role="tablist">${U.tabs.map(([v,l])=>`<button role="tab" aria-selected="${t===v}" class="${t===v?'on':''}" data-act="stTab" data-v="${v}">${l}${v==='sv'&&U.tabs.length<=3?` <span id="svprog">${g.n}/${g.all}</span>`:''}</button>`).join('')}</div>
     ${U.page(x,t,sp)}
   </main>${U.dock?U.dock(x,t):''}`;
   if(U.after)U.after(x,t);
@@ -3991,10 +4000,10 @@ const FHINT={sel:'點選牆、門窗、家具、房名或配線，圖下方會�
 const SVT1=[['sel','👆','選取／移動','選取',0],['dev','📻','放設備','放設備',0],['route','〰️','配線（饋線／電源／接地／網路）','配線',0],['duct','🛤️','線槽／PVC 管','線槽',0],['more','🧱','改牆壁、門窗、房名','改房間',2]];
 const SVT2=[['del','🗑️','刪除','刪除',1],['rot','🔄','旋轉／換向','轉向',1],['undo','↩️','復原','復原',1],['fit','🔍','置中視角','置中',1],['full','⛶','全螢幕','全螢幕',3]];
 const SVT3=['wall','virt','door','win','lab'];
-/* 放設備的順序：從主機開始，照線路走到頂樓天線 */
-const SVDEV=['rhost','rpanel','rout','rbat','rgnd','rriser','rant'];
+/* 這張平面圖要放哪些設備：看是哪一種設備的會勘案場 */
+const svSt=()=>{const p=cur();return p&&p.radio?radio.st.find(q=>q.id===p.radio):null},svDevs=()=>{const x=svSt();return stUI[x?x.kind:'fixed'].dev};
 const svPlaced=(p,k)=>(p.objs||[]).some(o=>o.k===k);
-const svDevOf=p=>SVDEV.includes(view.fdev)?view.fdev:SVDEV.find(k=>!svPlaced(p,k))||SVDEV[0];
+const svDevOf=p=>{const L=svDevs();return L.includes(view.fdev)?view.fdev:L.find(k=>!svPlaced(p,k))||L[0]};
 const isSvItem=()=>{const p=cur();return !!p&&isSvProj(p)};
 /* 畫折線的兩個工具：配線畫線、線槽畫槽管，操作方式一樣 */
 const isRtTool=t=>t==='route'||t==='duct',rtKindOf=()=>view.ftool==='duct'?(ROUTE.D[view.fdk]?view.fdk:'tray'):(ROUTE.K[view.frk]?view.frk:'feed'),rtToolFor=r=>ROUTE.isDuct(r)?'duct':'route';
@@ -4038,7 +4047,9 @@ const NUDF={step:(x,y)=>nudStep(x*fnud,y*fnud),live(){view.fdrag=true;fRefresh(t
 const nudOf=()=>{const x=view.name==='station'&&curSt();return x?stUI[x.kind].nud:NUDF};
 function nudStop(){if(!NUD.on)return;NUD.on=false;clearTimeout(NUD.t);NUD.at=Date.now();NUD.f.end()}
 function nudHold(dx,dy){nudStop();const f=NUD.f=nudOf();if(!f)return;NUD.on=true;let n=0;const go=()=>{if(!NUD.on)return;NUD.at=Date.now();if(!f.step(dx,dy))return nudStop();f.live();NUD.t=setTimeout(go,n++?90:420)};go()}
-document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('[data-nud]');if(!b||e.button>0)return;e.preventDefault();const [x,y]=b.dataset.nud.split(',').map(Number);nudHold(x,y)});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('[data-nud]');if(!b||e.button>0)return;e.preventDefault();
+  /* 上一行擋掉了換焦點：正在打字的欄位要自己收尾，不然剛打的字會在重畫時不見 */
+  const a=document.activeElement;if(a&&a.matches('input,textarea'))a.blur();const [x,y]=b.dataset.nud.split(',').map(Number);nudHold(x,y)});
 for(const ev of ['pointerup','pointercancel','blur','visibilitychange'])(ev==='blur'?window:document).addEventListener(ev,nudStop);
 /* 鍵盤 Enter、旁白（VoiceOver）點兩下只會送出 click，沒有按下／放開，另外接 */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-nud]');if(!b||Date.now()-NUD.at<700)return;const [x,y]=b.dataset.nud.split(',').map(Number),f=nudOf();if(f&&f.step(x,y))f.end()});
@@ -4070,8 +4081,8 @@ function fRoutesHTML(it){const L=it.p.routes||[];if(!L.length)return '<p class="
 function fChkHTML(it){const w=FLOOR.check(it.p).warn;return w.length?`<ul class="note" style="padding-left:18px;margin:0">${w.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="note" style="margin:0;color:var(--ok)">✓ 每個房間都走得到，主要房間都有對外窗。</p>'}
 /* 圖的正上方：現在要點什麼、畫到哪裡、完成／退一點。放在圖下面的話，手機上要捲下去才按得到「完成」 */
 function fBarHTML(it){const t=view.ftool||'sel',p=it.p;
-  if(t==='dev'){const k=svDevOf(p),left=SVDEV.filter(d=>!svPlaced(p,d)).length;
-    return `<div><select data-fdev aria-label="要放哪個設備">${SVDEV.map(d=>`<option value="${d}" ${d===k?'selected':''}>${svPlaced(p,d)?'✓ ':''}${esc(ROOM.byK[d].n)}</option>`).join('')}</select></div><div><span>👆 ${svPlaced(p,k)?'放過了，再點會多一個':`點圖上放（剩 ${left} 個）`}</span><button data-act="fDevDone">結束</button></div>`}
+  if(t==='dev'){const D=svDevs(),k=svDevOf(p),left=D.filter(d=>!svPlaced(p,d)).length;
+    return `<div><select data-fdev aria-label="要放哪個設備">${D.map(d=>`<option value="${d}" ${d===k?'selected':''}>${svPlaced(p,d)?'✓ ':''}${esc(ROOM.byK[d].n)}</option>`).join('')}</select></div><div><span>👆 ${svPlaced(p,k)?'放過了，再點會多一個':`點圖上放（剩 ${left} 個）`}</span><button data-act="fDevDone">結束</button></div>`}
   if(!isRtTool(t))return `<span>${esc(isSvItem()&&t==='sel'?'點設備或線，就能移動、轉向、刪除。拖空白處移動畫面，兩指縮放。':FHINT[t]||'')}</span>`;
   const du=t==='duct',k=rtKindOf(),G=du?ROUTE.D:ROUTE.K,r=view.fdraw&&(p.routes||[]).find(x=>x.id===view.fdraw),sp=ductSpec[k]||(du?ROUTE.D[k].def:''),dn=!r&&view.fsel&&view.fsel.k==='rt'&&(p.routes||[]).find(x=>x.id===view.fsel.id);
   return `<div><select data-fbk aria-label="${du?'線槽或 PVC 管':'線路種類'}">${Object.entries(G).map(([v,o])=>`<option value="${v}" ${k===v?'selected':''}>${(p.routes||[]).some(x=>x.k===v&&x!==r)?'✓ ':''}${esc(o.n)}</option>`).join('')}</select>${du&&!r?`<select data-fds aria-label="規格" style="flex:.7">${[...new Set([...ROUTE.D[k].sizes,sp])].map(v=>`<option ${v===sp?'selected':''}>${esc(v)}</option>`).join('')}</select>`:''}</div>
@@ -4365,7 +4376,7 @@ function renderFloor(p,it){const idx=p.items.indexOf(it),st=view.fstep==null?1:v
       ${AI?'<button class="b" data-act="aiCheck" id="aiBtn">AI 檢查這個格局</button>':''}</div><div class="ai-out" id="aiOut"></div></div>
     ${galleryHTML(it)}`;
   /* 會勘平面圖：返回直接回固定臺（中間不再經過業主／報價那一頁），也不放住宅格局方案 */
-  app.innerHTML=bar(x?`<button class="back" data-act="openStation" data-id="${p.radio}">‹ ${esc(x.code||'固定臺')}</button><div class="title">平面圖</div>`:`<button class="back" data-act="toProject">‹ ${esc(p.name||'案場')}</button><div class="title">#${idx+1} ${esc(it.loc||'整層平面配置')}</div>`)
+  app.innerHTML=bar(x?`<button class="back" data-act="openStation" data-id="${p.radio}">‹ ${esc(stUI[x.kind].title(x))}</button><div class="title">平面圖</div>`:`<button class="back" data-act="toProject">‹ ${esc(p.name||'案場')}</button><div class="title">#${idx+1} ${esc(it.loc||'整層平面配置')}</div>`)
   +`<main class="fpm">
     <div class="fp-steps${sv?' s3':''}" role="tablist">${(sv?[steps[1],steps[3],steps[0]]:steps).map(([n,ic,l,sl])=>`<button class="${st===n?'on':''}" data-act="fStep" data-n="${n}" role="tab" aria-selected="${st===n}" aria-label="${l}">${ic} <span class="l">${l}</span><span class="s">${sl}</span></button>`).join('')}</div>
     ${st===0?floorStep0(it.p,it):st===1?(sv?svStep1(it.p,it):floorStep1(it.p,it)):st===2?floorStep2(it.p,it):floorStep3(it.p,it)}
@@ -4425,7 +4436,7 @@ function fTap(it,w,tol){const p=it.p,tool=view.ftool||'sel',b=FLOOR.bounds(p);
     if(!o){o={id:uid(),k:'door',w:1000,h:2100,sill:0,flip:false,entry:true};p.openings.push(o)}
     Object.assign(o,{wall:nw.w.id,s:FLOOR.g5(clamp(nw.s,(+o.w||1000)/2+100,nw.L-(+o.w||1000)/2-100)),side});view.fsel={k:'op',id:o.id};save();fRefresh();fPanel();return toast('大門已設在這面外牆')}
   if(tool==='dev'){const k=svDevOf(p),q=FLOOR.place(p,k,w[0],w[1]);if(!q)return;fUndoPush(it);const o={id:uid(),...q};(p.objs=p.objs||[]).push(o);view.fsel={k:'obj',id:o.id};view.fdev='';save();
-    if(SVDEV.every(d=>svPlaced(p,d))){view.ftool='sel';render();return toast('設備都放好了，接著按「配線」')}
+    if(svDevs().every(d=>svPlaced(p,d))){view.ftool='sel';render();return toast('設備都放好了，接著按「配線」')}
     fRefresh();return fPanel()}
   if(isRtTool(tool))return rtTap(it,w,tol);
   if(tool==='lab'){if(w[0]<b.x0||w[0]>b.x1||w[1]<b.y0||w[1]>b.y1)return;fUndoPush(it);const l={id:uid(),name:'新房間',type:'other',x:Math.round(w[0]),y:Math.round(w[1])};
@@ -4481,7 +4492,7 @@ function bindFloor2D(){const box=$('#fcan');if(!box)return;const pts=new Map();l
     if(pts.size>2)return;const it=curItem(),w=toW(e.clientX,e.clientY);if(!w||!it)return;const tol=tolW(16),tool=view.ftool||'sel',p=it.p;
     G={kind:'tap',sx:e.clientX,sy:e.clientY,w0:w,moved:false,tol,id:e.pointerId};
     /* 放設備時按到已經放好的設備＝要調整它，不是再放一個 */
-    const hd=tool==='dev'&&fPick(p,w[0],w[1],tol*0.5),onDev=hd&&hd.k==='obj'&&SVDEV.includes((p.objs.find(o=>o.id===hd.id)||{}).k);
+    const hd=tool==='dev'&&fPick(p,w[0],w[1],tol*0.5),onDev=hd&&hd.k==='obj'&&svDevs().includes((p.objs.find(o=>o.id===hd.id)||{}).k);
     if(tool==='sel'||onDev){let h=onDev?hd:fPick(p,w[0],w[1],tol);
       /* 線走在槽裡會重疊：已選到其中一條時，拖曳就拖那一條；原地再點一次換下一條（否則下面那條永遠選不到） */
       if(h&&h.k==='rt'){const hs=rtHits(p,w[0],w[1],tol).filter((q,i,A)=>q.d-A[0].d<=tol*0.5).map(q=>q.id),si=view.fsel&&view.fsel.k==='rt'?hs.indexOf(view.fsel.id):-1;if(si>=0){h={k:'rt',id:view.fsel.id};if(hs.length>1){G.next=hs[(si+1)%hs.length];G.same=hs.length}}}
@@ -4525,7 +4536,7 @@ async function floorAct(v){const it=curItem(),p=cur();if(!it||it.type!=='floor')
     p.items.splice(at,0,...nw);save();fRefresh();return toast(`已新增 ${add} 樘${upd?`、更新 ${upd} 樘`:''}門窗丈量項目（在案場清單裡）`)}
   if(v==='rtDone'){const was=(P.routes||[]).find(x=>x.id===view.fdraw);rtFinish(it);
     /* 會勘：畫完一條自動換到清單上下一種還沒畫的線，不用每次再選 */
-    if(was&&isSvItem()&&!ROUTE.isDuct(was)){const nx=RADIO.stepsOf(radio.st.find(q=>q.id===p.radio)).map(q=>q.line).find(k=>k&&!(P.routes||[]).some(r=>r.k===k));if(nx)view.frk=nx}
+    if(was&&isSvItem()&&!ROUTE.isDuct(was)){const nx=RADIO.stepsOf(svSt()).map(q=>q.line).find(k=>k&&!(P.routes||[]).some(r=>r.k===k));if(nx)view.frk=nx}
     fRefresh();return fPanel()}
   if(v==='rtNew'){rtFinish(it);view.fsel=null;fRefresh(true);return fPanel()}
   if(v==='rtBack'){const r=view.fdraw&&(P.routes||[]).find(x=>x.id===view.fdraw);if(!r)return;fUndoPush(it);r.pts.pop();if(!r.pts.length){P.routes=P.routes.filter(x=>x!==r);view.fdraw=null;view.fsel=null}save();fRefresh();return fPanel()}
@@ -4755,7 +4766,7 @@ function renderSettings(){
       <label class="b" for="importIn" style="cursor:pointer">匯入備份檔</label>
       <input type="file" id="importIn" class="vh" accept=".json,application/json">
     </div>
-    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} 臺${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場${radioHere()?`、${radio.st.length} 臺固定臺`:''}`}。${radio.unk?`<b style="color:var(--danger)">有 ${radio.unk} 臺是較新版本建立的，這個版本看不到、也備份不到，請關閉 App 重開更新。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
+    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} ${RADIO.KIND[k].q}${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場${radioHere()?`、${radio.st.length} 臺固定臺`:''}`}。${radio.unk?`<b style="color:var(--danger)">有 ${radio.unk} 臺是較新版本建立的，這個版本看不到、也備份不到，請關閉 App 重開更新。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
   </main>`;
   storageInfo();
 }
@@ -4958,14 +4969,14 @@ app.addEventListener('click',async e=>{
     /* 長方形房間：等同「繞一圈丈量」填四面牆，尺寸存在同一份丈量資料，之後可以回頭改 */
     case 'stRect':{const x=curSt();if(!x)return;const W=parseLen(($('#stW')||{}).value),D=parseLen(($('#stD')||{}).value);
       if(!(W>=1000&&W<=60000&&D>=1000&&D<=60000))return toast(`寬和深請填 ${fmtLen(1000)}～${fmtLen(60000)} ${unit}`);
-      const fi=svOpen(x,1),wl=len=>({len,turn:'R',ops:[]}),sv={first:'S',autoLast:true,name:'值班室',walls:[wl(W),wl(D),wl(W),wl(null)]},r=FLOOR.fromSurvey(sv,fi.p);if(r.err)return toast(r.err);
-      const P=r.plan;Object.assign(fi.p,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:[],paint:{},wallH:{},survey:sv});view.ftool='dev';save();render();return scrollTo(0,0)}
+      const fi=svOpen(x,1),wl=len=>({len,turn:'R',ops:[]}),U=stUI[x.kind],sv={first:'S',autoLast:true,name:U.room,walls:[wl(W),wl(D),wl(W),wl(null)]},r=FLOOR.fromSurvey(sv,fi.p);if(r.err)return toast(r.err);
+      const P=r.plan;Object.assign(fi.p,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:[],paint:{},wallH:{},survey:sv});view.ftool=U.fill&&U.fill(fi.p,x)?'sel':'dev';save();render();return scrollTo(0,0)}
     case 'units':return go('units');
     case 'rfAdd':{const x=curSt();if(!x||x.freqs.length>=50)return;x.freqs.push({mhz:null,use:''});rTouch(x);const at=scrollY;render();scrollTo(0,at);
       const ins=document.querySelectorAll('[data-rq][data-k="mhz"]');if(ins.length)ins[ins.length-1].focus();return}
     case 'rfDel':{const x=curSt();if(!x)return;x.freqs.splice(+b.dataset.i,1);rTouch(x);const at=scrollY;render();scrollTo(0,at);return}
     case 'stDel':{const x=curSt();if(!x)return;
-      if(!await ask2(`刪除「${x.code||'未編號'}」？`,'這臺的基本資料、照片與平面圖都會一起刪除，無法復原。建議先到「設定」備份。'))return;
+      if(!await ask2(`刪除「${stUI[x.kind].title(x)}」？`,`這${RADIO.kindOf(x).q}的基本資料、照片與平面圖都會一起刪除，無法復原。建議先到「設定」備份。`))return;
       if(!await stDrop(x))return toast(DELFAIL);
       /* 刪掉最後一臺時單位不要跟著從清單消失（之後換新設備還會用到） */
       if(x.unit.br||x.unit.grp||x.unit.post){const n0=radio.cfg.units.length;radio.cfg.units=RADIO.mergeUnits(radio.cfg.units,[x.unit]);if(radio.cfg.units.length!==n0)rCfgTouch()}
@@ -5274,10 +5285,10 @@ async function copyProject(p){const ids=PROJ.photoIds(p);let ph=false;
   finally{busy(false)}}
 /* 複製固定臺：設備資料＋它的會勘案場（平面圖、配線、工項，照片可選）。會勘案場先寫好才建設備，中途失敗不會留下空殼 */
 async function copyStationUI(x){const sp=svProjOf(x),ids=sp?PROJ.photoIds(sp):[],code=RADIO.nextCode(radio.st,RADIO.kindOf(x).pre),o=ids.length?[['1',`連照片一起複製（${ids.length} 張）`,'primary'],['0','不要照片，只複製資料','']]:[['0','複製','primary']];
-  const r=await choose(`複製「${x.code||'未編號'}」成新的一臺：${code}`,'單位、型號、會勘紀錄、平面圖與配線都會複製；主機序號、座標、安裝日期留空，要重新填。',o);if(r==null)return;
+  const U=stUI[x.kind],r=await choose(`複製「${U.title(x)}」成新的一${RADIO.kindOf(x).q}：${code}`,U.copy[0],o);if(r==null)return;
   try{const map=r==='1'?await copyPhotos(ids):null;if(r==='1'&&!map)return toast('複製失敗：手機空間可能不足，沒有新增任何東西');
     const n=RADIO.copyStation(x,uid(),code,rNow());if(sp){const q=normProject(PROJ.copy(sp,{uid,photos:map,name:`${code} 會勘`,date:today()}));q.radio=n.id;projects.unshift(q);save()}
-    radio.st.push(n);rTouch(n);go('station',n.id);toast(`已複製成 ${code}，請填主機序號、座標與安裝日期`)}
+    radio.st.push(n);rTouch(n);go('station',n.id);toast(`已複製成 ${code}，請填${U.copy[1]}`)}
   finally{busy(false)}}
 /* ================= 照片與標誌 ================= */
 /* 縮到長邊 max 以內、轉成 JPEG。手機記憶體不夠時畫布會交出空的圖，要當成失敗，不能存進去 */
@@ -5755,8 +5766,8 @@ async function importBackup(file){if(!file)return;const got=new Set();
       radio.st=mg.list;radio.cfg={...radio.cfg,units};
       if(inc.length)rmsg=`新增 ${mg.add}、更新 ${mg.upd} 臺${mg.skip?`，${mg.skip} 臺手機上的比較新、沒有覆蓋`:''}${mg.dup?`。⚠ ${mg.dup} 臺的設備編號和手機上的重複，請到清單確認`:''}`}
     flush();busy(false);
-    const nPh=RI?[...RI.photos].filter(id=>got.has(id)).length:0,lost=RI?RI.photos.size-nPh:0;
-    toast(RI?`已匯入：${rmsg}${nPh?`、照片 ${nPh} 張`:''}${RI.kept?`。手機上原有的 ${RI.kept} 張照片也留著`:''}${RI.other?`。另外 ${RI.other} 個門窗案場沒有匯入，請留在丈量大師`:''}${lost?`。⚠ ${lost} 張照片不在檔案裡`:''}${unk?`。⚠ ${unk} 臺是較新版本的，請更新 App 後再匯入一次`:''}`
+    const nPh=RI?[...RI.photos].filter(id=>got.has(id)).length:0,lost=RI?RI.photos.size-nPh:0,hid=RAPP?inc.filter(x=>!kindsOn().includes(x.kind)).length:0;
+    toast(RI?`已匯入：${rmsg}${nPh?`、照片 ${nPh} 張`:''}${RI.kept?`。手機上原有的 ${RI.kept} 張照片也留著`:''}${RI.other?`。另外 ${RI.other} 個門窗案場沒有匯入，請留在丈量大師`:''}${lost?`。⚠ ${lost} 張照片不在檔案裡`:''}${unk?`。⚠ ${unk} 臺是較新版本的，請更新 App 後再匯入一次`:''}${hid?`。其中 ${hid} 筆是隱藏的種類，連點標題 5 下才會出現`:''}`
       :`已匯入：新增 ${add} 個、更新 ${rep} 個案場${rmsg?'；固定臺'+rmsg:''}`);go('list')}
   catch(err){/* 沒有案場用到的照片不留在手機上佔空間 */const use=new Set(projects.flatMap(PROJ.photoIds));for(const id of got)if(!use.has(id))await delPhoto(id);
     busy(false);toast('匯入失敗：'+(err&&err.message||err))}

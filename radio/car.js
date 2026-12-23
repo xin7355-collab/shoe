@@ -289,7 +289,7 @@ function carDock(x,t){if(t!=='plan'||!x.car.type)return '';const f=carSel(),p=CA
     <div class="kd-n">${kArrows()}<button type="button" class="t" data-act="${p.ok?'carHome':'carOK'}" ${p.ok&&!mv?'disabled':''}>${p.ok?'放回原位':'✓ 確認'}</button></div></div></div>`}
 /* 換了內容之後只換看得到的那幾塊；方向鍵按住的時候只換圖，按鈕不能動 */
 const carDraw=x=>{const c=$('#carcan');if(c)c.innerHTML=kCan(bCar(x,{sel:carSel()}),'carTap','車子平面圖，點設備可以選取')};
-function carSet(x){if(stTabOf(x)==='plan'){const at=scrollY;render();return scrollTo(0,at)}
+function carSet(x){if(stTabOf(x)==='plan')return kRedraw(x);
   const a=$('#svrows'),b=$('#carlead');if(b)b.outerHTML=carLead(x);if(a){a.innerHTML=svRowsHTML(x);const sp=svProjOf(x);if(sp)loadIds(sp.photos)}svProg(x)}
 addUI('car',{sv:'規劃',rep:'架設報告',geo:false,side:x=>x.car.plate||'未填車牌',sub:x=>[carName(x.car.type)||'未選車種',x.car.make].filter(Boolean).join('・'),
   tabs:[['info','車輛資料'],['sv','架設位置'],['plan','平面圖']],next:'🚗 下一步：看平面圖',ph:'例：座椅下面有原廠的線、行李廂要留給裝備',

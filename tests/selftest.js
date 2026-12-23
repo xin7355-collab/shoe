@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺、貼文字匯入、照片標註、案場複製、照片座標、會勘報告與 Word、備份分段讀取、搬到無線電大師）單獨驗證；另外抽出 PDF 報告的排版函式檢查換頁，並檢查 tools/build-radio.js 產生的無線電大師。
+/* 丈量大師 離線自我測試：從 index.html 抽出 @@PURE 區塊（家具庫、範本、構想解析、用電估算、整層平面、DAE 寫出、DXF 匯入、裝修工項、無線電固定臺（車裝臺、站臺在 radio/*.js 的同名區塊）、貼文字匯入、照片標註、案場複製、照片座標、會勘報告與 Word、備份分段讀取、搬到無線電大師）單獨驗證；另外抽出 PDF 報告的排版函式檢查換頁，並檢查 tools/build-radio.js 產生的無線電大師。
  * 用法：node tests/selftest.js　（不需網路、不需安裝套件） */
 'use strict';
 const fs=require('fs'),path=require('path');
@@ -739,7 +739,7 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(html.includes('<html lang="zh-Hant">')&&Object.keys(RA.KIND).join()==='fixed','丈量大師本身只有固定臺：'+Object.keys(RA.KIND))}
 // ===== 無線電大師自己的純邏輯（radio/*.js 的 @@PURE 區塊接在主程式後面執行；另外一份，不會動到上面的 RADIO） =====
 const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSync(path.join(__dirname,'..','radio',f),'utf8'),q=t.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
-  ok(q&&!/\b(document|window|view)\b[.[]/.test(q[1]),f+'：有純邏輯區塊，而且不碰畫面');return q[1]}).join('\n')+'\nreturn {RADIO,REPORT,DOCX,KIT,CAR}')();
+  ok(q&&!/\b(document|window|view)\b[.[]/.test(q[1]),f+'：有純邏輯區塊，而且不碰畫面');return q[1]}).join('\n')+`\nreturn {RADIO,REPORT,DOCX,KIT,FLOOR,ROOM,ROUTE,${files.map(f=>f.slice(0,-3).toUpperCase()).join()}}`)();
 {const {RADIO:Q,REPORT:P,DOCX:D,KIT:K,CAR:C}=radPure(['kit.js','car.js']),now='2026-12-23T00:00:00.000Z',car=(t,o={})=>{const x=Q.blank('c1',now,'car');Object.assign(x.car,{type:t},o);return x},TY=Object.keys(C.T);
   /* 圖旁邊的說明：放得下的時候，一定不重疊、不超出 */
   {const rnd=RND(11);let bad=0;for(let t=0;t<800;t++){const L=Array.from({length:1+rnd(7)},()=>({y:rnd(4000),h:100+rnd(400)})),need=L.reduce((a,q)=>a+q.h+60,0),y1=need+rnd(3000),A=K.stack(L,0,y1,60);
@@ -781,6 +781,74 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     ok(H.join()==='一、基本資料,二、架設位置,三、備註,四、注意事項,五、車子平面圖,六、材料（估算）','架設報告的章節：'+H);ok(/座椅後面（駕駛側）/.test(t)&&/（建議，尚未確認）/.test(t)&&!/座椅後面（駕駛側）（建議/.test(t)&&JSON.stringify(B.find(b=>b.t==='table').rows[0]).includes('1、2'),'確認過的照印，沒確認的註明是建議，照片寫號碼');
     ok(!/不可以印出來|王小明/.test(t),'設備備註、規劃人員不印在報告');const z=D.parts({blocks:B.filter(b=>b.t!=='photos'),imgs:new Map([['plan',{rid:'rId10',w:1000,h:1200}]]),media:[{rid:'rId10',file:'image1.png',ext:'png'}],foot:'頁尾',title:'架設報告',now}).find(f=>f.name==='word/document.xml').data;ok(z.includes('&lt;b&gt;&amp;')&&z.includes('rId10'),'Word：車牌裡的特殊字元有轉換、車子平面圖有放進去');
     ok(C.report(car(''),[]).filter(b=>b.t==='h').length===2,'沒選車種：只有基本資料和注意事項');const b=C.bom(x);ok(b[0].name==='天線座'&&b[0].spec==='夾式'&&b.every(q=>q.n>0&&q.unit)&&b.some(q=>/保險絲/.test(q.name)),'材料表')}
+}
+// ===== 站臺：兩座機櫃、不斷電粗估、鐵塔天線、機房、規劃報告 =====
+{const {RADIO:Q,REPORT:P,DOCX:D,FLOOR:F,ROOM:M,ROUTE:T,SITE:S}=radPure(['kit.js','car.js','site.js']),now='2026-12-23T00:00:00.000Z',rnd=RND(23);let nid=0;const id=()=>'i'+(++nid);
+  const mk=(f,k='s1')=>{const x=Q.blank(k,now,'site');if(f)f(x.site,x);return x},all=s=>s.rk.flatMap(r=>r.L),J=JSON.stringify;
+  /* 機櫃沒有壞掉：都在範圍內、沒有疊在一起、id 沒有重複 */
+  const good=s=>s.rk.length===2&&new Set(all(s).map(o=>o.id)).size===all(s).length&&s.rk.every(r=>{const c=[];return r.L.every(o=>{let k=Number.isInteger(o.at)&&Number.isInteger(o.u)&&o.at>=1&&o.u>=1&&o.at+o.u-1<=r.u;for(let i=o.at;k&&i<o.at+o.u;i++)k=!c[i]&&(c[i]=true);return k})});
+  ok(Object.keys(Q.KIND).join()==='fixed,car,site'&&Q.KIND.site.hide==='siteOn'&&!Q.KIND.car.hide&&S.STEPS.map(q=>q.k).join()==='srack,sups,spwr,sroom,stow,somni,slte,smw,sfeed,sgnd','站臺登記好了：平常藏起來、十個會勘項目');
+  {const K=Object.keys(Q.KIND).flatMap(k=>Q.stepsOf({kind:k}).map(q=>q.k));ok(new Set(K).size===K.length,'三種設備的照片分類代號不重複');for(const q of S.STEPS)for(const f of q.f)ok(f.o.length>=3&&new Set(f.o).size===f.o.length&&f.o.every(v=>Q.parse(f.p,v).v===v),`${q.n}・${f.l}：選項不重複、存得進欄位`)}
+  ok(['gr1','gr2','gin'].every(k=>M.byK[k].old&&M.byK[k].c==='無線電'&&!R.byK[k])&&!M.search('機櫃 1').length,'機櫃、進線口的圖塊只有無線電大師有，而且不列在家具選單');
+  /* 建議的排法：1～8 臺、各種高度 */
+  for(const u of [18,24,27,32,36,42,45,47])for(let n=1;n<=8;n++){const r=S.starter(n,u,id),s={rk:r.rk,tx:null,duty:null,hrs:null},g=all(s).filter(o=>o.k==='gtr').length;ok(good(s)&&g+r.no.filter(q=>/GTR/.test(q)).length===n&&!S.care(s).length,`${u}U・${n} 臺：沒有疊在一起、重的在下面、GTR 8000 之間有通風、放不下的有講`);
+    if(u>=42&&n<=6)ok(!r.no.length&&S.load(s).have>=S.load(s).need,`${u}U・${n} 臺：全部放得下、不斷電主機夠大：${r.no}`)}
+  {const s={rk:S.starter(2,42,id).rk},t=r=>S.sorted(r).map(o=>S.uText(o)+' '+S.nameOf(o)).join('｜');ok(t(s.rk[0])==='U41～U42 饋線避雷器面板｜U35～U40 雙工器／合路器｜U24～U26 GTR 8000 基地臺｜U23 通風面板｜U20～U22 GTR 8000 基地臺','機櫃 1：避雷器、合路器在上，GTR 8000 在腰到胸口：'+t(s.rk[0]));
+    ok(/^U42 光纖終端箱｜U41 網路配線架｜U40 網路交換器｜/.test(t(s.rk[1]))&&/U9 電源分配器｜U7～U8 不斷電主機 3 kVA｜U4～U6 不斷電電池箱｜U1～U3 不斷電電池箱$/.test(t(s.rk[1])),'機櫃 2：網路在上，不斷電和電池在最下面：'+t(s.rk[1]));ok(J(S.total(s.rk[0]))===J({used:15,free:27,kg:44,nk:['饋線避雷器面板','雙工器／合路器']}),'用了幾 U、多重、哪些沒填：'+J(S.total(s.rk[0])))}
+  /* 上移、下移：碰到別的設備就對調；移上去再移下來會回到原樣 */
+  {const s={rk:S.starter(3,42,id).rk},g=all(s).find(o=>o.k==='gtr').id,n0=all(s).length,b=J(s);ok(S.step(s,g,1)&&S.step(s,g,-1)&&J(s)===b,'上移再下移：回到原樣');let k=0;while(S.step(s,g,-1)&&k<99)k++;ok(S.find(s,g).o.at===1&&good(s)&&!S.step(s,g,-1),'一路往下移到底就停，路上的設備都還在');k=0;while(S.step(s,g,1)&&k<99)k++;ok(S.find(s,g).o.at===40&&good(s)&&all(s).length===n0,'一路往上移到頂就停');ok(!S.step(s,'沒有這個',1),'沒有這個設備：不動作')}
+  /* 亂按幾千次，機櫃都不會壞掉、設備不會不見 */
+  {let bad=0,lost=0;for(let t=0;t<150;t++){const s={rk:S.starter(1+rnd(8),[24,42,47][rnd(3)],id).rk};for(let i=0;i<40;i++){const A=all(s),o=A[rnd(A.length)],n=A.length,b=J(s),q=rnd(6);let d=0;
+        if(q===0)S.step(s,o.id,1);else if(q===1)S.step(s,o.id,-1);else if(q===2){if(S.other(s,o.id)&&J(s)!==b)bad++}else if(q===3)d=S.add(s,S.LIB[rnd(S.LIB.length)].k,id(),rnd(2))?1:0;else if(q===4){if(S.resize(s,o.id,1+rnd(9))&&J(s)!==b)bad++}else if(S.tall(s,rnd(2),12+rnd(40))&&J(s)!==b)bad++;
+        if(!good(s))bad++;if(all(s).length!==n+d)lost++}}ok(!bad&&!lost,`亂按 6000 次：機櫃壞掉 ${bad} 次、設備不見 ${lost} 次；做不到的時候原封不動`)}
+  {const s={rk:S.starter(2,42,id).rk},g=S.sorted(s.rk[0]).find(o=>o.k==='gtr');ok(S.other(s,g.id)===''&&S.find(s,g.id).r===1&&S.find(s,g.id).o.at===24,'換到另一座：盡量同樣高度');ok(S.other(s,'沒有')==='找不到這個設備');
+    const a=S.add(s,'gtr',id());ok(S.find(s,a.id).r===0&&!s.rk[0].L.some(o=>o.k==='gtr'&&o!==a&&(o.at+o.u===a.at||a.at+a.u===o.at)),'加一臺 GTR 8000：放機櫃 1，旁邊留通風');ok(S.find(s,S.add(s,'sw',id()).id).r===1&&S.find(s,S.add(s,'blank',id(),1).id).r===1&&S.find(s,S.add(s,'shelf',id(),0).id).r===0,'網路設備放機櫃 2；面板、層板放正在看的那一座');
+    s.rk[0].u=s.rk[1].u=52;let k=0;while(S.add(s,'comb',id())&&k<30)k++;ok(S.add(s,'comb',id())===null&&good(s),'兩座都滿了：回傳 null');ok(/還有設備/.test(S.tall(s,0,20))&&s.rk[0].u===52&&/沒有連續 30U/.test(S.resize(s,a.id,30)),'改矮、改大放不下：說原因，不動')}
+  {const s={rk:[{n:'A',u:42,L:[]},{n:'B',u:42,L:[{id:'b',k:'bat',n:'電池',u:3,at:30,kg:null},{id:'g',k:'gtr',n:'G',u:3,at:10,w:null},{id:'h',k:'gtr',n:'G',u:3,at:13,w:null}]}]};const c=S.care(s);ok(c.length===2&&/機櫃 2 的「電池」很重/.test(c[0])&&/緊貼/.test(c[1]),'重的放太高、GTR 8000 貼在一起會提醒：'+c)}
+  /* 不斷電：2 臺全部同時發射、一半時間在發射、撐 4 小時 */
+  {const s=mk(s=>{s.rk=S.starter(2,42,id).rk}).site;let l=S.load(s);ok(l.mx===1000&&l.av===610&&l.size===1500&&l.wh===3389&&l.bats===3&&l.have===3000&&l.miss.join()==='網路交換器,路由器,微波室內機,LTE 路由器','不斷電粗估：'+J(l));
+    s.tx=1;s.duty=100;s.hrs=8;l=S.load(s);ok(l.mx===610&&l.av===610&&l.size===1000&&l.wh===6778&&l.bats===6,'只有一臺發射、撐 8 小時：'+J(l));s.tx=9;ok(S.load(s).tx===2,'同時發射不會比臺數多');all(s).find(o=>o.k==='sw').w=100;ok(S.load(s).mx===1100&&S.load(s).miss.length===3,'填了耗電就算進去');all(s).find(o=>o.k==='rt').w=0;ok(S.load(s).mx===1100&&S.load(s).miss.length===2,'填 0＝不用電，不再列成沒填');all(s).find(o=>o.k==='gtr').w=300;ok(S.load(s).mx===900,'每一臺可以自己填耗電');
+    l=S.load({rk:[]});ok(l.mx===0&&l.bats===0&&l.n===0&&l.size===1000&&!Object.values(l).some(Number.isNaN),'沒有設備：不會算出怪數字')}
+  /* 鐵塔：各種高度的建議 */
+  {let bad=0;for(let h=1;h<=120;h+=.5){const s=mk(s=>{s.tw.h=h;s.an=S.antennas(s,id)}).site,[o,w,l]=s.an;if(o.h!==h||w.h>h||l.h>w.h||l.h<0||(h>=12&&S.warns(s).some(q=>/只隔/.test(q.s)))||s.an.some(a=>a.dir!==null||!Number.isFinite(a.h)))bad++}ok(!bad,'塔高 1～120 m：全向性在塔頂、微波在中間、LTE 最低，12 m 以上都隔得開：'+bad)}
+  {const s=mk(s=>{s.tw.h=30;s.an=S.antennas(s,id)}).site,[o,w,l]=s.an;ok(o.h===30&&w.h===22.5&&l.h===15&&!S.warns(s).length,'30 m 的塔：30、22.5、15 m');
+    ok(S.turn(s,w.id,0,5)&&w.dir===0&&S.turn(s,w.id,0,-5)&&w.dir===355&&S.turn(s,w.id,0,5)&&w.dir===0,'轉方向：第一下先到正北，355 度再轉就回到 0');ok(!S.turn(s,o.id,0,5)&&!S.turn(s,o.id,.5,0)&&S.turn(s,o.id,-.5,0)&&o.h===29.5&&!S.turn(s,'沒有',1,0),'全向性不能轉、塔頂不能再往上');o.h=30;let k=0;while(S.turn(s,l.id,-.5,0)&&k<99)k++;ok(l.h===0,'一路往下到塔腳就停');l.h=15;
+    const r=S.put(s,'rod',id()),g=S.put(s,'gps',id()),o2=S.put(s,'omni',id());ok(r.h===30&&r.len===4&&g.h===3&&o2.h===24&&S.order(s)[0]===r,'避雷針比天線高 1 m、GPS 放低處、第二支全向性放第一支下面：'+[r.len,g.h,o2.h]);
+    S.retower(s,20);ok(o.h===20&&r.h===20&&w.h===20&&o2.h===20&&l.h===15&&g.h===3,'塔變矮：塔頂的跟著、太高的往下移、其他不動');S.retower(s,50);ok(o.h===50&&l.h===15,'塔變高：塔頂的跟著上去')}
+  {let bad=0;for(const h of [40,55,80])for(const k of ['lte','mw','yagi','own']){const s=mk(s=>{s.tw.h=h;s.an=S.antennas(s,id)}).site;S.put(s,k,id());if(S.warns(s).some(q=>/只隔/.test(q.s)))bad++}for(let t=0;t<300;t++){const s=mk(s=>{s.tw.h=2+rnd(90);s.an=S.antennas(s,id)}).site;for(let i=0;i<9;i++)S.put(s,S.ANT[rnd(S.ANT.length)].k,id());if(s.an.some(a=>!(a.h>=0&&a.h<=s.tw.h&&a.len>0))||new Set(S.order(s)).size!==s.an.length||S.bom(s).some(b=>!(b.n>0)))bad++}ok(!bad,'加天線：找得到隔得開的高度，怎麼加都在塔上：'+bad)}
+  /* 方位與距離：正北一度約 111.2 km；兩邊互看差 180 度 */
+  {const A={lat:23.5,lng:121},a=S.aim(A,{lat:24.5,lng:121}),b=S.aim(A,{lat:23.5,lng:122}),c=S.aim(A,{lat:23.62,lng:121.09}),d=S.aim({lat:23.62,lng:121.09},A);ok(a.dir===0&&near(a.km,111.2,.1)&&b.dir===90&&near(b.km,102,.2)&&c.dir===34&&c.km===16.2&&Math.abs(d.dir-c.dir-180)<=1,'兩個座標算方向和距離：'+J([a,b,c,d]));ok(S.aim(A,A)===null&&S.aim(A,null)===null&&S.aim(null,A)===null&&S.aim(A,{lat:1,lng:null})===null,'缺座標、同一個地方：不算');ok(S.dirText(0)==='北 0°'&&S.dirText(34)==='東北 34°'&&S.dirText(350)==='北 350°'&&S.dirText(null)==='方向未定','方向的說法')}
+  /* 線長：30 m 內 400、超過 1/2（使用者訂的規則），多抓一成 */
+  {const s=mk(s=>{s.tw.h=60}).site,L=(k,h)=>S.line(s,{k,h});ok(L('omni',20).spec==='400'&&L('omni',20).m===33&&L('omni',20.5).spec==='1/2'&&L('omni',20.5).m===34&&L('mw',10).n==='微波訊號線'&&!L('mw',10).co&&L('rod',60)===null&&L('gps',3).m===15,'線長與換線');s.tw.run=0;ok(L('lte',30).spec==='400','塔腳到機櫃可以是 0');s.tw.run=null;
+    s.an=S.antennas(s,id);const B=S.bom(s),n=k=>B.find(b=>b.name===k).n;ok(n('同軸避雷器')===4&&n('N 型接頭')===4&&n('饋線接地夾')===6&&B.every(b=>b.unit&&b.note),'材料：每條饋線避雷器 2 組、接地夾 3 組');s.tw.h=61;ok(S.bom(s).find(b=>b.name==='饋線接地夾').n===8,'超過 60 m：塔身中間多接地一次')}
+  /* 提醒 */
+  {const s=mk(s=>{s.tw.h=30;s.an=S.antennas(s,id)}).site,[o,w,l]=s.an;w.h=16;let t=S.warns(s);ok(t.length===1&&t[0].id===l.id&&t[0].s.startsWith('「3 LTE 天線」和「2 微波天線」上下只隔 0.4 m'),'太近：用圖上的編號講是哪兩支：'+J(t));s.tw.sep=.5;l.h=14;ok(!S.warns(s).length,'間隔可以自己訂');s.tw.sep=null;w.h=22;l.h=15;o.h=27;ok(S.warns(s).some(q=>/全向性天線」裝在塔身旁邊/.test(q.s)),'全向性不在塔頂');o.h=30;const r=S.put(s,'rod',id());ok(!S.warns(s).length);r.len=2;ok(S.warns(s).some(q=>/避雷針」沒有比天線高/.test(q.s)),'避雷針太短');r.len=4;s.tw.base=26;ok(S.warns(s).some(q=>/航空障礙燈/.test(q.s))&&(s.tw.base=25.9,!S.warns(s).length),'最高點離地 60 m 起要航空障礙燈');ok(!S.warns(mk().site).length,'還沒填塔高：沒有提醒')}
+  /* 機房：各種大小照建議擺 */
+  {const wl=len=>({len,turn:'R',ops:[]}),box=(W,D)=>F.fromSurvey({first:'S',autoLast:true,name:'機房',walls:[wl(W),wl(D),wl(W),wl(null)]},null).plan;let n=0,no=0;
+    for(let W=1000;W<=8000;W+=350)for(let H=1000;H<=8000;H+=350){const p=box(W,H),r=S.room(p,id),fit=Math.max(W,H)>=1200&&Math.min(W,H)>=1000;if(!r){no++;if(W>=1200&&H>=1400||H>=1200&&W>=1400)ok(false,`${W}×${H}：放得下卻沒放`);continue}n++;p.objs=r.objs;p.routes=r.routes;const G=F.rooms(p).regs[0].bb,b=r.objs.map(o=>{const c=M.byK[o.k],q=o.r%180?[c.d,c.w]:[c.w,c.d];return {k:o.k,x0:o.x-q[0]/2,x1:o.x+q[0]/2,y0:o.y-q[1]/2,y1:o.y+q[1]/2}}),e=p.ext/2,hit=(a,c)=>a.x0<c.x1-1&&c.x0<a.x1-1&&a.y0<c.y1-1&&c.y0<a.y1-1;
+        const [g1,g2]=b,C=S.clear(p),lab=p.labels.find(l=>l.id===r.lab.id),deep=Math.max(W,H)>=2550;
+        if(!fit||b.some(q=>q.x0<G[0]+e-1||q.x1>G[2]-e+1||q.y0<G[1]+e-1||q.y1>G[3]-e+1)||hit(g1,g2)||[g1,g2].some(g=>r.lab.x>g.x0&&r.lab.x<g.x1&&r.lab.y>g.y0&&r.lab.y<g.y1)||!lab||F.rooms({...p,labels:[{...lab,...r.lab}]}).labs[0].reg<0||C.length!==2||C.some(c=>!c.front||!c.rear)||Object.keys(T.missing(r.routes)).length||T.bom(r.routes).some(q=>!(q.n>0)))ok(false,`機房 ${W}×${H}：${J(b.map(q=>q.k))}`);
+        if(deep&&Math.min(W,H)>=1200&&S.tight(C).length)ok(false,`機房 ${W}×${H} 深度夠，走道卻不夠：${S.tight(C)}`)}
+    ok(n>350&&no>5,`機房 ${n} 種大小：設備都在房間裡、機櫃不重疊、房名不壓到機櫃、線槽都有畫；太小的 ${no} 種不放`);
+    const p=box(4200,3800),r=S.room(p,id);p.objs=r.objs;ok(S.gapText(S.clear(p))==='機櫃 1、2：前面 1.90 m、後面 0.90 m'&&!S.tight(S.clear(p)).length,'前後走道：'+S.gapText(S.clear(p)));
+    p.objs[0].y+=1500;ok(/^機櫃 1：前面 0\.40 m.*；機櫃 2：/.test(S.gapText(S.clear(p)))&&/機櫃 1 前面離牆只有 0\.40 m，要 0\.9 m 以上/.test(S.tight(S.clear(p)).join()),'移到太靠近牆：'+S.tight(S.clear(p)));
+    /* 電源線槽和饋線線槽不交叉 */
+    const seg=q=>q.pts.slice(1).map((b,i)=>[q.pts[i],b]),x=([a,b],[c,d])=>{const f=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return f(a,b,c)!==f(a,b,d)&&f(c,d,a)!==f(c,d,b)},tr=r.routes.filter(q=>q.k==='tray');ok(tr.length===2&&!seg(tr[0]).some(a=>seg(tr[1]).some(b=>x(a,b))),'電源線槽和饋線線槽不交叉');ok(!S.clear({...p,objs:[]}).length&&S.room({...p,walls:[]},id)!==undefined,'沒有機櫃：不算走道')}
+  /* 讀檔清洗：疊在一起的移開、認不得的當成其他設備 */
+  {const bad={kind:'site',code:'A',site:{name:'N'.repeat(99),tx:-1,duty:'999',hrs:{},tw:{k:'__proto__',h:'9e9',base:-5,run:12.3,sep:0},rk:[{n:7,u:999,L:[{id:'a',k:'gtr',at:1,u:3,w:'x',kg:-1},{id:'a',k:'constructor',n:'\u0001怪\n名',at:2,u:2},{k:'ups',va:5e9,at:-4,u:0},null,7,...Array(99).fill({k:'comb',at:1,u:6})]},{L:[]}],
+      an:[{id:'<b>',k:'toString',h:-9,dir:725,len:999,far:'F'.repeat(99),fid:'"><script>'},{k:'omni',h:1e9,dir:90},{k:'mw',dir:-10},'x']}},x=Q.cleanStation(bad,'z9'),s=x.site;
+    ok(good(s)&&s.rk[0].u===42&&s.rk[0].n==='無線電'&&s.rk[0].L[1].k==='own'&&s.rk[0].L[1].n==='怪 名'&&s.name.length===40&&s.tw.k==='self'&&s.tw.h===null&&s.tw.run===12.3&&s.duty===null,'惡意檔案：機櫃');ok(s.an.length===3&&s.an[0].k==='own'&&s.an[0].dir===5&&s.an[0].len===1&&s.an[0].far.length===40&&s.an[0].fid===''&&s.an[1].dir===null&&s.an[2].dir===350&&new Set(s.an.map(a=>a.id)).size===3&&s.an.every(a=>/^[\w-]+$/.test(a.id)),'惡意檔案：天線：'+J(s.an));
+    ok(J(Q.cleanStation(x,'z9'))===J(x),'清洗兩次一樣');for(const o of [undefined,null,7,'x',{},{rk:[1,2]},{rk:[{L:[]}]},{an:{}},{tw:null},{q:5}]){const y=Q.cleanStation({kind:'site',site:o},'z');ok(!y.site.rk.length&&!y.site.an.length&&y.site.tw.k==='self'&&y.site.q.rack===''&&y.model==='GTR 8000','資料不完整也讀得進來：'+J(o))}
+    const g=mk((s,x)=>{x.code='SITE-001';s.name='甲山站';s.rk=S.starter(4,42,id).rk;s.tw.h=33.5;s.an=S.antennas(s,id);s.an[1].dir=34;s.an[1].fid='s2';s.q.rack='新設兩座機櫃'});ok(J(Q.cleanStation(JSON.parse(J(g)),'s1').site)===J(g.site),'好的資料：備份再讀回來一字不差');
+    const y=Q.copyStation(g,'s9',Q.nextCode([g],Q.kindOf(g).pre),now);ok(y.code==='SITE-002'&&y.site.name===''&&y.site.rk[0].L.length===g.site.rk[0].L.length&&y.site.rk!==g.site.rk&&y.site.an.every(a=>a.dir===null&&!a.fid&&!a.far)&&g.site.an[1].dir===34&&y.site.q.rack==='新設兩座機櫃','複製站臺：設計照抄，站名、方向、對方站臺留空');ok(Q.search([g,y],'甲山').length===1,'搜尋站名')}
+  /* 帶到會勘頁的說明、還沒填的、報告 */
+  {const x=mk();ok(S.STEPS.every(q=>S.brief(x,q.k)==='')&&S.missing(x,false).length===17,'什麼都沒做：沒有說明，17 項沒填：'+S.missing(x,false).length);ok(S.report(x).filter(b=>b.t==='h').map(b=>b.s).join()==='一、基本資料,二、現場狀況與作法,三、注意事項','空的報告只有三章');
+    x.code='SITE-001';x.note='不可以印出來的備註';x.sv.who='王小明';x.sv.date='2026-12-23';x.sv.note='路窄 <b>&';x.unit={br:'甲分署',grp:'',post:''};const s=x.site;s.name='甲"山<站>';s.rk=S.starter(6,42,id).rk;s.tw.h=30;s.an=S.antennas(s,id);s.an[1].dir=34;s.q.gen='沒有發電機';for(const o of all(s))o.kg=null;
+    const p=F.fromSurvey({first:'S',autoLast:true,name:'機房',walls:[4200,3800,4200,null].map(len=>({len,turn:'R',ops:[]}))},null).plan,r=S.room(p,id);p.objs=r.objs;p.routes=r.routes;const far=a=>a.k==='mw'?'乙水站':'',B=S.report(x,{plan:p,size:'460 × 420 cm',photos:[{id:'a',n:1,k:'stow',cap:'鐵塔'},{id:'b',n:2,k:'stow',cap:'鐵塔'}],far,km:a=>a.k==='mw'?{dir:34,km:16.2}:null}),t=J(B),H=B.filter(b=>b.t==='h').map(b=>b.s);
+    ok(H.join()==='一、基本資料,二、現場狀況與作法,三、備註,四、機櫃配置,五、不斷電系統（粗估）,六、鐵塔與天線,七、鐵塔材料（估算）,八、機房平面圖,九、配線與線槽,十、材料估算（含一成餘裕）,十一、注意事項','規劃報告的章節：'+H);ok(B.filter(b=>b.t==='plan').map(b=>b.k||'plan').join()==='rack,tower,plan','三張圖都在');
+    ok(!/不可以印出來|王小明|undefined|NaN|null/.test(t)&&!/\b0 kg/.test(t)&&/設備重量都還沒填/.test(t),'設備備註、會勘人員不印；沒填的重量不印成 0');ok(/對 乙水站，16\.2 km/.test(t)&&/東北 34°/.test(t)&&/有沒有發電機：沒有發電機/.test(t)&&/1、2/.test(t)&&/須由合格電匠／電機技師依用戶用電設備裝置規則確認/.test(t)&&/結構技師/.test(t),'對方站臺、方向、照片號碼、用電與結構的提醒都在');ok(!/沒有畫線槽/.test(t),'照建議擺的機房，線槽都有算到');
+    ok(B.find(b=>b.k==='tower').h===16&&(()=>{for(let i=0;i<9;i++)S.put(s,'lte',id());const h=S.report(x).find(b=>b.k==='tower').h;return h===22})(),'天線多，圖就放高一點');
+    const img=k=>[k,{rid:'rId1'+k.length,w:1000,h:1200}],z=D.parts({blocks:B.filter(b=>b.t!=='photos'),imgs:new Map([img('rack'),img('tower'),img('plan')]),media:[],foot:'頁尾',title:'規劃報告',now}).find(f=>f.name==='word/document.xml').data;ok(z.includes('甲&quot;山&lt;站&gt;')||z.includes('甲"山&lt;站&gt;'),'Word：站名裡的特殊字元有轉換');ok((z.match(/<w:drawing>/g)||[]).length===3,'Word：三張圖都放進去')}
 }
 // 備份檔分段讀取：結果要和一次 JSON.parse 完全一樣，不管切在哪裡
 (async()=>{

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺。
+/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺。
  * 用法：node tests/e2e.js
  *   需要 playwright（require('playwright') 找得到）與 Chromium；git 找得到 v8（49ce210）時才跑退版測試。
  *   環境變數：JSPDF=jspdf.umd.min.js 的本機路徑（沒給就跳過 PDF 測試，因為 CDN 可能連不到）
@@ -606,7 +606,7 @@ async function main(){
     {await sleep(450);const p=(await kv(pg)).projects.find(p=>p.radio);ok(['chost','cpanel','cant','cgps','cwifi','cpwr'].every(k=>sorts.includes(k))&&!sorts.includes('host')&&Object.values(p.pt).sort().join()==='cant,cgps,cgps','一次加多張：打勾分到 GPS，選單只有車裝臺的項目：'+sorts)}await pg.click('.back');
     /* 平面圖：點圖選設備、方向鍵點一下／按住、放回、從選單換位置 */
     await stTab(pg,'plan');ok(await pg.isVisible('.dock [data-kd="f"]')&&/自己打的位置/.test(await pg.innerText('main')),'平面圖：底下有操作列；自己打的位置會提醒要移');
-    await pg.$eval('#carcan [data-obj="ant"]',e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true})));ok(await pg.$eval('[data-kd="f"]',e=>e.value)==='ant'&&/無線電天線/.test(await pg.innerText('main .stack')),'點圖上的天線就選到天線');
+    await pg.locator('#carcan [data-obj="ant"]').last().click({force:true});ok(await pg.$eval('[data-kd="f"]',e=>e.value)==='ant'&&/無線電天線/.test(await pg.innerText('main .stack')),'點圖上的天線就選到天線');
     const s0=await svg();await pg.click('[data-nud="-1,0"]');ok((await st())[0].car.pos.ant.join()==='-50,0'&&await svg()!==s0,'點一下方向鍵：移 5 公分，圖跟著變');
     {const b=await pg.locator('[data-nud="0,-1"]').boundingBox();await pg.mouse.move(b.x+9,b.y+9);await pg.mouse.down();await sleep(1000);await pg.mouse.up();const y=(await st())[0].car.pos.ant[1];ok(y<=-200&&y>=-900,'按住方向鍵會一直走：'+y);const k=await pg.locator('[data-nud="0,1"]');await k.click();await k.click();await k.click();ok((await st())[0].car.pos.ant[1]===y+150,'連續快點三下，三下都有算')}
     await pg.click('[data-act="carHome"]');ok(!(await st())[0].car.pos.ant&&await pg.isDisabled('[data-act="carHome"]'),'放回原位');await pg.selectOption('[data-kd="at"]','車頂中間（吸盤式）');ok((await st())[0].car.ant==='車頂中間（吸盤式）'&&/鐵的才吸得住/.test(await pg.innerText('main')),'在平面圖換位置，說明跟著換');
@@ -626,6 +626,50 @@ async function main(){
     await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(500);{const D=await kv(pg);ok(Object.keys(D).filter(k=>k.startsWith('radio:st:')).length===1&&D.projects.length===1&&Object.keys(D).filter(k=>k.startsWith('photo:')).sort().join()===D.projects[0].photos.map(i=>'photo:'+i).sort().join()&&D.projects[0].photos.length===3,'刪除：只刪這一臺和它的照片')}
     /* 丈量大師沒有車裝臺的程式：收到檔案也不會壞 */
     pg=await open(ctx,URL0);ok(!(await pg.content()).includes('車裝臺架設報告'),'丈量大師裡沒有車裝臺');await ctx.close()}
+
+  // ===== 14. 站臺（無線電大師，連點標題 5 下才出現）：機櫃、鐵塔、機房、報告與圖檔、隱藏時的匯入 =====
+  if(want(14)){const ctx=await newCtx(browser);let pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);const tap5=async(g=pg)=>{for(let i=0;i<5;i++)await g.click('[data-act="logo"]')};
+    const st=async(g=pg)=>{await sleep(450);return Object.values(await kv(g,'radio:st:')).filter(x=>x.kind==='site').sort((a,b)=>a.code.localeCompare(b.code))},s0=async()=>(await st())[0].site,sel=()=>pg.$eval('.dock [data-kd="dev"]',e=>e.options[e.selectedIndex].text),dock=l=>pg.click(`.dock [aria-label="${l}"]`),pick=(k,v)=>pg.selectOption(`[data-kd="${k}"]`,v),val=k=>pg.inputValue(`[data-kd="${k}"]`);
+    /* 平常不出現；4 下沒反應、5 下打開、再 5 下藏起來 */
+    ok(!/站臺/.test(await pg.innerText('body')),'平常看不到站臺');for(let i=0;i<4;i++)await pg.click('[data-act="logo"]');ok(!(await pg.$('[data-m="site"]')),'點 4 下沒有反應');await pg.click('[data-act="logo"]');ok(await pg.isVisible('text=還沒有站臺')&&/已開啟「站臺」/.test(await toast(pg)),'點 5 下打開，直接到站臺');
+    await tap5();ok(!/站臺/.test(await pg.innerText('main'))&&/已隱藏/.test(await toast(pg)),'再點 5 下藏起來');await tap5();await pg.click('[data-act="newStation"]');ok((await st())[0].code==='SITE-001'&&await pg.$$eval('.tabs button',e=>e.map(b=>b.textContent).join())==='資料,會勘,機櫃,鐵塔,機房','新增站臺：五個分頁');
+    await setField(pg,'[data-rs="site.name"]','甲山站');
+    /* 機櫃：先看建議、再用 */
+    await stTab(pg,'rack');await pick('n','8');await pick('u','24');ok(/放不下/.test(await pg.innerText('main')),'放不下的會先講');await pick('u','42');await pick('n','3');await pg.click('[data-act="rackNew"]');let s=await s0();ok(s.rk.length===2&&s.rk[0].L.filter(o=>o.k==='gtr').length===3&&/U24～U26/.test(await sel()),'排好兩座機櫃，選到最上面那臺 GTR 8000');
+    const g=await pg.$eval('.dock [data-kd="dev"]',e=>e.value),at=async()=>(await s0()).rk.flatMap(r=>r.L).find(o=>o.id===g).at;for(let i=0;i<5;i++)await dock('往下移');ok(await at()===15&&await pg.$eval('.dock [data-kd="dev"]',e=>e.value)===g,'連點 5 下都有算到，選的一直是同一臺：'+await at());
+    {const b=await pg.locator('.dock [aria-label="往上移"]').boundingBox();await pg.mouse.move(b.x+9,b.y+9);await pg.mouse.down();await sleep(900);await pg.mouse.up();const a=await at();ok(a>=17,'按住會一直移：U'+a);await dock('復原');ok(await at()===15,'按住算一步，復原一次就回去')}
+    /* 打完字直接按方向鍵：字和移動都要有 */
+    await pg.fill('[data-kd="rn"]','甲機');await dock('往上移');s=await s0();{const o=s.rk[0].L.find(o=>o.id===g);ok(o.n==='甲機'&&o.at===16&&await val('rn')==='甲機','打完字直接按上移，兩個都有存到')}
+    await pg.fill('[data-kd="rw"]','九百');await pg.keyboard.press('Tab');ok(/耗電請填/.test(await toast(pg))&&await val('rw')==='','填錯會說，不會留在欄位裡');await setField(pg,'[data-kd="rw"]','400');ok((await s0()).rk[0].L.find(o=>o.id===g).w===400&&/最大 1400 W/.test(await pg.innerText('#siteups')),'填了耗電，不斷電馬上重算');
+    await pick('ru','6');ok((await s0()).rk[0].L.find(o=>o.id===g).u===6,'改佔幾 U');await dock('換到另一座機櫃');ok((await s0()).rk[1].L.some(o=>o.id===g),'換到另一座機櫃');await pick('add','sw');ok((await s0()).rk[1].L.filter(o=>o.k==='sw').length===2&&/網路交換器/.test(await sel()),'加設備：放好而且選到它');
+    await dock('拿掉這個設備');ok((await s0()).rk[1].L.filter(o=>o.k==='sw').length===1,'拿掉');await dock('復原');ok((await s0()).rk[1].L.filter(o=>o.k==='sw').length===2,'復原');
+    /* 點圖：每一個設備，點在它的名稱上都選得到 */
+    const tapAll=async()=>{await pg.evaluate(()=>scrollTo(0,0));const L=await pg.$$eval('#sitecan [data-obj]',a=>a.map(e=>{const r=e.getBoundingClientRect();return [e.dataset.obj,r.x+r.width/2,r.y+r.height/2]}).filter(q=>q[2]>150&&q[2]<innerHeight-170));let n=0;for(const q of L){await pg.mouse.click(q[1],q[2]);if(await pg.$eval('.dock [data-kd="dev"]',e=>e.value)===q[0])n++}return [n,L.length]};{const [n,m]=await tapAll();ok(n===m&&m>12,`點機櫃圖上的名稱都選得到：${n}/${m}`)}
+    /* 清掉重排可以復原 */
+    await pg.click('summary:has-text("機櫃名稱、高度")');await pg.click('[data-act="rackRedo"]');ok(!(await s0()).rk.length&&await pg.isVisible('[data-act="rackNew"]'),'清掉重新排');await pg.click('main [data-act="siteUndo"]');ok((await s0()).rk[1].L.some(o=>o.id===g),'清掉也可以復原');
+    /* 鐵塔 */
+    await stTab(pg,'tower');await pg.click('[data-act="towerNew"]');ok(/請先填塔高/.test(await toast(pg)),'沒填塔高會說');await pg.fill('#twH','30');await pg.click('[data-act="towerNew"]');s=await s0();ok(s.tw.h===30&&s.an.map(a=>a.k+a.h).join()==='omni30,mw22.5,lte15'&&s.an.every(a=>a.dir===null),'三種天線照建議放好');
+    const by=async k=>(await s0()).an.find(a=>a.k===k),choose=async re=>pick('dev',await pg.$eval('.dock [data-kd="dev"]',(e,r)=>[...e.options].find(o=>new RegExp(r).test(o.text)).value,re));
+    ok(await pg.isDisabled('.dock [aria-label="往右轉"]'),'全向性天線不能轉');await choose('微波');await dock('往右轉');await dock('往右轉');await dock('往上移');{const a=await by('mw');ok(a.dir===5&&a.h===23,'右轉兩下＝正北再 5 度；上移半公尺：'+[a.dir,a.h])}
+    /* 對方站臺：兩邊都有座標就自動對準 */
+    {const a=(await st())[0];await pg.evaluate(()=>0);await put(pg,{'radio:st:t2':{...a,id:'t2',code:'SITE-002',geo:{lat:23.62,lng:121.09},site:{...a.site,name:'乙水站',rk:[],an:[]}},['radio:st:'+a.id]:{...a,geo:{lat:23.5,lng:121}}});await pg.reload();await pg.click('[data-act="openStation"]:has-text("甲山站")');await stTab(pg,'tower');await choose('微波');await pick('af','t2');ok(/東北 34°，16\.2 km/.test(await toast(pg))&&(await by('mw')).dir===34&&/對 乙水站，16\.2 km/.test(await pg.textContent('#sitecan')),'選了對方站臺，方向和距離照座標算好：'+await toast(pg))}
+    await dock('往左轉');ok((await by('mw')).dir===29,'可以再微調');await pg.click('[data-act="aimIt"]');ok((await by('mw')).dir===34,'一按就對回來');
+    await choose('LTE');await pick('af','__own');ok(await pg.evaluate(()=>document.activeElement.dataset.kd)==='at','自己打：游標已經在欄位裡');await pg.keyboard.type('電信基地臺');await stTab(pg,'sv');ok((await by('lte')).far==='電信基地臺'&&/對 電信基地臺/.test(await pg.innerText('[data-svr="slte"]')),'打完直接換分頁也有存到，會勘頁帶得出來');
+    await stTab(pg,'tower');await pick('add','rod');await pick('add','omni');{const [n,m]=await tapAll();ok(n===m&&m>=8,`點鐵塔圖上的天線、名稱都選得到：${n}/${m}`)}await pg.click('summary:has-text("鐵塔高度")');await setField(pg,'[data-kd="th"]','20');s=await s0();ok(s.an.every(a=>a.h<=20)&&s.an.filter(a=>a.h===20).length>=2&&/航空障礙燈/.test((await setField(pg,'[data-kd="tb"]','45'),await pg.innerText('#siteout'))),'改塔高：塔頂的跟著、太高的往下；離地太高會提醒障礙燈');await setField(pg,'[data-kd="tb"]','');
+    /* 機房 */
+    await stTab(pg,'plan');await pg.fill('#stW','420');await pg.fill('#stD','380');await pg.click('[data-act="stRect"]');await sleep(500);{const p=(await kv(pg)).projects.find(p=>p.radio).items[0].p;ok(p.objs.map(o=>o.k).join()==='gr1,gr2,gin,rgnd,panel,ac2'&&p.routes.map(r=>r.k).join()==='tray,tray,pwr,gnd','長方形機房：兩座機櫃、進線口、接地、配電箱、冷氣和線都擺好')}
+    await pg.click('.back');ok(/機櫃 1、2：前面 1\.90 m、後面 0\.90 m/.test(await pg.innerText('main'))&&/設備 6／6/.test(await pg.innerText('main')),'機房頁寫出前後走道多寬');
+    /* 只刪掉機櫃再照建議擺：只補機櫃，其他設備和線不可以多一份 */
+    {await sleep(450);const D=await kv(pg),p=D.projects.find(p=>p.radio),q=p.items[0].p;q.objs=q.objs.filter(o=>!/^gr/.test(o.k));await put(pg,{projects:D.projects});await pg.reload();await pg.click('[data-act="openStation"]:has-text("甲山站")');await stTab(pg,'plan');await pg.click('[data-act="siteFill"]');await sleep(450);const r=(await kv(pg)).projects.find(p=>p.radio).items[0].p;ok(r.objs.map(o=>o.k).sort().join()==='ac2,gin,gr1,gr2,panel,rgnd'&&r.routes.length===4&&/機櫃 1、2：前面/.test(await pg.innerText('main')),'只刪掉機櫃再照建議擺：只補機櫃')}
+    /* 匯出 */
+    for(const [t,n,L] of [['rack','機櫃圖',['T-RACK','T-COMM-EQPM','E-POWR-EQPM']],['tower','鐵塔圖',['S-TOWR','T-COMM-ANTN','T-COMM-CABL']]]){await stTab(pg,t);const a=await download(pg,()=>pg.click('[data-act="sitePNG"]')),c=await download(pg,()=>pg.click('[data-act="siteDXF"]')),d=c.buf.toString();ok(a.name.startsWith('甲山站_')&&a.name.endsWith(n+'.png')&&a.buf.readUInt32BE(20)>=1900&&c.name.endsWith(n+'.dxf')&&L.every(l=>d.includes(l))&&!/\nHIT\n/.test(d),`${n}：圖片（高 ${a.buf.readUInt32BE(20)}）和 CAD 分圖層`)}
+    const rep=async k=>download(pg,async()=>{await pg.click('[data-act="stReport"]');await pg.click(`.sheet [data-r="${k}"]`)});{const w=await rep('docx'),t=w.buf.toString();ok(/規劃報告\.docx$/.test(w.name)&&['無線電站臺規劃報告','甲山站','甲機','對 乙水站','十、注意事項','word/media/image3'].every(q=>t.includes(q)),'規劃報告 Word：三張圖、設備、對方站臺');if(JSPDF){const p=await rep('pdf');ok(p.buf.slice(0,5).toString()==='%PDF-'&&p.buf.length>3e5,'規劃報告 PDF')}else skip('沒有 jsPDF，不測規劃報告 PDF')}
+    /* 複製、備份單一座、另一支還沒解鎖的手機匯入 */
+    await stTab(pg,'info');await pg.click('[data-act="stCopy"]');await sleep(480);await pg.click('.sheet [data-r="0"]');await sleep(300);{const L=await st(),y=L[2];ok(L.length===3&&y.code==='SITE-003'&&y.site.name===''&&y.site.rk[0].L.length===L[0].site.rk[0].L.length&&y.site.an.every(a=>a.dir===null&&!a.fid&&!a.far),'複製站臺：設計照抄，站名、方向、對方留空')}
+    await pg.click('[data-act="home"]');await pg.click('[data-act="openStation"]:has-text("SITE-001")');const one=await download(pg,()=>pg.click('[data-act="stBackup"]')),c2=await newCtx(browser),h=await open(c2,URLR);await h.setInputFiles('#importIn',{name:'b.json',mimeType:'application/json',buffer:one.buf});await h.waitForFunction(()=>/新增 1/.test(document.querySelector('#toast').textContent));
+    ok(/5 下/.test(await toast(h))&&!(await h.$('[data-m="site"]')),'還沒解鎖的手機匯入：說要連點標題 5 下才看得到：'+await toast(h));{const [a]=await st(h),b=(await st())[0];ok(JSON.stringify(a.site)===JSON.stringify(b.site),'資料一字不差');await tap5(h);ok(await h.isVisible('[data-act="openStation"]:has-text("甲山站")'),'解鎖就看得到');await c2.close()}
+    await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(500);{const D=await kv(pg);ok((await st()).length===2&&D.projects.length===1&&D.projects[0].radio!=='t2','刪除：只刪這一座和它的平面圖')}
+    pg=await open(ctx,URL0);{const h=await pg.content();ok(!h.includes('無線電站臺規劃報告')&&!h.includes('siteOn'),'丈量大師裡沒有站臺')}await ctx.close()}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
   await browser.close();server.close();
