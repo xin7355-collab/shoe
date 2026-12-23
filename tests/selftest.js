@@ -415,6 +415,8 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(RA.cleanCfg({units:'x'}).units.length===0&&RA.cleanCfg(null).v===1,'設定清洗');
   // 分組與搜尋
   const G=RA.group(ST);ok(G.length===2&&G[G.length-1].label==='未填單位'&&G[0].label==='甲分署 › 一隊','分組：未填單位排最後');
+  /* 安檢所名稱的順序和編號相反：清單要照編號，編號 10 排在 2 後面，沒編號的最後 */
+  {const L=[['N-10','A所'],['','A所'],['N-1','C所'],['N-2','B所'],['N-3','A所']].map(([code,post],i)=>({...b,id:'g'+i,code,unit:{br:'甲分署',grp:'一隊',post}}));ok(RA.group(L)[0].list.map(x=>x.code).join()==='N-1,N-2,N-3,N-10,','清單照設備編號排')}
   ok(RA.search(ST,'x2').length===1&&RA.search(ST,'甲分署 x1').length===1&&RA.search(ST,'甲分署 x3').length===0&&RA.search(ST,'').length===3,'搜尋：大小寫不分、多關鍵字全部符合');
   // 使用年限
   ok(RA.ageText('2024-09-20','2026-12-20')==='2 年 3 個月'&&RA.ageText('2026-12-01','2026-12-20')==='未滿 1 個月'&&RA.ageText('2026-01-21','2026-12-20')==='10 個月','使用年限');

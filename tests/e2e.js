@@ -211,7 +211,9 @@ async function main(){
     await pick('sv.wifi','');ok(await prog()==='2/7'&&(await sv0()).wifi==='','選回空白就取消那一項');
     await pg.setInputFiles('[data-stph="ant"]',{name:'a.png',mimeType:'image/png',buffer:photoPNG(600,400)});await pg.waitForSelector('[data-svr="ant"] img[src^="data:image"]');await sleep(500);
     {const q=(await kv(pg)).projects.find(p=>p.radio===sid);ok(q.photos.length===2&&JSON.stringify(q.pt)===JSON.stringify({[q.photos[1]]:'ant'})&&/1 張/.test(await pg.innerText('[data-svr="ant"] .svr-cam')),'在「天線」那列拍的照片掛在天線下面')}
-    await pg.click('[data-svr="ant"] [data-act="stPhoto"]');await pg.waitForSelector('.pe canvas');await pg.click('[data-e="pdel"]');await kill2(pg);await pg.waitForFunction(()=>!/2\/2|1\/2/.test(document.querySelector('.pe-info').innerText));await pg.click('[data-e="done"]');await pg.waitForSelector('.pe',{state:'detached'});await sleep(600);
+    /* 先拍「其他」、後拍「天線」：編號照清單項目排，不是照拍的先後；編輯器裡的第幾張要和縮圖同一個號碼 */
+    ok(await pg.innerText('[data-svr="ant"] .phn')==='1'&&await pg.innerText('.photos .phn')==='2','照片縮圖有編號，照清單項目排');
+    await pg.click('[data-svr="ant"] [data-act="stPhoto"]');await pg.waitForSelector('.pe canvas');ok(/照片 1\/2[\s\S]*天線/.test(await pg.innerText('.pe-info')),'編輯器寫出第幾張、是哪一項');await pg.click('[data-e="pdel"]');await kill2(pg);await pg.waitForFunction(()=>!/2\/2|1\/2/.test(document.querySelector('.pe-info').innerText));await pg.click('[data-e="done"]');await pg.waitForSelector('.pe',{state:'detached'});await sleep(600);
     {const q=(await kv(pg)).projects.find(p=>p.radio===sid);ok(q.photos.length===1&&!Object.keys(q.pt||{}).length&&/拍照/.test(await pg.innerText('[data-svr="ant"] .svr-cam')),'刪掉那張照片：分類一起清掉')}
     await pg.click('[data-act="home"]');await pg.click('[data-act="homeMode"][data-m="proj"]');ok(await pg.isVisible('text=還沒有案場'),'會勘案場不出現在門窗案場清單');
     await pg.click('[data-act="homeMode"][data-m="radio"]');ok(await pg.isVisible('text=會勘 2／7・照片 1'),'清單直接看得到做到哪裡');await pg.click('[data-act="openStation"]');

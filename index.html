@@ -269,6 +269,7 @@ html.fp-noscroll,html.fp-noscroll body{overflow:hidden;overscroll-behavior:none}
 .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .ph{appearance:none;aspect-ratio:1;border-radius:10px;overflow:hidden;border:0;padding:0;background:var(--chip);position:relative}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.phn{position:absolute;left:4px;top:4px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:rgba(27,36,48,.85);color:#fff;font:700 13px/22px sans-serif;text-align:center}
 .ph.sel{outline:3px solid var(--dim);outline-offset:-3px}
 .ph.sel::after{content:"✓";position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--dim);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
 .addph{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:1px dashed var(--muted);border-radius:10px;color:var(--muted);font-weight:600;cursor:pointer;text-align:center;padding:6px}
@@ -1741,9 +1742,10 @@ const RADIO=(()=>{
   function renameUnit(cfgUnits,stations,from,to){const fk=unitKey(cleanUnit(from)),t=cleanUnit(to);if(!t.br&&!t.grp&&!t.post)return {err:'單位不能全部空白'};
     const changed=stations.filter(s=>unitKey(s.unit)===fk);for(const s of changed)s.unit={...t};
     return {units:mergeUnits(cfgUnits.map(u=>unitKey(cleanUnit(u))===fk?t:u),[]),changed}}
+  /* 每個岸巡隊裡照設備編號排（卡片標題就是編號；照安檢所名稱排會看起來是亂的），沒編號的排最後 */
   function group(list){const m=new Map();
     for(const s of list){const k=codeKey(s.unit.br)+'\u0001'+codeKey(s.unit.grp);if(!m.has(k))m.set(k,{br:s.unit.br,grp:s.unit.grp,list:[]});m.get(k).list.push(s)}
-    return [...m.values()].map(g=>({...g,label:[g.br,g.grp].filter(Boolean).join(' › ')||'未填單位',list:g.list.sort((a,b)=>cmp(a.unit.post,b.unit.post)||cmp(a.code,b.code))}))
+    return [...m.values()].map(g=>({...g,label:[g.br,g.grp].filter(Boolean).join(' › ')||'未填單位',list:g.list.sort((a,b)=>!a.code-!b.code||cmp(a.code,b.code)||cmp(a.unit.post,b.unit.post))}))
       .sort((a,b)=>(!a.br&&!a.grp)-(!b.br&&!b.grp)||cmp(a.br,b.br)||cmp(a.grp,b.grp))}
   /* 搜尋：多個關鍵字要全部符合；全形半形、大小寫不分 */
   function search(list,q){const ws=String(q??'').normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);if(!ws.length)return list.slice();
@@ -1955,7 +1957,7 @@ const REPORT=(()=>{
     return [t(v[k])||NA,...o].join('\n')}
   /* 照片編號：照會勘清單的順序，沒分類的排最後；清單表格與照片說明用同一組編號 */
   function photos(ids,pt){const T=RADIO.cleanTags(pt,ids),rank=id=>{const i=RADIO.STEPS.findIndex(s=>s.k===T[id]);return i<0?99:i};
-    return ids.map((id,i)=>[id,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(([id],i)=>({id,k:T[id]||'',n:i+1,cap:`照片 ${i+1}　${T[id]?RADIO.stepBy[T[id]].n:'其他'}`}))}
+    return ids.map((id,i)=>[id,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(([id],i)=>{const nm=T[id]?RADIO.stepBy[T[id]].n:'其他';return {id,k:T[id]||'',n:i+1,nm,cap:`照片 ${i+1}　${nm}`}})}
   /* 1、2、3、5 → 1～3、5 */
   function span(a){const o=[];for(const n of a){const l=o[o.length-1];if(l&&l[1]===n-1)l[1]=n;else o.push([n,n])}return o.map(([p,q])=>p===q?`${p}`:q===p+1?`${p}、${q}`:`${p}～${q}`).join('、')}
   /* 還沒填的項目：匯出前先告訴使用者，報告上會印「未填」 */
@@ -2173,6 +2175,9 @@ const cur=()=>projects.find(p=>p.id===view.pid);
 const curItem=()=>{const p=cur();return p&&p.items.find(i=>i.id===view.iid)};
 /* 會勘案場不出現在門窗案場清單；但對應的固定臺不見了（例如只匯入了案場備份）就照常顯示，免得資料變成看不到的孤兒 */
 const isSvProj=p=>!!(p.radio&&radio.st.some(x=>x.id===p.radio));
+/* 照片的順序與編號：會勘案場照清單項目排，畫面、編輯器、PDF、會勘報告都用同一組號碼；一般案場照加入順序、不編號 */
+const phOrder=p=>isSvProj(p)?REPORT.photos(p.photos,p.pt):p.photos.map(id=>({id}));
+const phThumb=(o,act,lab)=>`<button class="ph" data-act="${act}" data-id="${o.id}" aria-label="${o.n?esc(o.cap):lab}：點進去標註或刪除"><img data-pid="${o.id}" alt="">${o.n?`<i class="phn">${o.n}</i>`:''}</button>`;
 const visProj=()=>projects.filter(p=>!isSvProj(p));
 const svProjOf=x=>projects.find(p=>p.radio===x.id)||null;
 function svEnsure(x){let p=svProjOf(x);if(!p){p=normProject({id:uid(),name:`${x.code||'固定臺'} 會勘`,addr:x.addr,date:today(),radio:x.id});projects.unshift(p);save()}return p}
@@ -3253,9 +3258,9 @@ let svOwn='';/* 正在「自己打」的欄位（設備 id＋欄位） */
 function svPick(x,q){const v=getP(x,q.p),t=v==null?'':String(v),L=RADIO.picks(radio.st,q.p,q.o),all=t&&!L.includes(t)?[t,...L]:L,own=svOwn===x.id+q.p,ty=RADIO.F[q.p][0];
   return `<select class="svf${t?' on':''}" data-svs="${q.p}" aria-label="${esc(q.l)}"><option value="">${esc(q.l)}？</option>${all.map(o=>`<option value="${esc(o)}" ${!own&&o===t?'selected':''}>${esc(q.u?q.u.replace('#',o):o)}</option>`).join('')}<option value="__own" ${own?'selected':''}>✏️ 自己打…</option></select>
     ${own?ty==='t'?`<textarea data-rs="${q.p}" aria-label="${esc(q.l)}" placeholder="自己打">${esc(t)}</textarea>`:`<input data-rs="${q.p}" ${ty==='n'?'inputmode="decimal"':''} value="${esc(t)}" aria-label="${esc(q.l)}" placeholder="自己打" autocomplete="off">`:''}`}
-const stPhotos=(ids)=>ids.map(id=>`<button class="ph" data-act="stPhoto" data-id="${id}" aria-label="會勘照片：點進去標註或刪除"><img data-pid="${id}" alt=""></button>`).join('');
-const stIds=(sp,k)=>sp?sp.photos.filter(id=>((sp.pt||{})[id]||'')===k):[];
-function svRow(x,q,i){const sp=svProjOf(x),fi=svPlanOf(sp),ids=stIds(sp,q.k),done=RADIO.stepDone(x,q),rise=q.k==='feed'?RADIO.rise(x.sv):null;
+const stPhotos=L=>L.map(o=>phThumb(o,'stPhoto')).join('');
+const stPh=(sp,k)=>sp?phOrder(sp).filter(o=>o.k===k):[];
+function svRow(x,q,i){const sp=svProjOf(x),fi=svPlanOf(sp),ids=stPh(sp,q.k),done=RADIO.stepDone(x,q),rise=q.k==='feed'?RADIO.rise(x.sv):null;
   const on=planReady(fi)&&((q.obj&&(fi.p.objs||[]).some(o=>o.k===q.obj))||(q.line&&(fi.p.routes||[]).some(r=>r.k===q.line)));
   return `<div class="svr${done?' ok':''}" data-svr="${q.k}"><div class="svr-h"><span class="svr-n" aria-label="${done?'已填':'還沒填'}">${done?'✓':i+1}</span><b>${esc(q.n)}</b>${on?'<span class="svr-on">圖上有</span>':''}
       <label class="svr-cam">📷 ${ids.length?ids.length+' 張':'拍照'}<input type="file" class="vh" data-stph="${q.k}" accept="image/*" multiple aria-label="${esc(q.n)}：拍照或選相簿"></label></div>
@@ -3263,9 +3268,9 @@ function svRow(x,q,i){const sp=svProjOf(x),fi=svPlanOf(sp),ids=stIds(sp,q.k),don
     ${rise!=null?`<p class="note" style="margin:0">饋線往上約 <b>${rise} m</b>（樓層數 × 樓高），畫饋線時會自動帶入。</p>`:''}
     ${ids.length?`<div class="svr-ph">${stPhotos(ids)}</div>`:''}</div>`}
 /* 只換這一列與進度，不重畫整頁：畫面不會跳，其他列的照片也不用重讀 */
-function svRowSet(x,k){const i=RADIO.STEPS.findIndex(q=>q.k===k),el=app.querySelector(`[data-svr="${k}"]`);if(!el||i<0)return;el.outerHTML=svRow(x,RADIO.STEPS[i],i);loadIds(stIds(svProjOf(x),k));svProg(x)}
+function svRowSet(x,k){const i=RADIO.STEPS.findIndex(q=>q.k===k),el=app.querySelector(`[data-svr="${k}"]`);if(!el||i<0)return;el.outerHTML=svRow(x,RADIO.STEPS[i],i);loadIds(stPh(svProjOf(x),k).map(o=>o.id));svProg(x)}
 function svProg(x){const g=RADIO.progress(x),el=$('#svprog');if(el)el.textContent=`${g.n}/${g.all}`}
-function stSurveyHTML(x,sp){const rest=stIds(sp,'');
+function stSurveyHTML(x,sp){const rest=stPh(sp,'');
   return `<button class="svunit" data-act="stTab" data-v="info"><span>📍 ${esc(RADIO.unitLabel(x.unit)||'還沒填單位，點這裡填')}</span>›</button>
     <div class="panel">${RADIO.STEPS.map((q,i)=>svRow(x,q,i)).join('')}</div>
     <h2>其他現場照片</h2>
@@ -3377,7 +3382,7 @@ function renderProject(p){
       <span class="nm"><b>${esc(it.loc||'未填位置')}</b><small>${TYPES[it.type].n}　× ${it.qty} ${qtyUnit(it)}</small></span>
       <span class="size">${sizeText(it)}<small>${amountText(it)}</small></span></button>`).join('')
     :'<p class="empty" style="padding:22px 16px">選下面的類型，新增第一個項目。</p>';
-  const photos=p.photos.map(id=>`<button class="ph" data-act="photo" data-id="${id}" aria-label="照片：點進去標註或刪除"><img data-pid="${id}" alt=""></button>`).join('');
+  const photos=phOrder(p).map(o=>phThumb(o,'photo','照片')).join('');
   const tel=p.phone?`<a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">撥號</a>`:'';
   const nav=p.addr?`<a href="https://maps.apple.com/?q=${encodeURIComponent(p.addr)}" target="_blank" rel="noopener">導航</a>`:'';
   const sv=isSvProj(p)?p.radio:'';
@@ -4730,7 +4735,8 @@ async function peOpen(p,id){if(pe||!p||!p.photos.includes(id))return;
   const el=document.createElement('div');el.className='pe';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','照片編輯');
   el.innerHTML='<div class="pe-bar"></div><div class="pe-info"></div><div class="pe-can"><canvas></canvas></div><div class="pe-col"></div><div class="pe-tools"></div>';
   document.body.appendChild(el);app.inert=true;document.documentElement.classList.add('pe-open');
-  pe={p,el,ids:p.photos.slice(),i:p.photos.indexOf(id),docs:new Map(),img:null,src:'',tool:'',c:0,z:2,sel:-1,k:1,x:0,y:0,s0:1,pt:new Map(),g:null,draft:null,live:null,lock:false,un:unit,seq:0,y0:scrollY};
+  const ids=phOrder(p).map(o=>o.id);
+  pe={p,el,ids,i:ids.indexOf(id),docs:new Map(),img:null,src:'',tool:'',c:0,z:2,sel:-1,k:1,x:0,y:0,s0:1,pt:new Map(),g:null,draft:null,live:null,lock:false,un:unit,seq:0,y0:scrollY};
   el.addEventListener('click',peClick);el.addEventListener('change',e=>{if(e.target.dataset.pz){pe.z=+e.target.value;peStyle({z:pe.z})}});
   const c=el.querySelector('.pe-can');c.addEventListener('pointerdown',peDown);c.addEventListener('pointermove',peMove);c.addEventListener('pointerup',peUp);c.addEventListener('pointercancel',peUp);
   /* 畫布上不要瀏覽器自己的手勢：拖曳被當成捲動時，緊接著點工具鈕那一下會被吃掉；
@@ -4760,10 +4766,10 @@ function peDraw(){if(peRaf)return;peRaf=requestAnimationFrame(()=>{peRaf=0;const
   if(E.draft&&E.draft.t==='mos'||E.sel>=0){const m=E.sel>=0?L[E.sel]:E.draft;if(m){const px=1/(E.s0*E.k),l=MARK.label(m,d.W,d.H),b=m.t==='text'&&l?{x0:l.x-l.w/2,y0:l.y-l.h/2,x1:l.x+l.w/2,y1:l.y+l.h/2}:MARK.bb(m.p);
     for(const [c,o] of [['#fff',0],['#1E88E5',6]]){x.strokeStyle=c;x.lineWidth=2*px;x.setLineDash([6*px,6*px]);x.lineDashOffset=o*px;x.strokeRect(b.x0-5*px,b.y0-5*px,b.x1-b.x0+10*px,b.y1-b.y0+10*px)}x.setLineDash([]);
     if(E.sel>=0)for(const h of MARK.handles(m)){x.beginPath();x.arc(h[0],h[1],9*px,0,Math.PI*2);x.fillStyle='#fff';x.fill();x.strokeStyle='#1E88E5';x.lineWidth=3*px;x.stroke()}}}})}
-function peUI(){const E=pe,d=peDoc();if(!E)return;const q=s=>E.el.querySelector(s),m=d&&d.m[E.sel],n=E.ids.length;
+function peUI(){const E=pe,d=peDoc();if(!E)return;const q=s=>E.el.querySelector(s),m=d&&d.m[E.sel],n=E.ids.length,nm=phOrder(E.p)[E.i]?.nm;/* 會勘照片：直接寫是哪一項 */
   q('.pe-bar').innerHTML=`<button data-e="cancel">取消</button><span><button data-e="undo" ${d&&d.h.length?'':'disabled'}>↶ 復原</button><button data-e="redo" ${d&&d.r.length?'':'disabled'}>↷ 重做</button></span><button class="ok" data-e="done">完成</button>`;
   q('.pe-info').innerHTML=m?`<span><b>已選：${MARK.T[m.t]}</b><small>拖曳可移動${MARK.handles(m).length?'，拉圓點可調整':''}</small></span><i>${m.t==='dim'||m.t==='text'?`<button data-e="edit">${m.t==='dim'?'改尺寸':'改文字'}</button>`:''}<button class="red" data-e="mdel">刪除標註</button><button data-e="desel">✓</button></i>`
-    :`<span><b>${E.i+1}/${n}</b><small>${esc(E.err||PE_HINT[E.tool]||(n>1?'左右滑動可換照片':d&&d.m.length?'點標註可移動、修改':'選工具，直接在照片上畫'))}</small></span><i>${n>1?`<button data-e="prev" aria-label="上一張" ${E.i?'':'disabled'}>‹</button><button data-e="next" aria-label="下一張" ${E.i<n-1?'':'disabled'}>›</button>`:''}<button data-e="share" ${E.img?'':'disabled'}>分享</button><button class="red" data-e="pdel">刪除照片</button></i>`;
+    :`<span><b>照片 ${E.i+1}/${n}</b><small>${esc(E.err||PE_HINT[E.tool]||nm||(n>1?'左右滑動可換照片':d&&d.m.length?'點標註可移動、修改':'選工具，直接在照片上畫'))}</small></span><i>${n>1?`<button data-e="prev" aria-label="上一張" ${E.i?'':'disabled'}>‹</button><button data-e="next" aria-label="下一張" ${E.i<n-1?'':'disabled'}>›</button>`:''}<button data-e="share" ${E.img?'':'disabled'}>分享</button><button class="red" data-e="pdel">刪除照片</button></i>`;
   const c=m?m.c:E.c,z=m?m.z:E.z;
   q('.pe-col').innerHTML=MARK.COL.map(([t,h],i)=>`<button data-e="col" data-v="${i}" class="${i===c?'on':''}" style="--c:${h}" aria-label="${t}色" aria-pressed="${i===c}"></button>`).join('')+`<select data-pz="1" aria-label="粗細與字的大小">${['小','中','大'].map((t,i)=>`<option value="${i+1}" ${z===i+1?'selected':''}>${t}</option>`).join('')}</select>`;
   q('.pe-tools').innerHTML=[['','看圖'],...Object.entries(MARK.T)].map(([k,t])=>`<button data-e="tool" data-v="${k}" class="${k===E.tool?'on':''}" aria-pressed="${k===E.tool}"><i>${PE_ICON[k]}</i>${t}</button>`).join('')}
@@ -5037,11 +5043,11 @@ function floorPage(p,it,n,N){
 async function photoPage(p,ids,n,N,title){
   const [c,x]=newPage();sheet(x,p,title?'AI 效果圖':'現場照片',n,N);x.fillStyle=INK;x.font=CF(700,32);x.fillText(fit(x,title||'現場照片',1080),80,110);
   if(title){x.font=CF(500,18);x.fillStyle=MUTED;x.fillText('AI 產生之示意圖，材質與顏色以實際施工為準。',80,138)}
-  const bw=1080,bh=(TB-150-40)/2-10;
+  const bw=1080,bh=(TB-150-40)/2-10,caps=phOrder(p);
   for(let i=0;i<ids.length;i++){const d=await store.get('photo:'+ids[i]);if(!d)continue;const img=await loadImg(d);
     const s=Math.min(bw/img.naturalWidth,bh/img.naturalHeight),w=img.naturalWidth*s,h=img.naturalHeight*s,yy=140+i*(bh+20);
     x.drawImage(img,80+(bw-w)/2,yy+(bh-h)/2,w,h);
-    const st=!title&&RADIO.stepBy[(p.pt||{})[ids[i]]];if(st){x.font=CF(700,24);const tw=x.measureText(st.n).width+28;x.fillStyle='rgba(27,36,48,.85)';x.fillRect(80+(bw-w)/2,yy+(bh-h)/2,tw,42);x.fillStyle='#fff';x.fillText(st.n,94+(bw-w)/2,yy+(bh-h)/2+30)}}
+    const cap=!title&&(caps.find(o=>o.id===ids[i])||{}).cap;if(cap){x.font=CF(700,24);const tw=x.measureText(cap).width+28;x.fillStyle='rgba(27,36,48,.85)';x.fillRect(80+(bw-w)/2,yy+(bh-h)/2,tw,42);x.fillStyle='#fff';x.fillText(cap,94+(bw-w)/2,yy+(bh-h)/2+30)}}
   return c;
 }
 const chunks=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
@@ -5050,7 +5056,7 @@ async function exportPDF(){
   if(!window.jspdf||!window.jspdf.jsPDF)return toast('PDF 元件沒有載入，請連上網路後重新開啟');
   busy(true,'正在產生 PDF…');
   try{
-    const sum=chunks(p.items,ROWS_SUM),qo=settings.pdfQuote&&hasPrices(p)?chunks(p.items,ROWS_Q):[],ph=settings.pdfPhotos?chunks(p.photos,2):[],drawn=p.items.filter(it=>it.type!=='work');
+    const sum=chunks(p.items,ROWS_SUM),qo=settings.pdfQuote&&hasPrices(p)?chunks(p.items,ROWS_Q):[],ph=settings.pdfPhotos?chunks(phOrder(p).map(o=>o.id),2):[],drawn=p.items.filter(it=>it.type!=='work');
     const rp=settings.pdfRenders!==false?p.items.reduce((a,it)=>a+Math.ceil((it.renders||[]).length/2),0):0;
     const nb=p.items.filter(it=>it.type==='canopy'||it.type==='room'||it.type==='floor').length,N=sum.length+qo.length+drawn.length+nb+rp+ph.length;let n=0;
     const doc=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});
