@@ -38,3 +38,13 @@
 .kli input{padding-inline:9px;min-width:0}
 /* 表單裡的說明、按鈕要占滿一整列（.fld 以外的） */
 .form>.full{grid-column:1/-1}
+/* 問題彙整：卡片上面一列（名稱、件數或按鈕）、一列一個問題、講稿 */
+.st.hi{color:var(--danger);border-color:var(--danger)}.chip.hi{border:1px solid var(--danger);color:var(--danger)}
+.pbh{display:flex;align-items:center;gap:10px;padding:10px 14px}.pbh>b{flex:1;min-width:0;font-size:17px;line-height:1.35}.pbh>span{flex:none;color:var(--muted);font-weight:600}.pbh .chip{flex:none;padding:6px 12px}
+.pbg{gap:8px;margin-bottom:10px}.pbg .pbh{padding:0}.pbg p{margin:0;font-size:15px;line-height:1.5}.pbg p small{color:var(--muted);margin-right:6px}.pbg .chips{margin-top:4px}.pbg .chip{padding:8px 12px;border-style:solid;border-color:var(--line)}.pbg .chip.hi{border-color:var(--danger)}.pbg summary{cursor:pointer;margin:0;padding:6px 0}
+.pbp{margin-bottom:10px}#pbsv{margin-top:10px}
+.pbr{appearance:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:50px;padding:9px 14px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-weight:600;line-height:1.4}
+.pbr small{display:block;color:var(--muted);font-size:14px;font-weight:500}.pbr i{font-style:normal;color:var(--muted)}
+.pbn{margin:0;padding:0 14px 12px}.pbf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.pbq{display:grid;gap:4px}.pbq small{color:var(--muted);font-size:14px}.pbq b{font-size:20px;line-height:1.35}
+.pbt p{margin:0 0 18px;font-size:19px;line-height:1.75}.pbt p:last-child{margin:0}

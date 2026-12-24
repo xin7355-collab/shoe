@@ -1744,7 +1744,7 @@ const RADIO=(()=>{
     {k:'bat',n:'電瓶',s:'電瓶',obj:'rbat',f:[{p:'sv.bat',l:'放在哪裡',o:['主機旁地面','主機下方','值班臺桌下','機櫃內下層','電瓶箱內（主機旁）','機房內','不裝電瓶']}]},
     {k:'gnd',n:'接地系統',s:'接地',obj:'rgnd',line:'gnd',f:[{p:'sv.gnd',l:'接到哪裡',o:['沿用既有接地（25 Ω 內）','沿用既有接地，更換鏽蝕的銅排','接地箱損壞，更換接地箱','廳舍接地','需新設接地極']}]}];
   /* 設備種類。這裡只有固定臺；車裝臺等只有「無線電大師」才有，由 radio/*.js 用 addKind 加進來。
-   * d＝{n 名稱, q 量詞（沒寫是「臺」）, pre 自動編號的字首, steps 清單, F 自己的欄位規格, init(x) 補上自己的資料, clean(x,原始資料) 規格管不到的另外清洗, words(x) 給搜尋用的字, renew(x) 複製成新的一臺時要清掉的}。
+   * d＝{n 名稱, q 量詞（沒寫是「臺」）, pre 自動編號的字首, steps 清單, F 自己的欄位規格, init(x) 補上自己的資料, clean(x,原始資料) 規格管不到的另外清洗, words(x) 給搜尋用的字, renew(x) 複製成新的一臺時要清掉的, place(x) 給別人看的名稱（車牌、站名；沒寫就用安檢所）}。
    * 清單的代號 k 也是照片分類的代號，各種類之間不可以重複；選項 o 可以是函式（依這一臺的內容給不同選項） */
   const BASE=Object.keys(F),KIND={},stepBy={};
   function addKind(k,d){KIND[k]={q:'臺',F:{},init(){},clean(){},words:()=>[],renew(){},...d};Object.assign(F,KIND[k].F);for(const s of d.steps)stepBy[s.k]=s}
@@ -2313,8 +2313,12 @@ const BKP={
  * 資料庫和備份檔各自一份：兩個 App 裝在同一支手機、或開在同一個瀏覽器，都不會互相蓋掉 */
 const RAPP=document.documentElement.dataset.app==='radio',APPN=RAPP?'無線電大師':'丈量大師',DBN=RAPP?'mw-radio':'mw-measure',RURL='https://xin7355-collab.github.io/shoe/radio/';
 if(RAPP)Object.assign(DEF_SETTINGS,{terms:'',home:'fixed'});
-/* 無線電大師的模組（radio/*.js）把自己的按鈕、欄位掛在這裡：ACT[data-act 的名稱](按鈕, 事件)、FLD＝[欄位處理函式，處理了就回傳 true] */
-const ACT={},FLD=[];
+/* 無線電大師的模組（radio/*.js）把自己的按鈕、欄位掛在這裡：ACT[data-act 的名稱](按鈕, 事件)、FLD＝[欄位處理函式，處理了就回傳 true]、
+ * PG[view.name]＝{show() 畫整頁, dock() 底下的操作列（沒有就回空字串）, wake() 要不要讓螢幕保持亮著（可以不給）} */
+const ACT={},FLD=[],PG={};
+/* 「問題彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
+ * load 開 App 時讀、out 要寫進手機的（存不進去就 undo）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home／brief／survey 首頁按鈕、卡片、會勘頁上的字，redo 會勘改了就更新 */
+const RX={load(){},out:()=>({puts:[],dels:[],undo(){}}),pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop:()=>({keys:[],done(){},undo(){}}),home:()=>'',brief:()=>'',survey:()=>'',redo(){}};
 
 /* ================= 工具 ================= */
 const $=s=>document.querySelector(s);
@@ -2426,11 +2430,11 @@ let rSaveT=null;
 const rNow=()=>new Date().toISOString();
 function rTouch(s){if(s){s.updated=rNow();radio.dirty.add(s.id)}clearTimeout(rSaveT);rSaveT=setTimeout(rFlush,350)}
 function rCfgTouch(){radio.cfgDirty=true;rTouch(null)}
-async function rFlush(){clearTimeout(rSaveT);const ids=[...radio.dirty],cfg=radio.cfgDirty;radio.dirty.clear();radio.cfgDirty=false;
-  const puts=ids.map(id=>radio.st.find(x=>x.id===id)).filter(Boolean).map(x=>[RADIO.K.st+x.id,x]);if(cfg)puts.push([RADIO.K.cfg,radio.cfg]);
-  if(!puts.length)return true;const ok=await store.batchRetry(puts);
+async function rFlush(){clearTimeout(rSaveT);const ids=[...radio.dirty],cfg=radio.cfgDirty,pb=RX.out();radio.dirty.clear();radio.cfgDirty=false;
+  const puts=ids.map(id=>radio.st.find(x=>x.id===id)).filter(Boolean).map(x=>[RADIO.K.st+x.id,x]);if(cfg)puts.push([RADIO.K.cfg,radio.cfg]);puts.push(...pb.puts);
+  if(!puts.length&&!pb.dels.length)return true;const ok=await store.batchRetry(puts,pb.dels);
   /* 寫不進去：放回待存清單，下次修改或切到背景時再試，並提醒使用者 */
-  if(!ok){for(const id of ids)radio.dirty.add(id);if(cfg)radio.cfgDirty=true}saveFail(ok);return ok}
+  if(!ok){for(const id of ids)radio.dirty.add(id);if(cfg)radio.cfgDirty=true;pb.undo()}saveFail(ok);return ok}
 const curSt=()=>['station','sort','notes'].includes(view.name)&&radio.st.find(x=>x.id===view.pid)||null;
 addEventListener('pagehide',flush);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
@@ -3444,7 +3448,7 @@ const aiSel=new Set();
 function go(name,pid,iid){dispose3D();gyroOff();wakeView(name);if(aiCtl){aiCtl.abort();aiCtl=null}
   if(name==='list')photoCache.clear();if(name!=='item')aiSel.clear();
   view={name,pid:pid||null,iid:iid||null,tab:name==='item'?'plan':view.tab,tool:'',sel:null,zoom:false,fstep:1,ftool:'sel',fsel:null,fvb:null,f3:'sel',f3sel:null,fgen:null,fundo:[]};render();scrollTo(0,0)}
-function render(){const H=document.documentElement.classList;H.toggle('fp-noscroll',!!view.ffull&&view.name==='item'&&(view.fstep??1)===1);{const x=view.name==='station'&&curSt();H.toggle('docked',view.name==='sort'||view.name==='notes'||view.name==='project'&&!!camDock()||!!x&&!!dockOf(x))}
+function render(){const H=document.documentElement.classList;H.toggle('fp-noscroll',!!view.ffull&&view.name==='item'&&(view.fstep??1)===1);{const x=view.name==='station'&&curSt();H.toggle('docked',view.name==='sort'||view.name==='notes'||view.name==='project'&&!!camDock()||!!x&&!!dockOf(x)||!!PG[view.name]&&!!PG[view.name].dock())}
   if(view.name==='project'&&cur())return renderProject(cur());
   if(view.name==='item'&&curItem())return renderItem(cur(),curItem());
   if(view.name==='settings')return renderSettings();
@@ -3452,6 +3456,7 @@ function render(){const H=document.documentElement.classList;H.toggle('fp-noscro
   if(view.name==='sort'&&curSt())return renderSort(curSt());
   if(view.name==='notes')return renderNotes(curSt());
   if(view.name==='units')return renderUnits();
+  if(PG[view.name])return PG[view.name].show();
   view={name:'list',pid:null,iid:null,tab:'plan'};
   if(RAPP||settings.home==='radio'&&radioHere())return renderRadio();
   renderList();
@@ -3494,7 +3499,7 @@ const homeTabs=()=>{const now=RAPP?homeKind():settings.home,L=RAPP?kindsOn().map
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 let rQuery='';
 /* 清單上直接看得到會勘做到哪裡 */
-function stBrief(x){const g=RADIO.progress(x),sp=svProjOf(x),n=sp?sp.photos.length:0;return `${stUI[x.kind].sv} ${g.n}／${g.all}${n?`・照片 ${n}`:''}${stUI[x.kind].brief(x,sp)}`}
+function stBrief(x){const g=RADIO.progress(x),sp=svProjOf(x),n=sp?sp.photos.length:0;return `${stUI[x.kind].sv} ${g.n}／${g.all}${RX.brief(x)}${n?`・照片 ${n}`:''}${stUI[x.kind].brief(x,sp)}`}
 const stOf=k=>radio.st.filter(x=>x.kind===k);
 function stCardsHTML(){const k=homeKind(),{n:nm,q:qw}=RADIO.KIND[k],all=stOf(k);
   if(radio.err)return `<p class="empty" style="color:var(--danger)">讀不到${nm}資料。請關閉 App 再重新開啟；若一直這樣，先到「設定」備份，再聯絡維護者。</p>`;
@@ -3525,7 +3530,7 @@ function renderRadio(){const K=homeKind(),{n:nm,q:qw}=RADIO.KIND[K],all=stOf(K);
   ${canPWA&&!standalone()?`<div class="panel pad" style="margin-bottom:12px;border-color:var(--danger)"><b>⚠ 請從主畫面開啟</b><p class="note" style="margin:6px 0 0">現在是用瀏覽器分頁開的。iPhone 的 Safari 可能清掉一段時間沒開的網站資料，而且分頁和主畫面 App 的資料是分開的兩份。請用 Safari「分享 → 加入主畫面」，之後都從主畫面的圖示開啟。</p></div>`:''}
   ${RAPP&&!radio.err&&!radio.st.length?moveInHTML():''}
   <div class="stack"><button class="b primary" data-act="newStation" ${radio.err?'disabled':''}>新增${nm}</button>
-    ${K==='fixed'?`<button class="b" data-act="notes" ${radio.err?'disabled':''}>📋 貼文字匯入（可以一次好幾臺）</button>`:''}</div>
+    ${K==='fixed'?`<button class="b" data-act="notes" ${radio.err?'disabled':''}>📋 貼文字匯入（可以一次好幾臺）</button>`:''}${RX.home()}</div>
   ${store.db?'':'<p class="note" style="color:var(--danger)">這個瀏覽器無法儲存資料，關閉頁面後內容會消失。</p>'}
   ${all.length>3?`<input class="search" id="rq" type="search" placeholder="搜尋設備編號、單位、序號" value="${esc(rQuery)}" autocomplete="off">`:''}
   <div id="rlist">${stCardsHTML()}</div>
@@ -3583,7 +3588,8 @@ const svRowsHTML=x=>RADIO.stepsOf(x).map((q,i)=>svRow(x,q,i)).join('');
 function svRowSet(x,k){const S=RADIO.stepsOf(x),i=S.findIndex(q=>q.k===k),el=app.querySelector(`[data-svr="${k}"]`);if(!el||i<0)return;el.outerHTML=svRow(x,S[i],i);loadIds(stPh(svProjOf(x),k).map(o=>o.id));svProg(x)}
 /* 選好一個欄位：存起來，換掉那一列（有的種類一個選擇會牽動別列的建議，由它自己重畫） */
 function svSet(x,k,v){setPath(x,k,v);rTouch(x);if(!stUI[x.kind].picked(x,k))svRowSet(x,RADIO.stepAt(x,k).k)}
-function svProg(x){const g=RADIO.progress(x),el=$('#svprog');if(el)el.textContent=`${g.n}/${g.all}`}
+/* 會勘的內容改了，都會走到這裡 */
+function svProg(x){const g=RADIO.progress(x),el=$('#svprog');if(el)el.textContent=`${g.n}/${g.all}`;RX.redo(x)}
 const GEO_HELP='從相簿選照片時，「選項」裡的「位置」要開著才讀得到';
 const geoLine=x=>'📍 '+(GEO.text(x.geo)||'還沒有座標，新增照片時會自動填');
 /* 東經、北緯各三格（度、分、秒）；存的是小數度 */
@@ -3596,6 +3602,7 @@ function stSurveyHTML(x,sp){const rest=stPh(sp,''),U=stUI[x.kind];
     <div class="svq"><label class="b">📷 一次加多張照片<input type="file" class="vh" data-stph="*" accept="image/*" multiple aria-label="一次加多張照片，再打勾分類"></label>${U.top(x)}${sp&&sp.photos.length?`<button class="b wide" data-act="sort">☑️ 整理照片${rest.length?`（${rest.length} 張還沒分類）`:''}</button>`:''}</div>
     ${U.lead(x)}
     <div class="panel" id="svrows">${svRowsHTML(x)}</div>
+    ${RX.survey(x)}
     <h2>其他現場照片</h2>
     <div class="photos">${stPhotos(rest)}<label class="addph" for="stPhotoIn">＋ 現場照片</label></div>
     <input type="file" id="stPhotoIn" data-stph="" class="vh" accept="image/*" multiple>
@@ -5078,7 +5085,7 @@ app.addEventListener('click',async e=>{
       const ins=document.querySelectorAll('[data-rq][data-k="mhz"]');if(ins.length)ins[ins.length-1].focus();return}
     case 'rfDel':{const x=curSt();if(!x)return;x.freqs.splice(+b.dataset.i,1);rTouch(x);const at=scrollY;render();scrollTo(0,at);return}
     case 'stDel':{const x=curSt();if(!x)return;
-      if(!await ask2(`刪除「${stUI[x.kind].title(x)}」？`,`這${RADIO.kindOf(x).q}的基本資料、照片與平面圖都會一起刪除，無法復原。建議先到「設定」備份。`))return;
+      if(!await ask2(`刪除「${stUI[x.kind].title(x)}」？`,`這${RADIO.kindOf(x).q}的基本資料、照片、平面圖${RAPP?'、記下來的問題':''}都會一起刪除，無法復原。建議先到「設定」備份。`))return;
       if(!await stDrop(x))return toast(DELFAIL);
       /* 刪掉最後一臺時單位不要跟著從清單消失（之後換新設備還會用到） */
       if(x.unit.br||x.unit.grp||x.unit.post){const n0=radio.cfg.units.length;radio.cfg.units=RADIO.mergeUnits(radio.cfg.units,[x.unit]);if(radio.cfg.units.length!==n0)rCfgTouch()}
@@ -5419,8 +5426,8 @@ async function withImg(file,fn){const u=URL.createObjectURL(file);try{return fn(
 const compress=(file,max,q)=>withImg(file,im=>shrink(im,max,q));
 /* 案場與照片一起刪：照片一張一張刪（不一次讀進記憶體） */
 /* 刪一臺設備：和它底下的檢測、異常放同一個交易刪，不留孤兒資料；先取消待存，免得刪完又被寫回來 */
-async function stDrop(x){radio.dirty.delete(x.id);const [ki,ks]=await Promise.all([store.keys(RADIO.K.ins+x.id+':'),store.keys(RADIO.K.iss+x.id+':')]);
-  if(!ki||!ks||!await store.batchRetry([],[RADIO.K.st+x.id,...ki,...ks]))return false;
+async function stDrop(x){radio.dirty.delete(x.id);const pb=RX.drop(x.id),[ki,ks]=await Promise.all([store.keys(RADIO.K.ins+x.id+':'),store.keys(RADIO.K.iss+x.id+':')]);
+  if(!ki||!ks||!await store.batchRetry([],[RADIO.K.st+x.id,...ki,...ks,...pb.keys])){pb.undo();return false}pb.done();
   const sp=svProjOf(x);radio.st=radio.st.filter(y=>y.id!==x.id);if(sp){await delProjData(sp);flush()}return true}
 async function delProjData(p){for(const id of PROJ.photoIds(p))if(!phUsed(p,id))await delPhoto(id);projects=projects.filter(x=>x.id!==p.id)}
 /* tag：會勘照片分類（主機、天線…），一般案場不用。會勘照片另外記座標（p.pg） */
@@ -5697,7 +5704,7 @@ async function repPDF(title,bl,figs,ph,foot){
   bl.forEach((b,i)=>{const nx=bl[i+1];
     if(b.t==='title'){txt(b.s,PW/2,y+40,CF(700,42),INK,'center');y+=66}
     else if(b.t==='h'){const q=nx&&nx.t==='plan'&&fig(nx);heading(b.s,q?q.h/2+16:nx&&nx.t==='table'?tbl(nx).h:120)}
-    else if(b.t==='p'){const f=b.small?CF(500,19):CF(500,22),h=b.small?28:33;for(const l of wrap(b.s,f,CW)){need(h);txt(l,M,y+h-9,f,b.small?MUTED:INK);y+=h}y+=8}
+    else if(b.t==='p'){if(i&&bl[i-1].t==='table')y+=10;const f=b.small?CF(500,19):CF(500,22),h=b.small?28:33;for(const l of wrap(b.s,f,CW)){need(h);txt(l,M,y+h-9,f,b.small?MUTED:INK);y+=h}y+=8}
     else if(b.t==='list'){if(i&&bl[i-1].t==='table')y+=10;b.items.forEach((s,k)=>{wrap(s,CF(500,22),CW-40).forEach((l,j)=>{need(33);if(!j)txt(`${k+1}.`,M,y+24,CF(500,22));txt(l,M+40,y+24,CF(500,22));y+=33})});y+=8}
     else if(b.t==='kv'){const w=widths([15,35,15,35]);for(const r of b.rows)rowOut(r.length>2?cells(w,r,'llll',[true,false,true,false]):cells([w[0],CW-w[0]],r,'ll',[true,false]))}
     else if(b.t==='table'){const {w,hd,h}=tbl(b);need(h);draw(hd,0,Math.max(...hd.map(c=>c.L.length)));b.rows.forEach((r,k)=>rowOut(cells(w,r,b.al,no(r.length)),hd,!k))}
@@ -5848,7 +5855,7 @@ async function backup(list,mode='',st=radio.st){const all=mode==='all',rad=!!mod
   try{/* 分批串流：照片逐張讀出、逐張轉成 Blob 片段，避免整包照片同時留在記憶體（低記憶體手機防 OOM）
      * v3：多一段 radio。舊版 App 匯入時只認 app 與 projects，會略過這段，不會出錯 */
     const {cam,...set}=settings,{co,logo,wp}=set,/* 還沒存到相簿的是這支手機自己的事，不放進備份 */
-      head={app:DBN,v:3,at:new Date().toISOString(),projects:list,settings:all?set:mode==='move'?{co,logo,wp}:undefined,radio:rad?{v:1,stations:st,cfg:mode==='one'?{units:st.map(x=>x.unit)}:radio.cfg}:undefined};
+      head={app:DBN,v:3,at:new Date().toISOString(),projects:list,settings:all?set:mode==='move'?{co,logo,wp}:undefined,radio:rad?{v:1,stations:st,cfg:mode==='one'?{units:st.map(x=>x.unit)}:radio.cfg,...RX.pack(st)}:undefined};
     const parts=[JSON.stringify(head).slice(0,-1)+',"photos":{'];let first=true,i=0;const ids=list.flatMap(p=>[...p.photos,...p.items.flatMap(x=>(x.renders||[]).map(r=>r.id))]);
     for(const id of ids){const d=await store.get('photo:'+id);if(!d)continue;
       parts.push(new Blob([(first?'':',')+JSON.stringify(id)+':'+JSON.stringify(d)]));first=false;
@@ -5873,6 +5880,8 @@ async function importBackup(file){if(!file)return;const got=new Set();
       prj=data.projects.filter(p=>p&&p.id&&Array.isArray(p.items)).map(normProject);for(const p of prj)p.items=p.items.filter(it=>it&&TYPES[it.type]&&it.p);
     /* 無線電大師只收設備和它的會勘案場；要先決定收哪些，才知道哪些照片要存 */
     let RI=null;if(RAPP){if(!inc.length)throw new Error(unk?'檔案是較新的版本做的，請先更新 App（關閉再打開）':'這個檔案裡沒有無線電資料。請到丈量大師連點標題 5 下，在「無線電固定臺」按「匯出搬家檔」');rFlush();RI=RIN.plan(inc,prj,radio.st,projects)}
+    /* 問題紀錄也先算好：讀不到手機上原本記的，就停在這裡，還沒開始寫 */
+    const pb=RX.unpack(data.radio,RI?RI.mg.list:[]);
     let add=0,rep=0;
     await pass('正在匯入照片…',async(sec,id,t)=>{if(!sec||!/^[A-Za-z0-9_-]{1,40}$/.test(id)||RI&&!RI.photos.has(id))return;const v=JSON.parse(t),full=()=>{throw new Error('手機空間可能不足，照片沒有全部存進去')};
       if(sec==='photos'){if(typeof v!=='string'||!v.startsWith('data:image/'))return;
@@ -5885,9 +5894,9 @@ async function importBackup(file){if(!file)return;const got=new Set();
     /* 設備：逐臺清洗後合併（同一臺以修改時間較新的為準），設備與單位在同一個交易寫入 */
     let rmsg='';if(data.radio&&typeof data.radio==='object'){
       const mg=RI?RI.mg:RADIO.mergeStations(radio.st,inc),units=RADIO.mergeUnits(radio.cfg.units,RADIO.cleanCfg(data.radio.cfg).units);
-      if(!await store.batchRetry([...mg.changed.map(x=>[RADIO.K.st+x.id,x]),[RADIO.K.cfg,{...radio.cfg,units}]]))throw new Error('設備資料寫入失敗，手機空間可能不足');
-      radio.st=mg.list;radio.cfg={...radio.cfg,units};
-      if(inc.length)rmsg=`新增 ${mg.add}、更新 ${mg.upd} 臺${mg.skip?`，${mg.skip} 臺手機上的比較新、沒有覆蓋`:''}${mg.dup?`。⚠ ${mg.dup} 臺的設備編號和手機上的重複，請到清單確認`:''}`}
+      if(!await store.batchRetry([...mg.changed.map(x=>[RADIO.K.st+x.id,x]),[RADIO.K.cfg,{...radio.cfg,units}],...pb.puts]))throw new Error('設備資料寫入失敗，手機空間可能不足');
+      radio.st=mg.list;radio.cfg={...radio.cfg,units};const pm=pb.done();
+      if(inc.length)rmsg=`新增 ${mg.add}、更新 ${mg.upd} 臺${pm}${mg.skip?`，${mg.skip} 臺手機上的比較新、沒有覆蓋`:''}${mg.dup?`。⚠ ${mg.dup} 臺的設備編號和手機上的重複，請到清單確認`:''}`}
     flush();busy(false);
     const nPh=RI?[...RI.photos].filter(id=>got.has(id)).length:0,lost=RI?RI.photos.size-nPh:0,hid=RAPP?inc.filter(x=>!kindsOn().includes(x.kind)).length:0;
     toast(RI?`已匯入：${rmsg}${nPh?`、照片 ${nPh} 張`:''}${RI.kept?`。手機上原有的 ${RI.kept} 張照片也留著`:''}${RI.other?`。另外 ${RI.other} 個門窗案場沒有匯入，請留在丈量大師`:''}${lost?`。⚠ ${lost} 張照片不在檔案裡`:''}${unk?`。⚠ ${unk} 臺是較新版本的，請更新 App 後再匯入一次`:''}${hid?`。其中 ${hid} 筆是隱藏的種類，連點標題 5 下才會出現`:''}`
@@ -6040,7 +6049,7 @@ const canPWA=('serviceWorker' in navigator)&&(location.protocol==='https:'||loca
 function daysSince(d){const t=Date.parse(d);return Number.isFinite(t)?Math.floor((Date.now()-t)/864e5):9999}
 function backupDue(){return (projects.length>0||radio.st.length>0)&&(!settings.lastBackup||daysSince(settings.lastBackup)>=7)}
 let wakeLock=null;
-const wakeView=(n=view.name)=>wake(n==='project'||n==='item');
+const wakeView=(n=view.name)=>wake(n==='project'||n==='item'||!!PG[n]&&!!PG[n].wake&&PG[n].wake());
 async function wake(on){
   try{if(on&&settings.wake!==false&&('wakeLock' in navigator)&&document.visibilityState==='visible'){
       if(!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}}
@@ -6065,7 +6074,7 @@ addEventListener('online',()=>toast('網路已恢復'));
 async function loadRadio(){const [rs,rc]=await Promise.all([store.list(RADIO.K.st),store.get(RADIO.K.cfg)]);
   if(!rs){radio.err=true;return}
   /* 較新版本才有的設備種類：不認得就不讀進來（讀進來再存回去會毀掉它），資料原封不動留在手機裡 */
-  const id=k=>String(k).slice(RADIO.K.st.length),[ok,no]=[true,false].map(f=>rs.filter(([,v])=>RADIO.known(v)===f));radio.unk=new Set(no.map(([k])=>id(k)));radio.st=ok.map(([k,v])=>RADIO.cleanStation(v,id(k)));radio.cfg=RADIO.cleanCfg(rc)}
+  const id=k=>String(k).slice(RADIO.K.st.length),[ok,no]=[true,false].map(f=>rs.filter(([,v])=>RADIO.known(v)===f));radio.unk=new Set(no.map(([k])=>id(k)));radio.st=ok.map(([k,v])=>RADIO.cleanStation(v,id(k)));radio.cfg=RADIO.cleanCfg(rc);await RX.load()}
 
 /*@@RADIO-APP*/
 /* ================= 啟動 ================= */

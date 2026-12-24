@@ -770,7 +770,7 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(html.includes('<html lang="zh-Hant">')&&Object.keys(RA.KIND).join()==='fixed','丈量大師本身只有固定臺：'+Object.keys(RA.KIND))}
 // ===== 無線電大師自己的純邏輯（radio/*.js 的 @@PURE 區塊接在主程式後面執行；另外一份，不會動到上面的 RADIO） =====
 const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSync(path.join(__dirname,'..','radio',f),'utf8'),q=t.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
-  ok(q&&!/\b(document|window|view)\b[.[]/.test(q[1]),f+'：有純邏輯區塊，而且不碰畫面');return q[1]}).join('\n')+`\nreturn {RADIO,REPORT,DOCX,KIT,FLOOR,ROOM,ROUTE,${files.map(f=>f.slice(0,-3).toUpperCase()).join()}}`)();
+  ok(q&&!/\b(document|window|view)\b[.[]/.test(q[1]),f+'：有純邏輯區塊，而且不碰畫面');return q[1]}).join('\n')+`\nreturn {RADIO,REPORT,DOCX,KIT,FLOOR,ROOM,ROUTE,NOTES,${files.map(f=>f==='issue.js'?'ISS':f.slice(0,-3).toUpperCase()).join()}}`)();
 {const {RADIO:Q,REPORT:P,DOCX:D,KIT:K,CAR:C}=radPure(['kit.js','mob.js','car.js']),now='2026-12-23T00:00:00.000Z',car=(t,o={})=>{const x=Q.blank('c1',now,'car');Object.assign(x.car,{type:t},o);return x},TY=Object.keys(C.T);
   /* 圖旁邊的說明：放得下的時候，一定不重疊、不超出 */
   {const rnd=RND(11);let bad=0;for(let t=0;t<800;t++){const L=Array.from({length:1+rnd(7)},()=>({y:rnd(4000),h:100+rnd(400)})),need=L.reduce((a,q)=>a+q.h+60,0),y1=need+rnd(3000),A=K.stack(L,0,y1,60);
@@ -1017,6 +1017,100 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     const o=mk(),C=fill(o,s=>{s.rk=old(6);s.an=ant3(s)}),u=J(C);ok(hs(C).join()==='一、基本資料,二、現場狀況與作法,三、備註,四、設備清單,五、機櫃配置,六、不斷電系統（粗估）,七、鐵塔與天線,八、鐵塔材料（估算）,九、機房平面圖,十、配線與線槽,十一、材料估算（含一成餘裕）,十二、注意事項'&&/GTR 8000 每臺 3U/.test(u)&&/至少 5000 VA（圖上 3000 VA）/.test(u)&&!/電池組/.test(u.replace(/不斷電與電池組/g,''))&&!/undefined|NaN|null/.test(u),'以前的站臺也產得出報告：'+hs(C))}
 }
 // 備份檔分段讀取：結果要和一次 JSON.parse 完全一樣，不管切在哪裡
+// ===== 問題彙整：從會勘內容看出問題、記下來的那一筆、照問題歸納、給上級看的報告和講稿 =====
+{const {RADIO:Q,REPORT:P,DOCX:D,CAR:C,BOAT:B,NOTES:N,ISS:I}=radPure(['kit.js','mob.js','car.js','boat.js','site.js','issue.js']),now='2026-12-24T01:00:00.000Z',J=JSON.stringify,rnd=RND(27),KS=Object.keys(Q.KIND),TX=k=>Object.keys(Q.F).filter(p=>/[st]/.test(Q.F[p][0])&&!/\.type$/.test(p)&&p.startsWith({fixed:'sv.',car:'car.',boat:'boat.',site:'site.q.'}[k]));
+  const put=(o,p,v)=>{const k=p.split('.'),z=k.pop();k.reduce((a,q)=>a[q],o)[z]=v},mk=(id,k='fixed',f)=>{const x=Q.blank(id,now,k);x.code=id.toUpperCase();if(f)f(x);return x},see=x=>I.auto(x).map(q=>q.id).join('+');
+  /* 代號就是存檔內容：只能新增，不可以改名、拿掉。新增時這裡一起補 */
+  const CODES='host-bad host-hot host-wet host-room panel-bad panel-far ant-bad ant-near ant-mast ant-roof feed-new feed-spec feed-conn feed-leak feed-duct pwr-ext pwr-out pwr-len pwr-cir pwr-cap bat-old bat-none gen-none gen-bad ups-bat ups-cap ups-bad gnd-box gnd-nobox gnd-bar gnd-none gnd-ohm rod-none rod-bad room-ac room-none tow-bad mw-bad lte-bad wan-wait gps-bad wifi-bad old-mix rx-bad go-none';
+  ok(I.CAT.map(c=>c.id).join(' ')===CODES&&I.CAT.every(c=>/^[a-z]+-[a-z]+$/.test(c.id)&&c.t.length<=20&&c.a.length>3)&&new Set(I.CAT.map(c=>c.t)).size===I.CAT.length,'常見問題的代號、名稱沒有改也沒有重複');
+  for(const k of KS){const L=I.CAT.filter(c=>k in c.k),S=Q.stepsOf({kind:k,[k]:{}}).map(q=>q.k).concat(Object.values(Q.stepBy).map(q=>q.k));ok(L.length>=10&&L.every(c=>c.k[k]===''||S.includes(c.k[k])),`${Q.KIND[k].n}：${L.length} 種常見問題，都對得到會勘清單的項目`)}
+  ok(I.CAT.every(c=>Object.keys(c.k).length&&Object.entries(c.k).every(([k,v])=>KS.includes(k)&&(v===''||Q.KIND[k].steps.some(q=>q.k===v)))),'每一種問題放在哪一列：那一種設備真的有那一列');
+  /* 選單裡的每一個選項要不要算問題，全部列在這裡：以後新增選項，就要決定它算不算。沒列到的都不算 */
+  {const W={'sv.feed':{重拉:'feed-new'},'sv.pwr':{'目前用延長線，新增延伸插座':'pwr-ext',主機旁新增插座:'pwr-out',電源線加長:'pwr-len','由配電箱拉獨立迴路，新增專用插座':'pwr-cir'},'sv.gnd':{'沿用既有接地，更換鏽蝕的銅排':'gnd-bar','接地箱損壞，更換接地箱':'gnd-box',需新設接地極:'gnd-none'},
+      'site.q.ups':{'沿用原本的，更換電池':'ups-bat',更換成更大的容量:'ups-cap'},'site.q.pwr':{'用電不夠，要申請增加':'pwr-cap'},'site.q.room':{'已有冷氣，要維修':'room-ac','沒有冷氣，要新設':'room-none'},'site.q.tow':{'沿用，要先除鏽或補強':'tow-bad'},'site.q.omni':{更換新天線:'ant-bad'},'site.q.lte':{更換新的:'lte-bad'},'site.q.mw':{更換新天線:'mw-bad'},'site.q.wan':{還在申請:'wan-wait'},
+      'site.q.gnd':{更換鏽蝕的銅排:'gnd-bar',更換接地箱:'gnd-box',新設接地系統:'gnd-none'},'site.q.rod':{'有，要檢修':'rod-bad','沒有，要新設':'rod-none'}},bad=[],hit=new Set();let n=0;
+    for(const k of KS)for(const t of k==='car'?Object.keys(C.T):k==='boat'?Object.keys(B.T):[''])for(const st of Q.KIND[k].steps)for(const f of st.f){const x=mk('a',k,x=>{if(t)x[k].type=t});for(const o of Q.optsOf(x,f).map(String)){const y=mk('a',k,x=>{if(t)x[k].type=t});put(y,f.p,Q.parse(f.p,o).v);const w=(W[f.p]||{})[o]||'',g=I.auto(y);n++;if(w)hit.add(f.p+o);if(g.map(q=>q.id).join('+')!==w)bad.push(`${f.p}「${o}」→${g.map(q=>q.id)}`);
+        /* 從選單選的：名稱已經講了，現場狀況就不再抄一次 */if(g.some(q=>q.d||q.k!==st.k))bad.push(`${f.p}「${o}」的說明或位置不對：${J(g)}`)}}
+    ok(!bad.length&&n>300&&hit.size===Object.values(W).reduce((a,q)=>a+Object.keys(q).length,0),`會勘選單的 ${n} 個選項，哪些算問題都和表上一樣：${bad.slice(0,5).join('；')}`)}
+  /* 自己打的、貼上來的：該抓的抓到，說沒事的、已經處理好的不可以誤抓 */
+  {const T={'sv.pwr':'目前延長線、新增電源=pwr-ext|目前在插座=|電源線加長=pwr-len|不用延長線=|沒有使用延長線，插座在旁邊=|沒插座用延長線=pwr-ext|不要用延長線，新增延伸插座=pwr-out|延長線已拆除，新增插座=pwr-out|附近無插座=pwr-out|無線電插座旁=|插座不夠=pwr-out|不用新增插座=|新增電源供應器=|無熔絲開關旁插座=|沒有專用迴路=pwr-cir|沿用原本的專用迴路=|要拉專用電源=pwr-cir|常跳電=pwr-cap|不會跳電=|電源線太短，接不到插座=pwr-len|漏電斷路器旁=|原本插座，已加長電源線=|ＯＫ=',
+      'sv.gnd':'數值ok=|數值ok，箱體損壞，打不開=gnd-box|廳舍接地=|沿用既有接地（25 Ω 內）=|接地箱內銅排生銹=gnd-bar|銅排沒有鏽蝕=|銅排無鏽蝕，數值OK=|接地箱鏽蝕要換=gnd-box|沒有接地箱=gnd-nobox|無接地=gnd-none|新增接地棒=gnd-none|接地電阻 32 歐姆=gnd-ohm|數值 12=|數值28=gnd-ohm|25Ω=|25.5Ω=gnd-ohm|數值偏高=gnd-ohm|數值 NG=gnd-ohm|沒有超過25Ω=|標準25Ω，實測40Ω=gnd-ohm|小於 100 Ω=|箱體完整=|接地箱已更換=|不鏽鋼接地箱=|無法測量=|箱子打不開=gnd-box',
+      'sv.feed':'重拉=feed-new|重拉（400）=feed-new|沿用原本的饋線=|饋線老化破損=feed-new|沒有破損，沿用=|重新佈線=feed-new|不用重拉=|已重拉=|進水=feed-new|穿牆處漏水=feed-leak|沒做防水=feed-leak|重新做防水=|不漏水=|接頭鏽蝕=feed-conn|沒有線槽=feed-duct','sv.host':'值班桌下右側機櫃=|西曬很熱=host-hot|曬不到太陽=|沒有地方放=host-room|窗邊會漏水=host-wet|主機故障=host-bad|值班桌破損=',
+      'sv.panel':'原本位置=|面板按鍵故障=panel-bad|離主機太遠=panel-far','sv.ant':'頂樓女兒牆 東側=|天線老舊=ant-bad|頂樓要申請=ant-roof|不用申請就能上去=|立桿鏽蝕=ant-mast|跟別的天線太近=ant-near','sv.bat':'不裝電瓶=|電瓶膨脹=bat-old|剛換新的=|上個月換過=|要更換=bat-old'},bad=[];let n=0;
+    for(const [p,L] of Object.entries(T))for(const q of L.split('|')){const i=q.lastIndexOf('='),x=mk('a');put(x,p,Q.parse(p,q.slice(0,i)).v);n++;if(see(x)!==q.slice(i+1))bad.push(`${q}（得到 ${see(x)||'沒有'}）`)}ok(!bad.length,`自己打的 ${n} 種寫法：${bad.join('；')}`);
+    /* 同一套規則好幾種設備共用：每一句都丟進每一種設備的每一欄，認出來的問題那一種設備都要有 */
+    const E=[];for(const k of KS)for(const p of TX(k))for(const L of Object.values(T))for(const q of L.split('|')){const x=mk('a',k);put(x,p,Q.parse(p,q.slice(0,q.lastIndexOf('='))).v);for(const a of I.auto(x))if(a.k===undefined||!(k in I.BY[a.id].k))E.push(p+'→'+a.id)}ok(!E.length,'認出來的問題，那一種設備都有：'+[...new Set(E)])}
+  /* 沿用的舊線超過 30 米還是 400 才算；要重拉的不算（會勘清單會提醒用哪一種線） */
+  ok(see(mk('a','fixed',x=>{x.sv.feed='沿用原本的饋線';x.fdr={type:'400',len:35}}))==='feed-spec'&&see(mk('a','fixed',x=>{x.sv.feed='沿用原本的饋線';x.fdr={type:'1/2',len:35}}))===''&&see(mk('a','fixed',x=>{x.sv.feed='重拉';x.fdr={type:'400',len:35}}))==='feed-new','饋線規格不合只看沿用的');
+  /* 亂打的字：不可以出錯，也不可以認出不存在的代號 */
+  {const AB=[...'延長線插座沒有不壞鏽接地箱銅排數值超過25Ω重拉漏水要換新增 ，。（）\nab0.５$^*'];let bad=0;for(let t=0;t<3000;t++){const x=mk('a',KS[t%4]);for(const p of TX(x.kind))if(!rnd(3)){put(x,p,Q.parse(p,Array.from({length:rnd(30)},()=>AB[rnd(AB.length)]).join('')).v)}try{if(!I.auto(x).every(q=>I.BY[q.id]&&typeof q.d==='string'&&x.kind in I.BY[q.id].k))bad++}catch(e){bad++}}ok(!bad,'亂打的字不會出錯：'+bad)}
+  /* ---------- 貼文字進來 → 彙整（虛構的地點） ---------- */
+  const text=['甲山','乙水','丙港','丁溪','戊灣','己嶺'].map((n,i)=>`${n}安檢所\n機櫃：值班桌下\n饋線：重拉（${i===1?'1/2':'400'}）、長度${[20,70,25,15,29,20][i]}米\n接地：${i?'數值ok':'數值ok，箱體損壞，打不開'}\n電源：${i===2?'目前在插座':i===4?'電源線加長':'目前延長線、新增電源'}`).join('\n\n'),of0=x=>I.list(x,[]);let k=0;
+  const X=Q.group(N.make(N.plan(text,[],[],'',{}).blocks,[],{now,id:()=>'p'+(++k),date:'2026-12-20'}).list).flatMap(g=>g.list),S=I.sum(X,of0);
+  ok(X.length===6&&S.groups.map(g=>g.id+g.L.length).join()==='feed-new6,pwr-ext4,pwr-len1,gnd-box1'&&S.open.length===12&&!S.ok.length&&!S.off.length&&!S.todo.length,'六個地點歸納成四種、十二件，多的在前面：'+S.groups.map(g=>g.id+g.L.length));
+  ok(I.wires(S.open).map(I.wireText).join('；')==='400 饋線 5 處共 109\u00a0m；1/2 饋線 1 處共 70\u00a0m'&&of0(X[0]).map(q=>q.t+'/'+q.d).join('｜')==='饋線要重拉/400 饋線，約 20 m｜目前用延長線供電/目前延長線、新增電源｜接地箱損壞/數值ok，箱體損壞，打不開','饋線合計、每一件的現場狀況：'+of0(X[0]).map(q=>q.t+'/'+q.d).join('｜'));
+  ok(I.lead(S)==='會勘 6 個地點，都有問題，歸納成 4 種、共 12 件。'&&I.talk(S).length===5&&I.talkText(S).startsWith('這次會勘 6 個地點，都有問題，歸納成 4 種、共 12 件。\n\n第一，饋線要重拉，6 處都有。要用 400 饋線 109 公尺、1/2 饋線 70 公尺。建議重新拉饋線')&&I.talkText(S).includes('第二，目前用延長線供電，有 4 處。包括甲山安檢所、乙水安檢所、丁溪安檢所、己嶺安檢所。建議')&&I.talkText(S).includes('第四，接地箱損壞，在甲山安檢所。現場狀況：數值ok，箱體損壞，打不開。建議更換接地箱。'),'講稿：'+I.talkText(S));
+  /* ---------- 使用者改過的 ---------- */
+  {const R=new Map(),x=X[0],of=y=>I.list(y,[...R.values()].filter(r=>r.sid===y.id)),g=(y,id)=>of(y).find(q=>q.id===id),set=(y,id,f,v,at=now)=>{const r=I.edit(y,g(y,id),{[f]:v},at);R.set(y.id+':'+id,r);return r};
+    let r=set(x,'feed-new','ask','fund');ok(r.sid===x.id&&r.k==='feed'&&r.ask==='fund'&&!r.own.length&&!r.man&&r.updated===now&&r.created===now&&of(x).length===3&&g(x,'feed-new').auto,'只選了要經費：其他的字還是跟著會勘走');
+    x.fdr.len=22;ok(g(x,'feed-new').d==='400 饋線，約 22 m','會勘的長度改了，現場狀況跟著變');
+    set(x,'feed-new','d','外皮破損');x.fdr.len=20;ok(g(x,'feed-new').d==='外皮破損'&&g(x,'feed-new').own.join()==='d'&&set(x,'feed-new','d','400 饋線，約 20 m').own.length===0,'自己改過的字不會被會勘蓋掉；改回一樣的就當作沒改過');
+    ok(set(x,'feed-new','do','先請廠商估價').own.join()==='do'&&I.sum(X,of).groups[0].do.length===2&&set(x,'feed-new','do',I.BY['feed-new'].a).own.length===0,'建議作法也一樣');
+    ok(set(x,'feed-new','cost','1.2 萬').cost===12000&&set(X[1],'feed-new','ask','fund')&&set(X[2],'feed-new','ask','work'),'金額看得懂「萬」');
+    let Z=I.sum(X,of),A=I.asks(Z);ok(A.map(a=>`${a.n}/${a.g.t}/${a.L.length}/${a.cost}/${a.no}`).join('｜')==='經費/饋線要重拉/2/12000/1｜派工或找廠商/饋線要重拉/1/0/1','要上級協助的：'+A.map(a=>`${a.n}/${a.g.t}/${a.L.length}/${a.cost}/${a.no}`).join('｜'));
+    ok(Z.groups[0].ask===null&&Z.groups[1].ask===''&&Z.groups[0].lv==='','每個地點選的不一樣：null');
+    set(X[4],'pwr-len','lv','hi');Z=I.sum(X,of);ok(Z.groups[0].id==='pwr-len'&&Z.groups[0].hi===1&&Z.groups[1].id==='feed-new'&&I.talk(Z)[0].s==='其中最急的是「電源線不夠長」。','急的排最前面');
+    /* 已解決、不列入 */
+    set(x,'gnd-box','st','ok');set(X[3],'pwr-ext','off',1);Z=I.sum(X,of);ok(Z.open.length===10&&Z.ok.length===1&&Z.off.length===1&&!Z.groups.some(q=>q.id==='gnd-box')&&I.lead(Z).includes('共 10 件')&&I.talkText(Z).includes('已經解決的有 1 件。甲山安檢所的「接地箱損壞」。'),'已解決、不列入的不算在待處理：'+[Z.open.length,Z.ok.length,Z.off.length]);
+    /* 會勘改到看不出來：只選過急不急的跟著不見；寫過字、已解決的留著；不列入的也不見 */
+    const keep=X.map(y=>({...y.sv}));X[4].sv.pwr='目前在插座';x.sv.gnd='數值ok';X[3].sv.pwr='目前在插座';ok(!g(X[4],'pwr-len')&&g(x,'gnd-box').st==='ok'&&g(x,'gnd-box').gone&&!g(X[3],'pwr-ext'),'會勘改好了：問題跟著不見，已解決的還在');
+    X[4].sv.pwr='電源線加長';ok(g(X[4],'pwr-len').lv==='hi','又改回來：之前選的還記得');set(X[4],'pwr-len','d','差兩米');X[4].sv.pwr='';ok(g(X[4],'pwr-len').gone&&g(X[4],'pwr-len').d==='差兩米','寫過字的不會自己不見');X.forEach((y,i)=>Object.assign(y.sv,keep[i]));
+    /* 自己加的：常見的、自己打的。同樣名稱的歸在一起（全形半形、空白不分） */
+    R.clear();for(const [y,id,o] of [[X[0],'rx-bad'],[X[1],'u1',{t:'值班臺太小 A',do:'換大一點的'}],[X[2],'u2',{t:'值班臺太小Ａ'}]])R.set(y.id+':'+id,I.make(y,id,now,o));Z=I.sum(X,of);
+    ok(Z.groups.find(q=>q.id==='rx-bad').t==='通話不清楚或收不到'&&Z.groups.filter(q=>q.t.startsWith('值班臺太小')).length===1&&Z.groups.find(q=>q.t==='值班臺太小 A').L.length===2&&I.typed(Z.open).length===1&&I.typed(Z.open)[0].do==='換大一點的'&&!g(X[0],'rx-bad').gone,'自己加的：同一個問題歸在一起');
+    ok(I.edit(X[1],g(X[1],'u1'),{t:'  '},now).t==='值班臺太小 A'&&I.edit(X[1],g(X[1],'u1'),{t:'桌子太小'},now).t==='桌子太小'&&I.edit(X[0],g(X[0],'rx-bad'),{t:'亂改'},now).t==='通話不清楚或收不到','自己打的才能改名稱，也不能改成空的');
+    /* 匯入：設備還在的才收，修改時間較新的為準 */
+    const a=I.make(X[0],'rx-bad','2026-12-24T01:00:00.000Z'),b=I.edit(X[0],g(X[0],'rx-bad'),{lv:'hi'},'2026-12-24T02:00:00.000Z'),c=I.make(X[1],'go-none',now),old=(s,i)=>s===X[0].id&&i==='rx-bad'?b:undefined;
+    ok(I.merge(old,[a,c],()=>true).map(q=>q.id).join()==='go-none'&&I.merge(()=>a,[b],()=>true)[0].lv==='hi'&&!I.merge(()=>undefined,[c],()=>false).length&&I.merge(()=>undefined,[a,b,a],()=>true).length===1&&I.merge(()=>undefined,[b,a],()=>true)[0].lv==='hi','匯入：比較新的留下、沒有這臺設備的不收')}
+  /* ---------- 不可信的資料 ---------- */
+  {const E='<img src=x onerror=alert(1)>',r=I.clean({id:'x',sid:'y',k:'__proto__',t:E+'\u0000\n換行',d:'字'.repeat(900),do:{a:1},own:['d','x','d'],lv:'big',ask:'constructor',cost:'-5',st:'ok',ph:['a','a',E,3,'b-1'],man:'yes',off:0,created:'昨天',updated:'2099-01-01T00:00:00Z'},'s1','abc');
+    ok(r.id==='abc'&&r.sid==='s1'&&r.k===''&&!/[\u0000\n]/.test(r.t)&&r.d.length===I.LEN.d&&r.own.join()==='d'&&r.lv===''&&r.ask===''&&r.cost===null&&r.st==='ok'&&r.ph.join()==='a,b-1'&&r.man===1&&r.created===''&&r.updated==='2099-01-01T00:00:00Z'&&J(I.clean(r,'s1','abc'))===J(r),'亂七八糟的資料洗乾淨，再洗一次一樣：'+J(r).slice(0,200));
+    ok([null,1,'a',[],{},{t:'  '}].every(o=>!I.clean(o,'s1','abc'))&&!I.clean({t:'好'},'s:1','abc')&&!I.clean({t:'好'},'s1','a:b')&&!I.clean({t:'好'},'s1','x'.repeat(41))&&!I.clean({t:''},'s1','constructor')&&I.clean({t:'新版才有的',d:'說明'},'s1','new-code').t==='新版才有的'&&I.clean({t:'改掉名稱'},'s1','feed-new').t==='饋線要重拉','沒有名稱、代號不合法的不收；較新版本的問題照樣留著');
+    ok(I.list(X[0],[I.clean({t:'新版才有的',man:1,do:'照新版的作法'},X[0].id,'new-code')]).find(q=>q.id==='new-code').do==='照新版的作法','認不得的問題：用存著的字列出來')}
+  ok(['','  ','12,000','１２０００','NT$ 3,500 元','1.2萬','0'].map(I.money).join('|')==='||12000|12000|3500|12000|0'&&['abc','-5','一萬','1e9','3000左右'].every(v=>Number.isNaN(I.money(v)))&&I.money('99999999999999')!==I.money('99999999999999'),'金額：看不懂的不猜');
+  ok(I.roc('2026-12-24')==='115年12月24日'&&I.roc('1911-01-01')==='1911-01-01'&&I.roc('')===''&&I.roc('亂寫')==='','國曆日期');
+  /* ---------- 名稱、數量 ---------- */
+  {const L=[mk('a','fixed',x=>{x.unit.post='甲山安檢所'}),mk('b','fixed',x=>{x.unit.post='甲山安檢所'}),mk('c','car',x=>{x.car.plate='KAA-0001'}),mk('d','boat',x=>{x.boat.no='PP-1'}),mk('e','site',x=>{x.site.name='高山站'}),mk('f')],M=I.names(L);
+    ok([...M.values()].join('｜')==='甲山安檢所（A）｜甲山安檢所（B）｜KAA-0001｜PP-1｜高山站｜F'&&I.count(L)==='2 個地點、1 臺車裝臺、1 臺船臺、1 座站臺'&&I.count([])==='0 個地點','上級聽得懂的名稱；同一個安檢所兩臺算一個地點：'+[...M.values()].join('｜')+'／'+I.count(L));
+    const Z=I.sum(L,of0);ok(Z.todo.length===6&&I.lead(Z)==='一共 2 個地點、1 臺車裝臺、1 臺船臺、1 座站臺，都還沒會勘，沒有待處理的問題。','還沒會勘的不可以說成會勘過：'+I.lead(Z));
+    L[0].sv.feed='重拉';L[1].sv.pwr='目前在插座';L[2].car.host='後車廂右側';const Y=I.sum(L,of0);ok(Y.todo.length===3&&I.lead(Y)==='一共 2 個地點、1 臺車裝臺、1 臺船臺、1 座站臺，已經會勘 1 個地點、1 臺車裝臺，其中 1 個地點有問題，歸納成 1 種、共 1 件。'&&I.talkText(Y).includes('要')&&I.talkText(Y).includes('長度還沒量。')&&I.talkText(Y).includes('還有 3 處沒會勘。PP-1、高山站、F。'),'有的還沒會勘：'+I.talkText(Y));
+    L[1].sv.note='備註也算有會勘';ok(I.sum([mk('g','fixed',x=>{x.sv.note='頂樓上不去'})],of0).todo.length===0,'只寫了備註也算看過')}
+  /* ---------- 照片：沒挑就放那一項的第一張；同一張用兩次只放一次；刪掉、移走的不算 ---------- */
+  {const x=X[0],P1=[{id:'f1',k:'feed',n:3},{id:'f2',k:'feed',n:4},{id:'g1',k:'gnd',n:5}],R=[I.edit(x,of0(x).find(q=>q.id==='pwr-ext'),{ph:['f1','不見了','g1']},now)],of=y=>y===x?I.list(x,R):of0(y),Z=I.sum([x],of),A=I.album(Z,()=>P1);
+    ok(A.L.map(q=>q.id+q.n).join()==='f11,g12'&&A.no.get(x.id+':feed-new').join()==='1'&&A.no.get(x.id+':pwr-ext').join()==='1,2'&&A.no.get(x.id+':gnd-box').join()==='2'&&A.L[0].cap==='照片 1　甲山安檢所　饋線要重拉、目前用延長…'&&I.pics({ph:[],k:'feed'},P1).length===0&&I.pics({ph:null,k:''},P1).length===0,'報告的照片重新編號：'+J(A.L));
+    const T=I.report(Z,{date:'2026-12-24',album:A}),d=T.filter(b=>b.t==='table')[1];ok(d.rows.map(r=>r[3]).join()==='1,1、2,2'&&T[T.length-1].t==='photos'&&T[T.length-1].items.length===2,'明細寫照片幾號，附件的號碼對得起來：'+d.rows.map(r=>r[3]))}
+  /* ---------- 亂組合：數字對得起來、報告的表格完整、不該出現的不會出現 ---------- */
+  {const E={sum:0,tab:0,bad:0,leak:0,xml:0},OP=Q.KIND.fixed.steps.flatMap(s=>s.f).filter(f=>Q.F[f.p][0]!=='n'&&f.p!=='fdr.type');
+    for(let t=0;t<400;t++){const R=new Map(),L=Array.from({length:rnd(9)},(_,i)=>mk('s'+i,rnd(4)?'fixed':KS[rnd(4)],x=>{x.unit={br:'○○分署',grp:`第${rnd(2)}岸巡隊`,post:rnd(5)?'第'+rnd(6)+'安檢所':''};x.addr='祕密地址';x.note='祕密備註';x.freqs=[{mhz:155.123,use:'祕密用途'}];x.geo={lat:23.456789,lng:120.654321};x.sv.who='祕密人員';x.sv.date=rnd(3)?'2026-1'+rnd(3)+'-0'+(1+rnd(9)):'';
+          if(x.kind==='fixed'){for(const f of OP)if(rnd(2)){const o=Q.optsOf(x,f);put(x,f.p,String(o[rnd(o.length)]))}if(rnd(2))x.fdr={type:['400','1/2','',"½"][rnd(4)],len:rnd(3)?rnd(80):null}}})),of=x=>I.list(x,[...R.values()].filter(r=>r.sid===x.id));
+        for(const x of L)for(let i=rnd(4);i>0;i--){const A=of(x);if(!A.length||!rnd(3)){const c=I.CAT.filter(c=>x.kind in c.k),id=rnd(4)?c[rnd(c.length)].id:'u'+rnd(99);if(!A.some(q=>q.id===id))R.set(x.id+':'+id,I.make(x,id,now,{t:'自己打的'+rnd(3),do:rnd(2)?'處理一下':''}))}else{const q=A[rnd(A.length)],[f,v]=[['lv','hi'],['ask',['fund','work','coord','yes','no'][rnd(5)]],['cost',rnd(9)*1000],['st',['do','ok'][rnd(2)]],['off',1],['d','現場\n兩行，'],['do','別的作法']][rnd(7)];R.set(x.id+':'+q.id,I.edit(x,q,{[f]:v},now))}}
+        const Z=I.sum(L,of),all=L.flatMap(of),A=I.album(Z,x=>[{id:x.id+'p',k:'feed'},{id:x.id+'q',k:'gnd'}]),T=I.report(Z,{date:'2026-12-24',scope:rnd(2)?'固定臺':'',album:A}),txt=J(T)+I.talkText(Z);
+        if(all.length!==Z.open.length+Z.ok.length+Z.off.length||Z.open.length!==Z.groups.reduce((a,g)=>a+g.L.length,0)||new Set(Z.groups.map(g=>g.key)).size!==Z.groups.length||I.wires(Z.open).reduce((a,e)=>a+e.n,0)!==Z.open.filter(q=>q.id==='feed-new'&&q.x.kind==='fixed').length||I.asks(Z).reduce((a,q)=>a+q.L.length,0)!==Z.open.filter(q=>q.ask&&q.ask!=='no').length||Z.groups.some((g,i)=>i&&g.hi&&!Z.groups[i-1].hi))E.sum++;
+        for(const b of T)if(b.t==='table'&&(!b.rows.length||b.w.reduce((a,v)=>a+v,0)!==100||b.w.length!==b.head.length||b.al.length!==b.head.length||b.rows.some(r=>r.length!==b.head.length||r.some(v=>typeof v!=='string'||!v))))E.tab++;
+        if(/undefined|NaN|null|\[object|，，|。。|、。|（）|：。/.test(txt.replace(/"cap":""/g,'')))E.bad++;if(/祕密|155\.123|23\.45|120\.65/.test(txt))E.leak++;
+        if(!(t%10)){const z=D.parts({app:'a',blocks:T,imgs:new Map(),media:[],foot:'頁尾',title:'題',now:'2026-12-24T00:00:00Z'}).map(f=>f.data||'').join('');if(/undefined|NaN/.test(z))E.xml++}}
+    ok(Object.values(E).every(v=>!v),'亂組合 400 次（件數、表格、奇怪的字、頻率備註座標地址人員、Word）：'+J(E))}
+  /* 同一種問題作法不一樣：大部分一樣的不寫地點，其他的標出來；清空沒寫的也要講 */
+  {const w=(...L)=>I.ways(L.map((s,i)=>({do:s,at:'甲乙丙丁戊'[i]}))).map(q=>q.L.join('')+':'+q.s).join('｜');
+    ok(w('換','換','換')===':換'&&w('換','換','修 ')===':換｜丙:修'&&w('換','修')==='甲:換｜乙:修'&&w('修','換','換','修')==='甲丁:修｜乙丙:換'&&w('','換','換')===':換｜甲:'&&w('','','換')==='丙:換｜甲乙:'&&w('','')===''&&w('換')===':換','作法不一樣的標出地點：'+[w('換','換','修 '),w('換','修'),w('','換','換'),w('','','換')]);
+    const x=X.slice(0,3),R=[I.edit(x[1],of0(x[1])[0],{do:'先估價'},now),I.edit(x[2],of0(x[2])[0],{do:''},now)],Z=I.sum(x,y=>I.list(y,R.filter(r=>r.sid===y.id))),t=J(I.report(Z,{date:'2026-12-24'})),k=I.talkText(Z);
+    ok(t.includes('乙水安檢所：先估價')&&t.includes('丙港安檢所：作法還沒決定')&&k.includes('乙水安檢所：建議先估價。')&&k.includes('丙港安檢所的作法還沒決定。'),'報告、講稿也標出來：'+k)}
+  /* 沒有問題的、還沒會勘的，摘要裡要列出名稱 */
+  {const L=[X[0],mk('v1','fixed',x=>{x.unit.post='庚崎安檢所';x.sv.host='值班桌下'}),mk('v2','fixed',x=>{x.unit.post='辛岬安檢所'})],K=I.report(I.sum(L,of0),{date:'2026-12-24'}).find(b=>b.t==='kv').rows.map(r=>r.join('=')).join('｜');ok(K.includes('沒有問題=庚崎安檢所')&&K.includes('還沒會勘=辛岬安檢所'),'摘要：'+K)}
+  /* 報告的樣子 */
+  {const T=I.report(S,{date:'2026-12-24'}),h=T.filter(b=>b.t==='h').map(b=>b.s).join();ok(h==='一、摘要,二、問題彙整,三、各地點問題明細'&&T[0].s==='無線電會勘問題彙整報告'&&J(T).includes('115年12月24日')&&J(T).includes('115年12月20日')&&J(T).includes('400 饋線 5 處共 109\u00a0m')&&J(T).includes('須由合格電匠／電機技師依用戶用電設備裝置規則確認'),'沒有的段落不印：'+h);
+    ok(I.report(I.sum([],of0),{date:'2026-12-24'}).length>2,'一臺都沒有：不會出錯')}
+}
 (async()=>{
   const {isDeepStrictEqual:same}=require('util');
   const J={app:'mw-measure',v:3,s:'引號" 反斜線\\ 結尾\\',projects:[{id:'p',photos:['a'],note:'}{][,:"\\'}],photos:{a:'data:image/jpeg;base64,'+'A/+'.repeat(120),'b"\\':'x\\\\"',c:''},edits:{a:{v:1,m:[{s:'\\"}'},[1,[2]]]}},settings:{logo:null,n:-1.5e3,t:true,e:{},f:[]}};

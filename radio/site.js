@@ -245,7 +245,7 @@ const SITE=(()=>{
     if(ph.length)B.push({t:'photos',s:'附件　現場照片',items:ph});return B}
   /* ---------- 登記 ---------- */
   const ID=/^[A-Za-z0-9_-]{1,40}$/,own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k)?o[k]:null;
-  RADIO.addKind('site',{n:'站臺',q:'座',pre:'SITE-',hide:'siteOn',steps:STEPS,
+  RADIO.addKind('site',{n:'站臺',q:'座',pre:'SITE-',hide:'siteOn',steps:STEPS,place:x=>x.site.name||x.unit.post,
     F:{'site.name':['s',40],'site.tx':['n',0,60],'site.duty':['n',1,100],'site.hrs':['n',.5,72],'site.tw.k':['s',10],'site.tw.h':['n',1,300],'site.tw.base':['n',0,500],'site.tw.run':['n',0,300],'site.tw.sep':['n',.5,30],...Object.fromEntries(STEPS.flatMap(q=>q.f).map(f=>[f.p,['s',80]]))},
     init(x){x.model=MODEL;x.site={name:'',tx:null,duty:null,hrs:null,rk:[],bt:null,bk:'',md:{},an:[],tw:{k:'self',h:null,base:null,run:null,sep:null},q:Object.fromEntries(STEPS.flatMap(q=>q.f).map(f=>[f.p.slice(7),'']))}},
     /* 匯入的不可信：認不得的設備當成「其他」、疊在一起的移到空位，id 不可以重複 */
