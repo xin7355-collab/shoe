@@ -29,3 +29,12 @@
 .kd-s.k2{grid-template-columns:5fr 4fr}
 .kd-n.k5{grid-template-columns:repeat(5,1fr)}.kd-n.k6{grid-template-columns:repeat(6,1fr);gap:6px}
 .kd-n button b{display:block;font-size:19px;line-height:1.15;pointer-events:none}.kd-n button small{display:block;font-size:12px;line-height:1.2;font-weight:600;pointer-events:none}
+/* 站臺的電池組：左邊圖、右邊欄位 */
+.kbat{display:grid;grid-template-columns:5fr 6fr;gap:12px;align-items:center}.kbat .kcan svg{max-height:230px}
+/* 設備清單：一列＝號碼、名稱（下面是數量、位置）、右邊填型號 */
+.kli{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1.1fr);gap:0 8px;align-items:center;padding:7px 10px;border-top:1px solid var(--line)}.kli:first-child{border-top:0}
+.kli>span{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}.kli div>b{font-size:15px;line-height:1.35}
+.kli small{display:block;color:var(--muted);font-size:13px;line-height:1.35}.kli small b{color:var(--ink)}
+.kli input{padding-inline:9px;min-width:0}
+/* 表單裡的說明、按鈕要占滿一整列（.fld 以外的） */
+.form>.full{grid-column:1/-1}

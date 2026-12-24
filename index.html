@@ -3618,9 +3618,9 @@ function stPlanHTML(x,sp){const fi=svPlanOf(sp),U=stUI[x.kind],FMT='掃描檔可
     <div class="stack">${imp('匯入光達掃描檔')}
       <button class="b" data-act="svPlan">📏 房間不是長方形：繞一圈丈量</button></div>
     <p class="note">${FMT}。</p>`;
-  const rs=fi.p.routes||[],bm=ROUTE.bom(rs),dv=[...new Set((fi.p.objs||[]).map(o=>o.k).filter(k=>U.dev.includes(k)))].length;
+  const rs=fi.p.routes||[],bm=ROUTE.bom(rs),N=U.need(x),dv=[...new Set((fi.p.objs||[]).map(o=>o.k).filter(k=>N.includes(k)))].length;
   return `<button class="stplan" data-act="svPlan" aria-label="打開平面圖">${toSVG(bFloor({p:fi.p},{th:'dark',dims:false,grid:false,hatch:false,big:true}),0,0,TH_DARK)}</button>
-    <p class="note">${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・設備 ${dv}／${U.dev.length}・${rtCount(rs)}</p>
+    <p class="note">${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・設備 ${dv}／${N.length}・${rtCount(rs)}</p>
     ${U.plan(x,fi)}
     <div class="stack"><button class="b primary" data-act="svPlan">✏️ 打開平面圖（放設備、畫線）</button>
       <button class="b" data-act="stReport">📄 匯出${U.rep}（Word／PDF）</button>
@@ -3686,7 +3686,7 @@ function stManage(x){const {n:nm,q:qw}=RADIO.kindOf(x),dt=v=>v?new Date(v).toLoc
  * dev＝平面圖上要放的設備（照放的順序）；room＝新房間的名稱；fill(平面圖, 設備)＝建好長方形房間後先照建議擺好；plan(x, 平面圖項目)＝平面圖下面多放的東西；copy＝複製時的說明與要重新填的；
  * peers(x)＝選單裡「別臺打過的」從哪些設備找；nud＝{step(dx,dy) 移一格, live() 按住時只重畫圖, end() 放開}＝方向鍵（data-nud） */
 const stUI={},BIGK=new Set();/* BIGK＝會勘平面圖上名稱要放大的圖塊：各種類的 dev 都算 */
-const addUI=(k,d)=>{for(const v of d.dev||[])BIGK.add(v);stUI[k]={title:x=>x.code||'未編號',side:x=>x.unit.post||'未填安檢所',sub:x=>x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',grp:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',picked:()=>false,geo:true,
+const addUI=(k,d)=>{for(const v of d.dev||[])BIGK.add(v);stUI[k]={title:x=>x.code||'未編號',need:()=>stUI[k].dev,side:x=>x.unit.post||'未填安檢所',sub:x=>x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',grp:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',picked:()=>false,geo:true,
   head:x=>[RADIO.unitLabel(x.unit)||'還沒填單位，點這裡填',geoLine(x)],lead:()=>'',peers:x=>stOf(x.kind),nud:null,room:'值班室',fill:null,plan:()=>'',copy:['單位、型號、會勘紀錄、平面圖與配線都會複製；主機序號、座標、安裝日期留空，要重新填。','主機序號、座標與安裝日期'],...d}};
 const nextTab=(x,t)=>{const T=stUI[x.kind].tabs;return T[T.findIndex(q=>q[0]===t)+1][0]};
 /* 放設備的順序：從主機開始，照線路走到頂樓天線 */
@@ -5497,8 +5497,8 @@ const CF=(w,s)=>`${w} ${s}px "PingFang TC","Heiti TC","Noto Sans TC",-apple-syst
 function newPage(k=1){const c=document.createElement('canvas');c.width=PW*k;c.height=PH*k;const x=c.getContext('2d');x.scale(k,k);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.textBaseline='alphabetic';return [c,x]}
 function fit(x,s,w){s=String(s);if(x.measureText(s).width<=w)return s;while(s.length&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'}
 function lines(x,s,w){const out=[];for(const para of String(s).split('\n')){let l='';for(const ch of para){if(x.measureText(l+ch).width<=w){l+=ch;continue}
-    /* 標點不放在行首：把上一行最後一個字一起帶下來 */
-    const a=[...l],k=a.length>1&&/[，。、；：！？）」』】》〉…～]/.test(ch)?a.pop():'';out.push(a.join(''));l=k+ch}out.push(l)}return out}
+    /* 標點不放在行首，數字不從中間拆開（「2.8 小時」拆成「2.」「8 小時」會看錯）：把上一行最後那一段一起帶下來 */
+    const m=/[\d./]/.test(ch)?l.match(/[\d./]+$/):/[，。、；：！？）」』】》〉…～]/.test(ch)?l.match(/(?:[\d./]+|.)[，。、；：！？）」』】》〉…～]*$/u):null,k=m&&m[0].length<l.length?m[0]:'';out.push(l.slice(0,l.length-k.length));l=k+ch}out.push(l)}return out}
 function sheet(x,p,title,n,N){
   const c=settings.co;
   x.strokeStyle=INK;x.lineWidth=4;x.strokeRect(40,40,PW-80,PH-80);x.lineWidth=1.5;x.strokeRect(50,50,PW-100,PH-100);
