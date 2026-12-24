@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -729,6 +729,37 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   r=RN.plan([st('a','3')],[mk('pa2','a',['1'])],[st('a','5')],[mk('pa','a',['1','7'])]);ok(r.mg.skip===1&&!r.take.length&&!r.drop.length,'手機上比較新：整組不動');
   r=RN.plan([st('a','3')],[mk('pa2','a',['1'])],[st('a','3')],[]);ok(r.mg.skip===1&&r.take.length===1,'設備一樣新、但手機上沒有案場（上次只搬到一半）：把案場補進來');
   const a=mk('p','a',['1']),b=mk('p','a',['1']),k=J([a,b]);RN.join(a,b);ok(J([a,b])===k&&RN.join(a,b).pt===undefined,'合併不改到原本的資料')}
+// 存到相簿：清單清洗、分批、檔名
+{const J=JSON.stringify,K=1e6;ok(J(AL.clean(['a1','a1',7,null,'<img>','x'.repeat(41),'b_-2']))==='["a1","b_-2"]'&&J([AL.clean(null),AL.clean({}),AL.clean('abc')])==='[[],[],[]]'&&AL.clean(Array.from({length:900},(_,i)=>'p'+i)).length===300,'還沒存相簿的清單：只收看得懂的 id、不重複、最多 300');
+  const cut=L=>{let n=0,b=0;while(n<L.length&&AL.fit(n,b,L[n]))b+=L[n++];return n};ok(cut(Array(25).fill(3*K))===10&&cut(Array(25).fill(9*K))===4&&cut([90*K,1])===1&&cut([])===0&&cut([1,90*K])===1&&cut([20*K,20*K,1])===2,'一次最多 10 張、40 MB，單張太大也至少送一張');
+  /* 分批送完：每一張都送到、每批都不超過 */
+  const rnd=RND(9);let bad=0;for(let w=0;w<400;w++){let L=Array.from({length:rnd(40)},()=>1+rnd(15*K)),n=L.length,sent=0,k=0;while(L.length&&k++<99){const c=cut(L),t=L.slice(0,c).reduce((a,b)=>a+b,0);if(!c||c>10||c>1&&t>4e7)bad++;sent+=c;L=L.slice(c)}if(sent!==n)bad++}ok(!bad,'分批送完一張都不會漏：'+bad);
+  const u=new Set();ok(['甲_照片1.jpg','甲_照片1.jpg','甲_照片1.jpg','甲_照片1.heic','沒有副檔名','沒有副檔名'].map(n=>AL.name(n,u)).join()==='甲_照片1.jpg,甲_照片1_2.jpg,甲_照片1_3.jpg,甲_照片1.heic,沒有副檔名,沒有副檔名_2','同一次分享的檔名不重複')}
+// 照片移到別臺：清單、分類、座標一起走；復原放回原來的位置
+{const J=v=>JSON.stringify(v),A={photos:['1','2','3','4'],pt:{1:'host',2:'ant'},pg:{2:{lat:1,lng:2}}},B={photos:['9'],pt:{9:'gnd'}},k=J([A,B]),r=PH.move(A,B,['2','4','沒有這張'],'feed');
+  ok(J(r.a)==='{"photos":["1","3"],"pt":{"1":"host"},"pg":{}}'&&J(r.b)==='{"photos":["9","2","4"],"pt":{"2":"feed","4":"feed","9":"gnd"},"pg":{"2":{"lat":1,"lng":2}}}','移到別臺：'+J(r));
+  ok(J(PH.move(A,B,['2'],'').b.pt)==='{"9":"gnd"}'&&J(PH.move(A,B,['2'],'亂寫').b.pt)==='{"9":"gnd"}','移到「其他」、認不得的項目：不留分類');ok(J([A,B])===k,'不改到原本的資料');
+  /* 移走之後又各加一張、補了座標，再復原 */
+  const a2={...r.a,photos:[...r.a.photos,'5']},b2={...r.b,photos:[...r.b.photos,'8'],pg:{...r.b.pg,4:{lat:3,lng:4}}},u=PH.back(a2,b2,['2','4'],A);
+  ok(J(u.a.photos)==='["1","2","3","4","5"]'&&J(u.a.pt)==='{"1":"host","2":"ant"}'&&u.a.pg[2].lat===1&&u.a.pg[4].lat===3&&J(u.b)==='{"photos":["9","8"],"pt":{"9":"gnd"},"pg":{}}','復原：回到原來的順序和項目，中間新加的都留著：'+J(u));
+  const p=PH.put({id:'p',photos:['1'],pt:{1:'host'},pg:{1:{lat:1,lng:1}}},{photos:['2'],pt:{},pg:{}});ok(J(p)==='{"id":"p","photos":["2"]}','空的分類、座標不留');
+  /* 兩支手機各自移照片、加照片，再互相匯入（全部備份或只有一臺）：同一張只在一臺，一張都不可以不見 */
+  const rnd=RND(24),pick=L=>L[rnd(L.length)];let t=100,n=0,dup=0,lost=0,miss=0,moved=0;const S=['a','b','c'];
+  for(let w=0;w<300;w++){const ph0=()=>({st:S.map(id=>({id,code:id,updated:'100'})),pr:S.map((id,i)=>({id:'p'+id,radio:id,photos:[`${id}1`,`${id}2`,`${id}3`],items:[]}))}),P=[ph0(),ph0()];
+    for(let o=0;o<10;o++){const q=pick(P),x=pick(q.st),y=pick(q.st.filter(z=>z!==x)),px=q.pr.find(z=>z.radio===x.id),py=q.pr.find(z=>z.radio===y.id),now=String(++t),f=rnd(4);
+      if(f<2&&px.photos.length){const r=PH.move(px,py,[pick(px.photos)],pick(['host','ant','']));PH.put(px,r.a);PH.put(py,r.b);x.updated=y.updated=now;moved++}
+      else if(f===2){px.photos=[...px.photos,'n'+t];x.updated=now}
+      else{/* q 匯入另一支手機的檔案 */const z=P[1-P.indexOf(q)],one=rnd(2)?pick(S):'',c=v=>JSON.parse(J(v)),fs=c(z.st.filter(v=>!one||v.id===one)),fp=c(z.pr.filter(v=>!one||v.radio===one)),had=q.pr.flatMap(v=>v.photos),r=RN.plan(fs,fp,q.st,q.pr);
+        for(const np of r.take){const i=q.pr.findIndex(v=>v.id===np.id);if(i>=0)q.pr[i]=np;else q.pr.unshift(np)}q.pr=q.pr.filter(v=>!r.drop.includes(v.id));q.st=r.mg.list;n++;
+        const all=q.pr.flatMap(v=>v.photos),set=new Set(all);if(set.size<all.length)dup++;if(had.some(id=>!set.has(id)))lost++;
+        if(r.take.some(np=>fp.some(v=>v.radio===np.radio&&v.photos.some(id=>!set.has(id)))))miss++}}}
+  ok(!dup&&!lost&&!miss&&n>500&&moved>800,`兩支手機互相匯入 ${n} 次、移了 ${moved} 張：重複 ${dup}、不見 ${lost}、檔案裡的沒進來 ${miss}`);
+  /* 對方移走之後只匯出一臺：這邊的舊位置要跟著拿掉；手機上那一臺比較新就留在手機的位置 */
+  const st=(id,u)=>({id,code:id,updated:u}),mk=(id,ph,o={})=>({id:'p'+id,radio:id,photos:ph,items:[],...o});
+  let q=RN.plan([st('b','5')],[mk('b',['b1','a1'],{pt:{a1:'ant'}})],[st('a','3'),st('b','3')],[mk('a',['a1','a2'],{pt:{a1:'host'}}),mk('b',['b1'])]);
+  ok(J(q.take.map(p=>[p.radio,p.photos.join(),J(p.pt)]))===J([['b','b1,a1','{"a1":"ant"}'],['a','a2',undefined]]),'對方移到 b 再匯出 b：手機的 a 不再有那張：'+J(q.take));
+  q=RN.plan([st('b','5')],[mk('b',['b1','a1'])],[st('a','7'),st('b','3')],[mk('a',['a1','a2']),mk('b',['b1'])]);ok(q.take.length===1&&q.take[0].photos.join()==='b1'&&!q.photos.has('a1'),'手機的 a 比較新：照片留在 a，也不拿檔案的蓋掉');
+  q=RN.plan([st('a','9'),st('b','3')],[mk('a',['a1','a2']),mk('b',['b1'])],[st('a','5'),st('b','5')],[mk('a',['a2']),mk('b',['b1','a1'])]);ok(q.take.length===1&&q.take[0].photos.join()==='a2'&&!q.kept,'這支手機移到 b 之後，匯入對方還沒移的檔案：照片留在 b，不會跑回 a')}
 // 無線電大師的產生工具：同一份原始碼換名稱、圖示、快取代號
 {const {build}=require('../tools/build-radio.js'),o=build(),h=o['index.html'];
   ok(['index.html','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].every(f=>o[f]&&o[f].length>100),'六個檔案都有內容');
@@ -751,6 +782,15 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
   for(const t of TY){const T=C.T[t],x=car(t),HW=T.W/2+170;for(const d of C.DEV){const L=C.opts(x,d.f);ok(L.length>=2&&new Set(L).size===L.length&&L.every(n=>n.length<=40&&!/#|undefined/.test(n)&&Q.parse('car.'+d.f,n).v===n),`${T.n}・${d.n}：位置不重複、存得進欄位`);
       for(const n of L){x.car[d.f]=n;const p=C.plan(x).P[d.f];ok(p.ok&&!p.own&&Math.abs(p.x)<=HW&&p.y>=0&&p.y<=T.L&&p.z>0&&p.z<2.3&&C.tip(x,d.f).length>10,`${T.n}・${n}：在車上、有說明`)}x.car[d.f]=''}
     const S=C.shape(t),xs=S.o.flatMap(q=>q.pts).flat();ok(xs.every(Number.isFinite)&&S.o.length>12&&S.o.every(q=>q.pts.every(([a,b])=>Math.abs(a)<=T.W/2+200&&b>=-5&&b<=T.L+5)),T.n+'：車身線條都在範圍內')}
+  /* 位置只能新增、不可以改名或拿掉，不然使用者存過的會變成「自己打的」。新增時把 tests/car-names.json 一起補上 */
+  {const N=JSON.parse(fs.readFileSync(path.join(__dirname,'car-names.json'),'utf8'));let gone=[],add=[];for(const t of TY)for(const d of C.DEV){const L=C.opts(car(t),d.f),M=N[t][d.f];gone.push(...M.filter(n=>!L.includes(n)));add.push(...L.filter(n=>!M.includes(n)))}ok(!gone.length&&!add.length,'車上的位置名稱沒有改：不見 '+gone+'；還沒登記 '+add)}
+  /* 面板可以裝副駕駛前方手套箱：在副駕駛側、儀表板後緣、面板線不超過 5 m；安全氣囊的提醒，清單和報告都要有 */
+  for(const t of TY){const x=car(t,{panel:'副駕駛前方手套箱',gps:C.T[t].gps.some(o=>/引擎蓋右側/.test(o[0]))?'引擎蓋右側（磁吸）':''}),p=C.plan(x).P.panel,B=JSON.stringify(C.report(x,[]));ok(p.x>300&&p.y>C.T[t].dash[0]&&p.y<=C.T[t].dash[1]&&C.lenOf(x,'panel')<=5&&!C.warns(x).length&&/安全氣囊/.test(C.tip(x,'panel'))&&/安全氣囊通常在那裡/.test(C.must(x,'panel'))&&B.includes(C.must(x,'panel'))&&(!x.car.gps||B.includes('先確認天線耐得住')),C.T[t].n+'：面板裝在副駕駛前方手套箱');
+    ok(C.opts(car(t),'panel')[0]==='中控臺下方'&&C.must(car(t),'panel')===''&&C.must(car(t,{panel:'手套箱旁邊'}),'panel')===''&&C.must(car(''),'panel')==='','建議的位置不變；沒選手套箱就不提醒');
+    /* GPS：車內、車外分得出來，每種車都有車外的位置；建議的還是車內儀表板 */
+    const G=C.opts(car(t),'gps'),I=G.filter(n=>C.inOut(t,n)==='車內'),O=G.filter(n=>C.inOut(t,n)==='車外');ok(I.length+O.length===G.length&&I.every(n=>/玻璃/.test(n))&&O.length>=7&&O.every(n=>/磁吸|車外/.test(n))&&['前方','中間','後方','右側','左側'].every(k=>O.includes(`車頂${k}（磁吸）`))&&G[0]==='儀表板中間（靠前擋風玻璃）'&&C.inOut(t,'車頂天窗旁')===''&&C.inOut('',G[0])==='',C.T[t].n+'：GPS 車內 '+I.length+'、車外 '+O.length)}
+  /* 放車外離無線電天線太近一樣要提醒 */
+  ok(/GPS 離無線電天線只有/.test(C.warns(car('sedan',{gps:'後車廂蓋右側（磁吸）'})).map(q=>q.s).join())&&!C.warns(car('sedan',{gps:'後車廂蓋左側（磁吸）'})).length&&/GPS 離無線電天線只有/.test(C.warns(car('truck',{gps:'貨斗前擋板右側（車外）'})).map(q=>q.s).join()),'GPS 貼在後車廂蓋、離天線不到 1 m：會提醒');
   /* 使用者訂的順序：主機＝副駕駛座下 → 駕駛座下 → 後車廂；天線＝夾後車廂（和主機同側）→ 吸盤 → 引擎蓋 */
   for(const t of ['sedan','suv','van'])ok(/^副駕駛座下面,駕駛座下面,後車廂右側,後車廂左側/.test(C.opts(car(t),'host').join()),C.T[t].n+'：主機的優先順序');
   ok(/^副駕駛座下面,駕駛座下面,後座/.test(C.opts(car('pickup'),'host').join())&&C.plan(car('truck')).S.host==='座椅後面（副駕駛側）'&&C.opts(car('truck'),'host').includes('副駕駛座下面')&&/引擎/.test(C.tip(car('truck'),'host')),'皮卡沒有後車廂改放後座；卡旺引擎在副駕駛座下，建議放座椅後面，但還是選得到');
