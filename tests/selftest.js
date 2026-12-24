@@ -709,7 +709,7 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   const r=[[0,0],[3000,0],[3000,800]],c=TG.along(r,900,180,60);ok(c.length>0&&c.every(v=>v.every(Number.isFinite))&&TG.along([[5,5],[5,5]],10,10,1).length===0,'線標籤的候選位置（重複點不會出錯）');
   ok(TG.place([{w:10,h:10,c:[]}],{rects:[],segs:[]})[0]===null,'沒有候選位置回 null');
 }
-// 設備種類登記：車裝臺、站臺都是另外加進來的，加了之後固定臺不可以受影響（另開一份，不動到前面測試用的）
+// 設備種類登記：車裝臺、船臺、站臺都是另外加進來的，加了之後固定臺不可以受影響（另開一份，不動到前面測試用的）
 {const {RADIO:Q,REPORT:P}=new Function(m[1]+'\nreturn {RADIO,REPORT};')(),J=v=>JSON.stringify(v),raw={id:'s1',code:'A1',sv:{host:'二樓'},zz:{a:'x'}},bf=J(Q.cleanStation(raw,'q'));
   ok(Q.known({})&&Q.known({kind:'fixed'})&&!Q.known({kind:'zz'})&&!Q.known({kind:'toString'}),'認不得的種類要講得出來（不可以當成固定臺存回去）');
   Q.addKind('zz',{n:'測試臺',pre:'ZZ-',F:{'zz.a':['s',5],'zz.n':['n',0,9]},steps:[{k:'zzh',n:'甲項',s:'甲',f:[{p:'zz.a',l:'哪裡',o:x=>[x.code+'一']}]}],
@@ -723,7 +723,7 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
 // 搬到無線電大師：設備和它的會勘案場一起走，門窗案場不收，手機上的東西不可以不見
 {const mk=(id,sid,ph,it=[],o={})=>({id,...(sid?{radio:sid}:{}),photos:ph,items:it,...o}),st=(id,u,code=id)=>({id,code,updated:u}),J=v=>JSON.stringify(v);
   let r=RN.plan([st('a','2'),st('b','2')],[mk('door',null,['x']),mk('pa','a',['1','2'],[{id:'i',renders:[{id:'r1'}]}]),mk('ghost','沒有這臺',['9'])],[],[]);
-  ok(r.mg.add===2&&r.take.length===1&&r.take[0].id==='pa'&&J([...r.photos])==='["1","2","r1"]'&&r.other===2&&!r.drop.length&&!r.kept,'空的手機：只收設備的案場與照片，門窗案場不收');
+  ok(r.mg.add===2&&r.take.length===1&&r.take[0].id==='pa'&&J([...r.photos])==='["1","2","r1"]'&&r.other===1&&!r.drop.length&&!r.kept,'空的手機：只收設備的案場與照片，門窗案場不收；設備認不得的那一個案場不算門窗案場');
   r=RN.plan([st('a','5')],[mk('pa2','a',['1'],[{id:'i'}],{pt:{1:'host'}})],[st('a','3')],[mk('pa','a',['1','7'],[{id:'k'}],{pt:{7:'ant'},pg:{7:{lat:1,lng:2}}})]);
   ok(r.mg.upd===1&&J(r.take[0].photos)==='["1","7"]'&&J(r.take[0].items.map(i=>i.id))==='["i","k"]'&&J(r.take[0].pt)==='{"1":"host","7":"ant"}'&&r.take[0].pg[7].lng===2&&r.kept===1&&J(r.drop)==='["pa"]','檔案比較新：換成檔案的，手機上多的照片和平面圖接在後面');
   r=RN.plan([st('a','3')],[mk('pa2','a',['1'])],[st('a','5')],[mk('pa','a',['1','7'])]);ok(r.mg.skip===1&&!r.take.length&&!r.drop.length,'手機上比較新：整組不動');
@@ -771,7 +771,7 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
 // ===== 無線電大師自己的純邏輯（radio/*.js 的 @@PURE 區塊接在主程式後面執行；另外一份，不會動到上面的 RADIO） =====
 const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSync(path.join(__dirname,'..','radio',f),'utf8'),q=t.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
   ok(q&&!/\b(document|window|view)\b[.[]/.test(q[1]),f+'：有純邏輯區塊，而且不碰畫面');return q[1]}).join('\n')+`\nreturn {RADIO,REPORT,DOCX,KIT,FLOOR,ROOM,ROUTE,${files.map(f=>f.slice(0,-3).toUpperCase()).join()}}`)();
-{const {RADIO:Q,REPORT:P,DOCX:D,KIT:K,CAR:C}=radPure(['kit.js','car.js']),now='2026-12-23T00:00:00.000Z',car=(t,o={})=>{const x=Q.blank('c1',now,'car');Object.assign(x.car,{type:t},o);return x},TY=Object.keys(C.T);
+{const {RADIO:Q,REPORT:P,DOCX:D,KIT:K,CAR:C}=radPure(['kit.js','mob.js','car.js']),now='2026-12-23T00:00:00.000Z',car=(t,o={})=>{const x=Q.blank('c1',now,'car');Object.assign(x.car,{type:t},o);return x},TY=Object.keys(C.T);
   /* 圖旁邊的說明：放得下的時候，一定不重疊、不超出 */
   {const rnd=RND(11);let bad=0;for(let t=0;t<800;t++){const L=Array.from({length:1+rnd(7)},()=>({y:rnd(4000),h:100+rnd(400)})),need=L.reduce((a,q)=>a+q.h+60,0),y1=need+rnd(3000),A=K.stack(L,0,y1,60);
       if(A.some((q,i)=>q.t<-1e-6||q.t+q.h>y1+1e-6||(i&&q.t<A[i-1].t+A[i-1].h+60-1e-6)||(i&&q.y<A[i-1].y)))bad++}ok(!bad,'圖旁的說明不重疊、不超出、順序和設備一樣：'+bad)}
@@ -822,13 +822,88 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     ok(!/不可以印出來|王小明/.test(t),'設備備註、規劃人員不印在報告');const z=D.parts({blocks:B.filter(b=>b.t!=='photos'),imgs:new Map([['plan',{rid:'rId10',w:1000,h:1200}]]),media:[{rid:'rId10',file:'image1.png',ext:'png'}],foot:'頁尾',title:'架設報告',now}).find(f=>f.name==='word/document.xml').data;ok(z.includes('&lt;b&gt;&amp;')&&z.includes('rId10'),'Word：車牌裡的特殊字元有轉換、車子平面圖有放進去');
     ok(C.report(car(''),[]).filter(b=>b.t==='h').length===2,'沒選車種：只有基本資料和注意事項');const b=C.bom(x);ok(b[0].name==='天線座'&&b[0].spec==='夾式'&&b.every(q=>q.n>0&&q.unit)&&b.some(q=>/保險絲/.test(q.name)),'材料表')}
 }
+// ===== 船臺：船型、架設位置、雷達與磁羅經、12 V／24 V、側面圖、架設報告（建議、移動、報告和車裝臺共用 mob.js） =====
+{const {RADIO:Q,REPORT:P,DOCX:D,MOB:M,CAR:C,BOAT:B}=radPure(['kit.js','mob.js','car.js','boat.js']),now='2026-12-24T00:00:00.000Z',boat=(t,o={})=>{const x=Q.blank('b1',now,'boat');Object.assign(x.boat,{type:t},o);return x},TY=Object.keys(B.T),J=JSON.stringify,A=x=>B.warns(x).map(w=>w.s).join('｜'),name=t=>B.T[t].n;
+  ok(Object.keys(Q.KIND).join()==='fixed,car,boat'&&Q.KIND.boat.pre==='APX6500-B'&&Q.stepsOf({kind:'boat'}).map(s=>s.k).join()==='bhost,bpanel,bant,bfeed,bgps,bwifi,bpwr,bgnd,bold','船臺登記好了：九個架設項目');
+  ok(TY.map(name).join('、')==='充氣艇、多功能艇（12 m 級）、巡邏艇（35 噸級）、巡邏艇（100 噸級）','船型');
+  {const a=Q.blank('b1',now,'boat'),c=Q.blank('c1',now,'car');ok(a.boat&&!a.car&&c.car&&!c.boat,'船臺和車裝臺的資料分開放')}
+  for(const s of Q.stepsOf({kind:'boat'}))for(const f of s.f)if(Array.isArray(f.o))ok(f.o.length>=2&&new Set(f.o).size===f.o.length&&f.o.every(v=>Q.parse(f.p,v).v===v),`${s.n}・${f.l}：選項不重複、存得進欄位`);
+  /* 曲線遇到重複的點（要有角的地方）不會多繞一個小圈 */
+  {const L=M.curve([[0,0],[0,0],[100,0],[100,0],[100,100],[100,100]],false),len=L.slice(1).reduce((t,p,i)=>t+Math.hypot(p[0]-L[i][0],p[1]-L[i][1]),0);ok(len<206&&L.every(([x,y])=>x>-1&&x<108&&y>-8&&y<101),'轉角不會打圈：'+len.toFixed(1))}
+  /* 每個位置：名稱不重複、存得進 40 個字、在船身裡面、大船的在畫得到的範圍內、有說明 */
+  const half=(t,y)=>{const d=B.T[t].deck||[[0,0],[900,900],[1275,2000],[1275,6720]];for(let i=1;i<d.length;i++)if(d[i][1]>=y&&d[i][1]>d[i-1][1])return d[i-1][0]+(d[i][0]-d[i-1][0])*(y-d[i-1][1])/(d[i][1]-d[i-1][1]);return d[d.length-1][0]};
+  for(const t of TY){const s=B.T[t],[w0,w1]=s.win||[0,s.L],[s0,s1]=s.sw||[0,s.L];for(const d of B.DEV){const x=boat(t),L=B.opts(x,d.f);ok(L.length>=2&&new Set(L).size===L.length&&L.every(n=>n.length<=40&&!/#|undefined/.test(n)&&Q.parse('boat.'+d.f,n).v===n),`${s.n}・${d.n}：位置不重複、存得進欄位`);
+      for(const n of L){x.boat[d.f]=n;const p=B.plan(x).P[d.f],off=/^沒有/.test(n);ok(p.ok&&!p.own&&!!p.off===off&&(off||(Math.abs(p.x)<=half(t,p.y)&&p.y>=w0&&p.y<=w1&&p.y>=s0&&p.y<=s1&&p.z>0&&p.z<16&&B.tip(x,d.f).length>10)),`${s.n}・${n}：在船上、畫得到、有說明`)}x.boat[d.f]=''}
+    /* 俯視、側面的線條都是有效的數字，而且沒有超出船身 */
+    const S=B.shape(t).o,F=B.profile(t);ok(S.length>=10&&S.every(q=>q.pts.every(([a,b])=>Math.abs(a)<=s.W/2+30&&b>=-5&&b<=s.L+5)),s.n+'：俯視圖的線條都在範圍內');ok(F.length>4&&F.every(q=>q.pts.every(([z,y])=>Number.isFinite(z)&&z>-2500&&z<16000&&y>=-5&&y<=s.L+600)),s.n+'：側面圖的線條都在範圍內')}
+  /* 位置只能新增、不可以改名或拿掉。新增時把 tests/boat-names.json 一起補上 */
+  {const N=JSON.parse(fs.readFileSync(path.join(__dirname,'boat-names.json'),'utf8')),gone=[],add=[];for(const t of TY)for(const d of B.DEV){const L=B.opts(boat(t),d.f),O=N[t][d.f];gone.push(...O.filter(n=>!L.includes(n)));add.push(...L.filter(n=>!O.includes(n)))}ok(!gone.length&&!add.length,'船上的位置名稱沒有改：不見 '+gone+'；還沒登記 '+add)}
+  /* 大船只畫一段：切出來的線和填色都在範圍內，切口不畫線；沒切到的原封不動 */
+  {const rnd=RND(25);let bad=0,seen=0;for(let i=0;i<600;i++){const p=Array.from({length:3+rnd(6)},()=>[rnd(4000)-2000,rnd(9000)]),y0=1000+rnd(3000),y1=y0+500+rnd(3000),z=B.cut(p,true,y0,y1),al=[...z.f,...z.l.flat()];if(!al.length)continue;seen++;
+      if(al.some(([a,b])=>!Number.isFinite(a)||b<y0-1e-6||b>y1+1e-6))bad++;for(const l of z.l)for(let k=1;k<l.length;k++)if((Math.abs(l[k][1]-y0)<1e-9&&Math.abs(l[k-1][1]-y0)<1e-9)||(Math.abs(l[k][1]-y1)<1e-9&&Math.abs(l[k-1][1]-y1)<1e-9))bad++}
+    const sq=[[0,0],[10,0],[10,10],[0,10]],w=B.cut(sq,true,-5,20),v=B.cut([[0,0],[0,100]],false,20,60);ok(seen>300&&!bad&&J(w.f)===J(sq)&&w.l.length===1&&w.l[0].length===5&&J(v.l)==='[[[0,20],[0,60]]]'&&!v.f.length&&!B.cut(sq,true,50,60).l.length,'只畫駕駛艙附近：切得乾淨，切口不畫線：'+bad+'/'+seen)}
+  /* 全部用建議的位置：巡邏艇和多功能艇沒有提醒；充氣艇的操控臺太小，面板一定離磁羅經不到 1 m，要講出來 */
+  for(const t of TY)ok(B.warns(boat(t)).map(w=>w.f).join()===(t==='rib'?'panel':''),name(t)+'：建議的位置互相不衝突：'+A(boat(t)));
+  ok(/發射各看一次/.test(A(boat('rib')))&&/還沒確認，先照圖上的位置算/.test(A(boat('rib')))&&!B.warns(boat('rib',{comp:'沒有磁羅經'})).length,'充氣艇：講清楚裝好後怎麼檢查；沒有磁羅經就不提醒');
+  /* 雷達、磁羅經、主機、天線不管在哪裡：還有合適的位置時，GPS、WiFi 的建議一定守住距離，也不在雷達波束裡 */
+  {let n=0,bad=[];for(const t of TY)for(const radar of ['',...B.opts(boat(t),'radar')])for(const comp of ['',...B.opts(boat(t),'comp')])for(const host of B.opts(boat(t),'host'))for(const ant of B.opts(boat(t,{host}),'ant')){const x=boat(t,{radar,comp,host,ant}),R=B.plan(x).P,d=B.dist;n++;
+      const fine=f=>B.opts(x,f).some(o=>{const p=B.plan({...x,boat:{...x.boat,[f]:o}}).P[f];return f==='gps'?d(p,R.ant)>=1&&d(p,R.radar)>=1&&!B.inBeam(p,R.radar):d(p,R.ant)>=1});
+      if((d(R.gps,R.ant)<1||d(R.gps,R.radar)<1||B.inBeam(R.gps,R.radar))&&fine('gps'))bad.push(t+'gps');if(d(R.wifi,R.ant)<1&&fine('wifi'))bad.push(t+'wifi');if(d(R.wifi,R.host)<.3||d(R.bat,R.host)<.3)bad.push(t+'疊在主機上')}
+    ok(n>700&&!bad.length,`${n} 種組合：GPS、WiFi 的建議都守住距離：`+bad.slice(0,5))}
+  /* 天線、面板先放和主機同一側，WiFi 放天線的另一側；多功能艇的駕駛座在右邊，面板不換邊，駕駛才按得到。雷達太近就換地方 */
+  for(const t of ['cab','ptl','big'])for(const s of ['右側','左側']){const x=boat(t,{host:'操控臺下方'+s}),y=B.plan(x);ok(y.S.ant.endsWith(s)&&y.S.panel.endsWith(t==='cab'?'右側':s)&&!y.S.wifi.endsWith(s)&&B.lenOf(x,'panel')<=5,`${name(t)}・主機在${s}：天線同一側、WiFi 在另一側、面板駕駛按得到`)}
+  ok(B.plan(boat('cab')).S.ant==='駕駛艙頂右側'&&B.plan(boat('cab',{radar:'駕駛艙頂中間'})).S.ant==='雷達架右側'&&/天線離雷達只有 1 m，要 1.2 m 以上/.test(A(boat('cab',{radar:'駕駛艙頂中間',ant:'駕駛艙頂右側'})))&&!B.warns(boat('cab',{radar:'沒有雷達',ant:'雷達架右側'})).length,'雷達在艙頂：天線改建議雷達架；沒有雷達就不提醒');
+  /* 雷達波束：上下各 12.5 度 */
+  {const r={x:0,y:0,z:10},at=(y,z)=>({x:0,y,z});ok(B.inBeam(at(4000,10),r)&&B.inBeam(at(4000,10.88),r)&&!B.inBeam(at(4000,10.9),r)&&!B.inBeam(at(4000,9.1),r)&&!B.inBeam({...at(4000,10),off:true},r)&&!B.inBeam(at(4000,10),{...r,off:true}),'波束的角度');
+    const x=boat('ptl',{gps:'駕駛艙頂右側的欄杆',radar:'駕駛艙頂中間'});ok(/會被雷達波束掃到/.test(A(x))&&B.warns(x).find(w=>/波束/.test(w.s)).f==='gps'&&!/波束/.test(A(boat('ptl',{gps:'駕駛艙頂右側的欄杆',radar:'桅桿上面'}))),'GPS 和雷達差不多高：會提醒')}
+  ok(/鋁合金的艙頂會擋住 GPS/.test(A(boat('ptl',{gps:'操控臺上靠前擋玻璃'})))&&!/擋住 GPS/.test(A(boat('cab',{gps:'操控臺上靠前擋玻璃'})))&&/鋼的艙頂/.test(A(boat('cab',{gps:'操控臺上靠前擋玻璃',hull:'鋼'}))),'金屬艙頂底下收不到 GPS：照船體材質提醒');
+  ok(/主機離磁羅經只有/.test(A(boat('rib',{host:'操控臺櫃內',comp:'操控臺上面中間'})))&&!/還沒確認/.test(A(boat('rib',{host:'操控臺櫃內',comp:'操控臺上面中間',radar:'沒有雷達'}))),'主機離磁羅經太近：會提醒；確認過就不再說「還沒確認」');
+  ok(/超過 5 m/.test(A(boat('cab',{host:'駕駛艙後壁'})))&&/超過 30 米：改用 1\/2/.test(A(boat('big',{L:150000,pos:{ant:[0,20000]}})))&&B.bom(boat('big',{L:150000,pos:{ant:[0,20000]}})).find(q=>q.name==='饋線').spec==='1/2'&&B.bom(boat('cab')).find(q=>q.name==='饋線').spec==='400','面板線最長 5 m；饋線 30 米內 400、超過 1/2');
+  /* 船上幾伏特：主機只能吃 12 V 系統 */
+  for(const [v,n,k] of [['12 V',12,false],['24 V',24,true],['28V',28,true],['２４Ｖ',24,true],['13.8 V',13.8,false],['直流 32 伏特',32,true],['不知道',null,false],['',null,false]]){const x=boat('ptl',{volt:v}),b=B.bom(x);ok(B.volts(x)===n&&B.conv(x)===k&&b.some(q=>q.name==='降壓器')===k&&/一定要加降壓器/.test(B.volTip(x))===k&&(n!=null||/先看配電盤/.test(B.volTip(x))),`船上電壓「${v}」：${k?'要':'不用'}加降壓器`)}
+  ok(B.bom(boat('ptl',{volt:'24 V'})).find(q=>q.name==='降壓器').spec==='24 V 轉 13.8 V'&&/不可以只接其中一顆/.test(B.volTip(boat('ptl',{volt:'24 V'}))),'24 V：材料寫清楚規格，並提醒不可以只接一顆電瓶');
+  /* 接地：金屬船要問負極和船體有沒有分開；玻璃纖維不用 */
+  ok(B.sug(boat('cab'),'gnd')===B.GND[0]&&B.sug(boat('ptl'),'gnd')===''&&B.sug(boat('cab',{hull:'鋁合金'}),'gnd')===''&&B.sug(boat('ptl',{hull:'玻璃纖維（FRP）'}),'gnd')===B.GND[0]&&!B.gndTip(boat('cab'))&&/不可以拿船體當負極/.test(B.gndTip(boat('big')))&&/絕緣墊/.test(B.gndTip(boat('big',{gnd:B.GND[2]})))&&B.bom(boat('big',{gnd:B.GND[2]})).some(q=>/絕緣/.test(q.name))&&!B.bom(boat('big',{gnd:B.GND[1]})).some(q=>/絕緣/.test(q.name)),'接地系統照船體材質');
+  /* 要上船看過才知道的，任何情況都不可以照建議帶過去 */
+  for(const t of TY){const x=boat(t),L=B.left(x),F=B.facts(x).map(q=>q.f),want=['radar','comp','volt',...(B.metal(x)?['gnd']:[])];ok(F.join()===want.join()&&!L.some(q=>want.includes(q.f))&&B.fresh(x)&&want.every(f=>B.sug(x,f)===''),name(t)+'：要上船看的列出來：'+F);
+    for(const q of L)x.boat[q.f]=q.v;const n=9-(want.includes('gnd')?3:2);ok(!B.left(x).length&&B.facts(x).length===want.length&&!B.fresh(x)&&Q.progress(x).n===n&&want.every(f=>!x.boat[f])&&!B.plan(x).P.radar.ok,`${name(t)}：全部照建議之後完成 ${n}/9`);
+    x.boat.volt='24 V';x.boat.radar='沒有雷達';if(want.includes('gnd'))x.boat.gnd=B.GND[1];ok(Q.progress(x).n===8&&B.missing(x).includes('磁羅經'),'雷達填了、磁羅經沒填：那一項還不算完成');x.boat.comp='沒有磁羅經';ok(Q.progress(x).n===9&&!B.facts(x).length&&B.missing(x).join()==='船名或編號,單位,日期','全部填完 9/9：'+B.missing(x))}
+  ok(B.sug(boat('cab',{bat:'船尾的電瓶箱右側'}),'pwr')===B.PWR[1]&&B.sug(boat('cab'),'pwr')===B.PWR[0]&&B.bom(boat('cab',{bat:'船尾的電瓶箱右側'})).find(q=>/保險絲/.test(q.name)).note.includes('18 公分'),'接電瓶：建議改成直接接電瓶，保險絲裝在旁邊');
+  ok(/防水箱/.test(B.must(boat('rib'),'host'))&&B.bom(boat('rib')).some(q=>q.name==='防水箱')&&!B.bom(boat('cab')).some(q=>q.name==='防水箱')&&/免接地板/.test(B.bom(boat('cab'))[0].spec)&&!/免接地板/.test(B.bom(boat('ptl'))[0].spec),'開放的船要防水箱；玻璃纖維的船用不需要接地板的天線');
+  /* 線長、照實船大小 */
+  for(const t of TY){const x=boat(t),y=B.plan(x),L=B.cables(x);ok(L.map(c=>c.f).join()==='panel,ant,gps,wifi,bat'&&L.every(c=>{const a=c.pts[0],b=c.pts[c.pts.length-1],d=y.P[c.f],h=y.P.host;return a[0]===d.x&&a[1]===d.y&&b[0]===h.x&&Math.abs(b[1]-h.y)<130&&c.len>=B.dist(d,h)&&c.len<14&&c.len*2===Math.round(c.len*2)&&!c.ok}),name(t)+'：五條線從設備接到主機，比直線長、進位到半公尺：'+L.map(c=>c.len))}
+  {const a=boat('ptl'),b=boat('ptl',{L:26000,W:6000}),y=B.plan(b);ok(y.L===26000&&y.W===6000&&y.y0>B.plan(a).y0&&y.P.ant.y>B.plan(a).P.ant.y&&B.lenOf(b,'ant')>=B.lenOf(a,'ant'),'填了實船尺寸：位置和畫的範圍照比例')}
+  /* 移動：設備留在畫得到的範圍；沒有裝的不能移 */
+  {const x=boat('ptl');let k=0;while(B.move(x,'ant',0,-100)&&k<400)k++;const y=B.plan(x);ok(k>5&&k<400&&y.P.ant.y===y.y0&&x.boat.ant==='桅桿橫桿右側','移到圖的邊緣就停，並算選了建議的位置');k=0;while(B.move(x,'ant',100,0)&&k<400)k++;ok(k>5&&B.plan(x).P.ant.x<=y.W/2+300,'左右不會移出船外太多');
+    x.boat.radar='沒有雷達';ok(!B.move(x,'radar',100,0)&&!x.boat.pos.radar&&!B.move(boat(''),'ant',100,0),'沒有雷達、還沒選船型：不動作')}
+  /* 換船型 */
+  {const x=boat('cab',{host:'操控臺下方右側',panel:'操控臺面右側',ant:'雷達架右側',gps:'我自己打的',radar:'雷達架中間',comp:'沒有磁羅經',volt:'24 V',feed:B.FEED[1],hull:'鋁合金',pos:{host:[100,0]}}),g=B.retype(x,'ptl');ok(g.join()==='無線電天線,雷達'&&x.boat.host==='操控臺下方右側'&&!x.boat.ant&&!x.boat.radar&&x.boat.gps==='我自己打的'&&x.boat.comp==='沒有磁羅經'&&x.boat.volt==='24 V'&&x.boat.feed===B.FEED[1]&&x.boat.hull==='鋁合金'&&!Object.keys(x.boat.pos).length,'換船型：新船沒有的位置清掉並講出來，其他留著：'+g);
+    ok((B.retype(x,'沒有這種'),x.boat.type==='')&&B.plan(x)===null&&!B.opts(x,'host').length&&!B.cables(x).length&&!B.bom(x).length&&!B.warns(x).length&&!B.left(x).length&&!B.facts(x).length&&B.tip(x,'ant')==='','沒有船型：什麼都不算，也不會出錯')}
+  /* 讀檔清洗、複製、搜尋 */
+  {const x=Q.cleanStation({kind:'boat',code:'A',boat:{type:'constructor',no:'N'.repeat(99),port:['a'],hull:'H'.repeat(50),L:'5e9',W:10,volt:'V'.repeat(99),ant:'X'.repeat(99),radar:{},pos:{ant:['a',1],gps:[1e9,-1e9],host:[0,0],radar:[10.4,3],x:[1,1]}}},'b9');ok(x.boat.type===''&&x.boat.no.length===30&&x.boat.hull.length===20&&x.boat.L===null&&x.boat.W===null&&x.boat.volt.length===40&&x.boat.ant.length===40&&J(x.boat.pos)==='{"gps":[20000,-20000],"radar":[10,3]}'&&!x.car,'惡意檔案：船型、尺寸、位移都清洗過：'+J(x.boat));
+    ok(J(Q.cleanStation(x,'b9'))===J(x)&&Q.cleanStation({kind:'boat',boat:'不是物件'},'z').boat.type===''&&Q.cleanStation({kind:'boat'},'z').boat.pos,'清洗兩次一樣；沒有船舶資料也不會壞')}
+  {const x=boat('cab',{no:'甲船一號',port:'乙水港',volt:'24 V',host:'操控臺下方左側',pos:{ant:[100,0]}});x.code='APX6500-B001';const y=Q.copyStation(x,'b2',Q.nextCode([x],Q.kindOf(x).pre),now);ok(y.boat.no===''&&y.boat.port==='乙水港'&&y.boat.volt==='24 V'&&y.boat.host==='操控臺下方左側'&&y.boat.pos.ant.join()==='100,0'&&y.code==='APX6500-B002'&&y.boat!==x.boat&&y.boat.pos!==x.boat.pos,'複製船臺：位置照抄、船名清空、編號接下去：'+y.code);
+    ok(Q.search([x,y],'甲船 多功能').length===1&&Q.search([x,y],'乙水港').length===2,'搜尋船名、停靠港、船型')}
+  /* 自己打的位置 */
+  {const x=boat('big',{gps:'煙囪後面'});ok(B.plan(x).P.gps.own&&/到「船圖」用方向鍵移/.test(A(x)),'自己打的位置：提醒去船圖移');B.move(x,'gps',100,0);ok(!/自己打的/.test(A(x)),'移過之後就不再提醒')}
+  /* 報告 */
+  {const x=boat('ptl',{no:'<b>&"',volt:'24 V',host:'通信桌下面',gnd:B.GND[2]});x.code='APX6500-B001';x.note='不可以印出來的備註';x.sv.who='王小明';x.sv.date='2026-12-24';x.sv.note='桅桿上有兩支天線';const ph=[{id:'a',n:1,k:'bhost',cap:'主機'},{id:'b',n:2,k:'bold',cap:'雷達羅經'}],R=B.report(x,ph),t=J(R),H=R.filter(b=>b.t==='h').map(b=>b.s),tb=R.find(b=>b.t==='table').rows;
+    ok(H.join()==='一、基本資料,二、架設位置,三、備註,四、注意事項,五、船圖,六、材料（估算）'&&R[0].s==='無線電船臺架設報告','架設報告的章節：'+H);
+    ok(tb.length===9&&/^通信桌下面$/.test(tb[0][2])&&/桅桿橫桿右側（建議，尚未確認）/.test(tb[2][2])&&/船上電壓：24 V/.test(tb[6][2])&&/一定要加降壓器/.test(tb[6][2])&&/電蝕/.test(tb[7][2])&&tb[8][2]==='雷達：未填\n磁羅經：未填'&&tb[0][3]==='1'&&tb[8][3]==='2','九項都有：確認過的照印、沒確認的註明是建議、要上船看的印未填');
+    ok(/鋁合金（照船型估的）/.test(t)&&/降壓器/.test(t)&&!/不可以印出來|王小明|undefined|NaN/.test(t),'船體材質註明是估的；設備備註、規劃人員不印在報告');
+    const im=k=>({rid:'rId'+k,w:1000,h:1200}),z=D.parts({blocks:R.filter(b=>b.t!=='photos'),imgs:new Map([['plan',im(10)],['side',im(11)]]),media:[{rid:'rId10',file:'image1.png',ext:'png'},{rid:'rId11',file:'image2.png',ext:'png'}],foot:'頁尾',title:'架設報告',now}).find(f=>f.name==='word/document.xml').data;ok(z.includes('&lt;b&gt;&amp;')&&z.includes('rId10')&&z.includes('rId11'),'Word：船名裡的特殊字元有轉換，俯視圖、側面圖都有放');
+    {const q=z.split('rId10')[0].lastIndexOf('<w:p>');ok(!/<w:keepNext\/>/.test(z.slice(q,z.indexOf('rId10'))),'Word：俯視圖不和側面圖綁在同一頁，前面才不會空一大塊')}
+    ok(B.report(boat(''),[]).filter(b=>b.t==='h').length===2,'沒選船型：只有基本資料和注意事項');for(const k of TY)ok(!/undefined|NaN|\[object/.test(J(B.report(boat(k),[]))),name(k)+'：什麼都沒填也產得出報告')}
+  /* 車裝臺沒有受影響：同一份程式各用各的規則 */
+  ok(C.T.sedan&&!C.T.cab&&C.report(Q.blank('c',now,'car'),[])[0].s==='無線電車裝臺架設報告'&&C.PMAX===B.PMAX&&C.GAP===B.GAP,'車裝臺、船臺共用同一套距離規則');
+}
 // ===== 站臺：兩座機櫃、不斷電粗估、鐵塔天線、機房、規劃報告 =====
-{const {RADIO:Q,REPORT:P,DOCX:D,FLOOR:F,ROOM:M,ROUTE:T,SITE:S}=radPure(['kit.js','car.js','site.js']),now='2026-12-23T00:00:00.000Z',rnd=RND(23);let nid=0;const id=()=>'i'+(++nid);
+{const {RADIO:Q,REPORT:P,DOCX:D,FLOOR:F,ROOM:M,ROUTE:T,SITE:S}=radPure(['kit.js','mob.js','car.js','boat.js','site.js']),now='2026-12-23T00:00:00.000Z',rnd=RND(23);let nid=0;const id=()=>'i'+(++nid);
   const mk=(f,k='s1')=>{const x=Q.blank(k,now,'site');if(f)f(x.site,x);return x},all=s=>s.rk.flatMap(r=>r.L),J=JSON.stringify;
   /* 機櫃沒有壞掉：都在範圍內、沒有疊在一起、id 沒有重複 */
   const good=s=>s.rk.length===2&&new Set(all(s).map(o=>o.id)).size===all(s).length&&s.rk.every(r=>{const c=[];return r.L.every(o=>{let k=Number.isInteger(o.at)&&Number.isInteger(o.u)&&o.at>=1&&o.u>=1&&o.at+o.u-1<=r.u;for(let i=o.at;k&&i<o.at+o.u;i++)k=!c[i]&&(c[i]=true);return k})});
-  ok(Object.keys(Q.KIND).join()==='fixed,car,site'&&Q.KIND.site.hide==='siteOn'&&!Q.KIND.car.hide&&S.STEPS.map(q=>q.k).join()==='srack,sups,spwr,sroom,stow,somni,slte,smw,sfeed,sgnd','站臺登記好了：平常藏起來、十個會勘項目');
-  {const K=Object.keys(Q.KIND).flatMap(k=>Q.stepsOf({kind:k}).map(q=>q.k));ok(new Set(K).size===K.length,'三種設備的照片分類代號不重複');for(const q of S.STEPS)for(const f of q.f)ok(f.o.length>=3&&new Set(f.o).size===f.o.length&&f.o.every(v=>Q.parse(f.p,v).v===v),`${q.n}・${f.l}：選項不重複、存得進欄位`)}
+  ok(Object.keys(Q.KIND).join()==='fixed,car,boat,site'&&Q.KIND.site.hide==='siteOn'&&!Q.KIND.car.hide&&!Q.KIND.boat.hide&&S.STEPS.map(q=>q.k).join()==='srack,sups,spwr,sroom,stow,somni,slte,smw,sfeed,sgnd','站臺登記好了：平常藏起來、十個會勘項目');
+  {const K=Object.keys(Q.KIND).flatMap(k=>Q.stepsOf({kind:k}).map(q=>q.k));ok(new Set(K).size===K.length,'四種設備的照片分類代號不重複');for(const q of S.STEPS)for(const f of q.f)ok(f.o.length>=3&&new Set(f.o).size===f.o.length&&f.o.every(v=>Q.parse(f.p,v).v===v),`${q.n}・${f.l}：選項不重複、存得進欄位`)}
   ok(['gr1','gr2','gin'].every(k=>M.byK[k].old&&M.byK[k].c==='無線電'&&!R.byK[k])&&!M.search('機櫃 1').length,'機櫃、進線口的圖塊只有無線電大師有，而且不列在家具選單');
   /* 建議的排法：1～8 臺、各種高度 */
   for(const u of [18,24,27,32,36,42,45,47])for(let n=1;n<=8;n++){const r=S.starter(n,u,id),s={rk:r.rk,tx:null,duty:null,hrs:null},g=all(s).filter(o=>o.k==='gtr').length;ok(good(s)&&g+r.no.filter(q=>/GTR/.test(q)).length===n&&!S.care(s).length,`${u}U・${n} 臺：沒有疊在一起、重的在下面、GTR 8000 之間有通風、放不下的有講`);

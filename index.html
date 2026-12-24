@@ -1753,7 +1753,8 @@ const RADIO=(()=>{
   /* 認不得的種類（較新版本才有的）不可以硬當成固定臺：存回去會毀掉原本的資料，由呼叫端跳過 */
   const known=o=>!o||o.kind==null||o.kind===''||Object.hasOwn(KIND,o.kind);
   const filled=(x,p)=>{const v=get(x,p);return v!=null&&String(v).trim()!==''};
-  const stepDone=(x,s)=>filled(x,s.f[0].p),progress=x=>({n:stepsOf(x).filter(s=>stepDone(x,s)).length,all:stepsOf(x).length});
+  /* 一列有好幾格的，填了第一格就算完成（其他是補充）；all＝每一格都要填 */
+  const stepDone=(x,s)=>s.all?s.f.every(q=>filled(x,q.p)):filled(x,s.f[0].p),progress=x=>({n:stepsOf(x).filter(s=>stepDone(x,s)).length,all:stepsOf(x).length});
   /* 選單內容：別臺自己打過的排前面（同單位常用同一句話），再接先列好的；多行或太長的不放進選單 */
   function picks(list,p,preset){const base=preset.map(String),out=[];
     for(const x of list.slice().sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')))){const v=get(x,p),t=v==null?'':String(v);
@@ -2013,7 +2014,7 @@ const RIN={
   /* inc：檔案裡的設備（已清洗）；projs：檔案裡的案場（已整理）；st、mine：手機上的設備與案場。
    * 回傳 mg＝設備合併結果、take＝要存的會勘案場、drop＝要拿掉的舊會勘案場 id、photos＝要收的照片 id、kept＝手機上多出來而留著的照片數、other＝沒有收的案場數 */
   plan(inc,projs,st,mine){const mg=RADIO.mergeStations(st,inc),ch=new Set(mg.changed.map(x=>x.id)),by=new Map(),drop=[];let other=0,kept=0;
-    for(const p of projs){if(!p.radio||!inc.some(x=>x.id===p.radio)){other++;continue}if((ch.has(p.radio)||!mine.some(q=>q.radio===p.radio))&&!by.has(p.radio))by.set(p.radio,p)}
+    for(const p of projs){if(!p.radio){other++;continue}/* 有案場、沒有設備：那一臺是較新版本才有的種類，匯入時另外有提醒，不可以說成門窗案場 */if(!inc.some(x=>x.id===p.radio))continue;if((ch.has(p.radio)||!mine.some(q=>q.radio===p.radio))&&!by.has(p.radio))by.set(p.radio,p)}
     /* 照片可以移到別臺，兩邊的檔案可能一新一舊：同一張只能留在一臺，不然刪掉一邊、另一邊的圖也會不見。
      * 手機上不用換掉的那幾臺也有這張時，以手機為準；只有「檔案裡沒有那一臺、而且檔案比較新」（對方移走之後只匯出一臺）才照檔案，從手機那一臺拿掉 */
     const up=(L,id)=>(L.find(x=>x.id===id)||{}).updated||'',inF=new Set(projs.map(p=>p.radio)),seen=new Set(),cut=[];
@@ -2256,7 +2257,7 @@ const DOCX=(()=>{
       else if(b.t==='list'){num++;for(const s of b.items)o.push(para(run(s),{num,sp:[40,40]}))}
       else if(b.t==='kv'){const w=cols([15,35,15,35]);o.push(table(w,b.rows.map(r=>row(r.length>2?r.map((s,i)=>cell(w[i],ct(s,'l',!(i%2)),{head:!(i%2)})):[cell(w[0],ct(r[0],'l',1),{head:1}),cell(w[1]+w[2]+w[3],ct(r[1],'l'),{span:3})]))))}
       else if(b.t==='table'){const w=cols(b.w);o.push(table(w,[row(b.head.map((s,i)=>cell(w[i],ct(s,b.al[i],1),{head:1})),{head:1}),...b.rows.map(r=>row(r.map((s,i)=>cell(w[i],ct(s,b.al[i])))))]))}
-      else if(b.t==='plan'){const im=imgs.get(b.k||'plan');o.push(para(im?pic(im,17,b.h||15,b.alt,++id):run('（平面圖產生失敗）'),{jc:'center',next:1,sp:[60,60]}))}
+      else if(b.t==='plan'){const im=imgs.get(b.k||'plan');o.push(para(im?pic(im,17,b.h||15,b.alt,++id):run('（平面圖產生失敗）'),{jc:'center',next:b.loose?0:1,sp:[60,60]}))}
       else if(b.t==='photos'){const w=cols([50,50]),one=p=>{const im=imgs.get(p.id);/* 有座標時多一行字，照片框矮一點，一頁才放得下 6 張 */
           return para(im?pic(im,8.1,b.items.some(q=>q.geo)?6.1:6.6,p.cap,++id):run('（這張照片讀不到）',T),{jc:'center',next:1,sp:[0,40]})+para(run(p.cap,T),p.geo?{jc:'center',next:1,sp:[0,20]}:{jc:'center',sp:[0,120]})+(p.geo?para(run(p.geo,{sz:18,c:'5D6B7A'}),{jc:'center',sp:[0,120]}):'')},rows=[];
         for(let i=0;i<b.items.length;i+=2)rows.push(row([0,1].map(j=>cell(w[j],b.items[i+j]?one(b.items[i+j]):para(''),{va:'top'}))));
@@ -2419,8 +2420,8 @@ function svTouch(p=cur()){const x=p?p.radio&&radio.st.find(q=>q.id===p.radio):cu
 function save(){svTouch();clearTimeout(saveT);saveT=setTimeout(()=>store.setRetry('projects',projects).then(saveFail),350)}
 function saveSettings(){clearTimeout(saveST);saveST=setTimeout(()=>store.setRetry('settings',settings).then(saveFail),350)}
 function flush(){clearTimeout(saveT);clearTimeout(saveST);store.set('projects',projects);store.set('settings',settings);rFlush()}
-/* 無線電固定臺：每臺一個 key、只寫改到的那幾臺（不學 projects 整包重寫），設定另一個 key */
-const radio={st:[],cfg:RADIO.cleanCfg(null),dirty:new Set(),cfgDirty:false,err:false};
+/* 無線電固定臺：每臺一個 key、只寫改到的那幾臺（不學 projects 整包重寫），設定另一個 key。unk＝這一版不認得的設備（較新版本才有的種類）的 id */
+const radio={st:[],unk:new Set(),cfg:RADIO.cleanCfg(null),dirty:new Set(),cfgDirty:false,err:false};
 let rSaveT=null;
 const rNow=()=>new Date().toISOString();
 function rTouch(s){if(s){s.updated=rNow();radio.dirty.add(s.id)}clearTimeout(rSaveT);rSaveT=setTimeout(rFlush,350)}
@@ -3547,8 +3548,8 @@ const SV_TIPS=`<ol class="note" style="padding-left:18px;margin:0;display:grid;g
 /* 單位輸入的下拉建議（分署 → 岸巡隊 → 安檢所 逐層篩選） */
 function unitDL(u){const L=RADIO.units(radio.cfg.units,radio.st),o=a=>a.map(v=>`<option value="${esc(v)}"></option>`).join('');
   return {br:o(RADIO.opts(L,'br',u)),grp:o(RADIO.opts(L,'grp',u)),post:o(RADIO.opts(L,'post',u))}}
-function unitFields(u,attr){const d=unitDL(u),f=(k,lab,ph)=>`<label class="fld"><span>${lab}</span><input ${attr(k)} list="dl_${k}" value="${esc(u[k])}" placeholder="${ph}" autocomplete="off"><datalist id="dl_${k}">${d[k]}</datalist></label>`;
-  return f('br','分署','例：○○分署')+f('grp','岸巡隊','例：第○岸巡隊')+f('post','安檢所','例：○○安檢所')}
+function unitFields(u,attr,corps='岸巡隊'){const d=unitDL(u),f=(k,lab,ph)=>`<label class="fld"><span>${lab}</span><input ${attr(k)} list="dl_${k}" value="${esc(u[k])}" placeholder="${ph}" autocomplete="off"><datalist id="dl_${k}">${d[k]}</datalist></label>`;
+  return f('br','分署','例：○○分署')+f('grp',corps,'例：第○岸巡隊')+f('post','安檢所','例：○○安檢所')}
 function refreshUnitDL(u){const d=unitDL(u);for(const k of ['br','grp','post']){const el=$('#dl_'+k);if(el)el.innerHTML=d[k]}}
 /* 固定臺一臺：三個分頁，照填寫順序由左到右（設備資料 → 會勘 → 平面圖）。
  * 每臺記住停在哪一頁（從平面圖、會勘案場返回時才會回到原來的地方） */
@@ -3636,7 +3637,7 @@ function stForm(x){
     return `<label class="fld"><span>${lab}</span><select data-rs="${k}"><option value="">（未填）</option>${all.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`};
   const UL=RADIO.units(radio.cfg.units,radio.st),k0=RADIO.unitKey(x.unit),own=view.uown||!UL.length||(!!RADIO.unitLabel(x.unit)&&!UL.some(u=>RADIO.unitKey(u)===k0));
   return {T,N,Dt,Sel,own,unit:`${UL.length?`<label class="fld full"><span>單位</span><select data-su><option value="">選擇單位…</option>${UL.map((u,i)=>`<option value="${i}" ${!own&&RADIO.unitKey(u)===k0?'selected':''}>${esc(RADIO.unitLabel(u))}</option>`).join('')}<option value="own" ${own?'selected':''}>✏️ 自己打…</option></select></label>`:''}
-      ${own?unitFields(x.unit,k=>`data-rs="unit.${k}"`):''}`}}
+      ${own?unitFields(x.unit,k=>`data-rs="unit.${k}"`,stUI[x.kind].corps):''}`}}
 function stInfoHTML(x){const {T,N,Dt,Sel,own,unit:us}=stForm(x),age=RADIO.ageText(x.bat.installed,today());
   /* 重畫時（改電瓶日期、加頻率）保留使用者展開的區塊（isOpen 記在 secOpen，每臺分開記），否則剛填的欄位會被收起來；
    * 沒動過的區塊則是有資料才展開 */
@@ -4141,7 +4142,7 @@ function nudStep(dx,dy){const it=curItem(),s=view.fsel;if(!it||it.type!=='floor'
 /* 按住期間只重畫圖（省略斜線），放開才重算清單與檢查——低階手機也順 */
 const NUD={t:0,at:0,on:false};
 const NUDF={step:(x,y)=>nudStep(x*fnud,y*fnud),live(){view.fdrag=true;fRefresh(true)},end(){view.fdrag=false;fRefresh();fPanel()}};
-/* 平面圖用上面那組；設備頁（車裝臺、站臺的圖）由那一種設備自己處理 */
+/* 平面圖用上面那組；設備頁的圖由那一種設備自己處理 */
 const nudOf=()=>{const x=view.name==='station'&&curSt();return x?stUI[x.kind].nud:NUDF};
 function nudStop(){if(!NUD.on)return;NUD.on=false;clearTimeout(NUD.t);NUD.at=Date.now();NUD.f.end()}
 function nudHold(dx,dy){nudStop();const f=NUD.f=nudOf();if(!f)return;NUD.on=true;let n=0;const go=()=>{if(!NUD.on)return;NUD.at=Date.now();if(!f.step(dx,dy))return nudStop();f.live();NUD.t=setTimeout(go,n++?90:420)};go()}
@@ -4864,7 +4865,7 @@ function renderSettings(){
       <label class="b" for="importIn" style="cursor:pointer">匯入備份檔</label>
       <input type="file" id="importIn" class="vh" accept=".json,application/json">
     </div>
-    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} ${RADIO.KIND[k].q}${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場${radioHere()?`、${radio.st.length} 臺固定臺`:''}`}。${radio.unk?`<b style="color:var(--danger)">有 ${radio.unk} 臺是較新版本建立的，這個版本看不到、也備份不到，請關閉 App 重開更新。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
+    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} ${RADIO.KIND[k].q}${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場${radioHere()?`、${radio.st.length} 臺固定臺`:''}`}。${radio.unk.size?`<b style="color:var(--danger)">有 ${radio.unk.size} 臺是較新版本建立的，這個版本看不到、也備份不到，請關閉 App 重開更新。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
   </main>`;
   storageInfo();
 }
@@ -6064,7 +6065,7 @@ addEventListener('online',()=>toast('網路已恢復'));
 async function loadRadio(){const [rs,rc]=await Promise.all([store.list(RADIO.K.st),store.get(RADIO.K.cfg)]);
   if(!rs){radio.err=true;return}
   /* 較新版本才有的設備種類：不認得就不讀進來（讀進來再存回去會毀掉它），資料原封不動留在手機裡 */
-  const ok=rs.filter(([,v])=>RADIO.known(v));radio.unk=rs.length-ok.length;radio.st=ok.map(([k,v])=>RADIO.cleanStation(v,String(k).slice(RADIO.K.st.length)));radio.cfg=RADIO.cleanCfg(rc)}
+  const id=k=>String(k).slice(RADIO.K.st.length),[ok,no]=[true,false].map(f=>rs.filter(([,v])=>RADIO.known(v)===f));radio.unk=new Set(no.map(([k])=>id(k)));radio.st=ok.map(([k,v])=>RADIO.cleanStation(v,id(k)));radio.cfg=RADIO.cleanCfg(rc)}
 
 /*@@RADIO-APP*/
 /* ================= 啟動 ================= */
@@ -6072,8 +6073,9 @@ async function loadRadio(){const [rs,rc]=await Promise.all([store.list(RADIO.K.s
   await store.open();
   setupPWA();persistStorage();
   const [s,ps]=await Promise.all([store.get('settings'),store.get('projects')]);
-  settings=mergeSettings(s);if(Array.isArray(ps))projects=ps.map(normProject);
-  await loadRadio();
+  settings=mergeSettings(s);await loadRadio();
+  /* 不認得的設備，它的照片分類代號這一版也不認得：原封不動留著。清掉的話，更新 App 之後照片要全部重新分 */
+  if(Array.isArray(ps))projects=ps.map(p=>{const q=normProject(p);if(p&&p.pt&&radio.unk.has(p.radio))q.pt=p.pt;return q});
   await refreshLogo();
   getDL();
   const sp=useCap('sample');

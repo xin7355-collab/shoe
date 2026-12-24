@@ -7,7 +7,7 @@
 const fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'..'),NAME='無線電大師',COLOR='#0F3D4C';
 /* 依序接進主程式：先登記設備種類，再接畫面 */
-const MODS=['kit.js','car.js','site.js'].filter(f=>fs.existsSync(path.join(ROOT,'radio',f)));
+const MODS=['kit.js','mob.js','car.js','boat.js','site.js'].filter(f=>fs.existsSync(path.join(ROOT,'radio',f)));
 const rd=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
 function swap(s,file,list){for(const [a,b] of list){const n=s.split(a).length-1;if(n!==1)throw new Error(`${file} 裡的「${a.slice(0,60)}」出現 ${n} 次，應該剛好 1 次`);s=s.replace(a,()=>b)}return s}
 /* 回傳 { 檔名: 內容 } */
