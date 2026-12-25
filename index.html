@@ -47,6 +47,9 @@ a{color:var(--dim)}
 .back,.barbtn{appearance:none;border:0;background:transparent;font-weight:600;padding:8px 4px;min-height:44px;max-width:40%;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tape-ink)}
 .barbtn{border:1.5px solid var(--tape-ink);border-radius:10px;padding:6px 12px;min-height:38px}
+/* 設備頁右上角的「加照片」：每個分頁都在。手機很窄時只留圖示，編號才看得完整 */
+.barcam{position:relative;flex:none;display:flex;align-items:center;gap:5px;min-height:44px;cursor:pointer}
+@media (max-width:359px){.barcam span{display:none}}
 
 main{max-width:760px;margin:0 auto;padding:16px 14px 56px}
 h2{font-size:15px;font-weight:600;color:var(--muted);margin:26px 2px 8px}
@@ -3580,8 +3583,8 @@ function svRow(x,q,i){const sp=svProjOf(x),fi=svPlanOf(sp),ids=stPh(sp,q.k),done
   const on=planReady(fi)&&((q.obj&&(fi.p.objs||[]).some(o=>o.k===q.obj))||(q.line&&(fi.p.routes||[]).some(r=>r.k===q.line)));
   return `<div class="svr${done?' ok':''}" data-svr="${q.k}"><div class="svr-h"><span class="svr-n" aria-label="${done?'已填':'還沒填'}">${done?'✓':i+1}</span><b>${esc(q.n)}</b>${on?'<span class="svr-on">圖上有</span>':''}
       <label class="svr-cam">📷 ${ids.length?ids.length+' 張':'拍照'}<input type="file" class="vh" data-stph="${q.k}" accept="image/*" multiple aria-label="${esc(q.n)}：拍照或選相簿"></label></div>
-    ${q.f.filter(o=>!o.half).map(o=>svPick(x,o)).join('')}${q.f.some(o=>o.half)?`<div class="two">${q.f.filter(o=>o.half).map(o=>`<div class="stack">${svPick(x,o)}</div>`).join('')}</div>`:''}
-    <div class="stack" data-svn>${svNote(x,q)}</div>
+    ${stUI[x.kind].ready(x)?`${q.f.filter(o=>!o.half).map(o=>svPick(x,o)).join('')}${q.f.some(o=>o.half)?`<div class="two">${q.f.filter(o=>o.half).map(o=>`<div class="stack">${svPick(x,o)}</div>`).join('')}</div>`:''}
+    <div class="stack" data-svn>${svNote(x,q)}</div>`:''}
     ${ids.length?`<div class="svr-ph">${stPhotos(ids)}</div>`:''}</div>`}
 const svRowsHTML=x=>RADIO.stepsOf(x).map((q,i)=>svRow(x,q,i)).join('');
 /* 只換這一列與進度，不重畫整頁：畫面不會跳，其他列的照片也不用重讀 */
@@ -3689,11 +3692,12 @@ function stManage(x){const {n:nm,q:qw}=RADIO.kindOf(x),dt=v=>v?new Date(v).toLoc
 /* 各種設備自己的畫面（固定臺在這裡，其他種類由 radio/*.js 加進來）。
  * title／side／sub(x)＝清單卡片的三段文字；sv＝第二頁的名稱；rep＝報告的名稱；brief＝卡片進度後面接的字；tabs＝分頁；page(x, 分頁, 會勘案場)＝那一頁的內容；
  * hint(x, 欄位)＝還沒選時的建議值；grp(x, 欄位, 選項)＝選單裡歸在哪一組（空字串＝不分組）；note(x, 列)＝那一列下面的提示；top＝清單上方多一顆按鈕；next＝做完清單接著去哪；ph＝備註的例子；tips＝規劃重點；
+ * ready(x)＝清單上的位置可以選了沒（有的種類要先選別的才知道有哪些位置）；還不行時每一項只放照片，不可以把整頁擋住：到現場常常先拍照、回來才補資料；
  * picked(x, 欄位)＝選完之後要不要自己處理重畫；report(x, 會勘案場)＝報告的內容；geo＝照片要不要記座標；head(x)＝會勘頁最上面兩行；lead(x)＝清單前面多放的東西；
  * dev＝平面圖上要放的設備（照放的順序）；room＝新房間的名稱；fill(平面圖, 設備)＝建好長方形房間後先照建議擺好；plan(x, 平面圖項目)＝平面圖下面多放的東西；copy＝複製時的說明與要重新填的；
  * peers(x)＝選單裡「別臺打過的」從哪些設備找；nud＝{step(dx,dy) 移一格, live() 按住時只重畫圖, end() 放開}＝方向鍵（data-nud） */
 const stUI={},BIGK=new Set();/* BIGK＝會勘平面圖上名稱要放大的圖塊：各種類的 dev 都算 */
-const addUI=(k,d)=>{for(const v of d.dev||[])BIGK.add(v);stUI[k]={title:x=>x.code||'未編號',need:()=>stUI[k].dev,side:x=>x.unit.post||'未填安檢所',sub:x=>x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',grp:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',picked:()=>false,geo:true,
+const addUI=(k,d)=>{for(const v of d.dev||[])BIGK.add(v);stUI[k]={title:x=>x.code||'未編號',need:()=>stUI[k].dev,side:x=>x.unit.post||'未填安檢所',sub:x=>x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',grp:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',ready:()=>true,picked:()=>false,geo:true,
   head:x=>[RADIO.unitLabel(x.unit)||'還沒填單位，點這裡填',geoLine(x)],lead:()=>'',peers:x=>stOf(x.kind),nud:null,room:'值班室',fill:null,plan:()=>'',copy:['單位、型號、會勘紀錄、平面圖與配線都會複製；主機序號、座標、安裝日期留空，要重新填。','主機序號、座標與安裝日期'],...d}};
 const nextTab=(x,t)=>{const T=stUI[x.kind].tabs;return T[T.findIndex(q=>q[0]===t)+1][0]};
 /* 放設備的順序：從主機開始，照線路走到頂樓天線 */
@@ -3703,10 +3707,12 @@ addUI('fixed',{dev:['rhost','rpanel','rout','rbat','rgnd','rriser','rant'],brief
   report(x,sp){const f=svPlanOf(sp),p=planReady(f)?f.p:null;return {miss:REPORT.missing(x,!!p),less:p?'':'、不會有平面圖和材料',figs:p?{plan:repFig(bFloor({p},{big:true}))}:{},
     blocks:ph=>REPORT.build(x,{plan:p,size:p?`${fmtLen(p.FW)} × ${fmtLen(p.FD)} ${unit}`:'',photos:ph})}}});
 const stTabOf=x=>stTab[x.id]||stUI[x.kind].tabs[0][0];
+/* 清單那一頁叫什麼：會勘、架設位置 */
+const svTabName=x=>stUI[x.kind].tabs.find(q=>q[0]==='sv')[1];
 /* 底下固定的操作列：各種類自己的；會勘頁沒有的話，放「還沒存到相簿」 */
 const dockOf=x=>{const U=stUI[x.kind],t=stTabOf(x);return U.dock&&U.dock(x,t)||(t==='sv'?camDock():'')};
 function renderStation(x){const U=stUI[x.kind],t=stTabOf(x),sp=svProjOf(x),g=RADIO.progress(x);
-  app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.kindOf(x).n}</button><div class="title">${esc(U.title(x))}</div>`)
+  app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.kindOf(x).n}</button><div class="title">${esc(U.title(x))}</div><label class="barbtn barcam">📷<span>加照片</span><input type="file" class="vh" data-stph="*" accept="image/*" multiple aria-label="一次加多張照片，再打勾分到各個位置"></label>`)
   +`<main>
     <div class="tabs${U.tabs.length>3?' many':''}" role="tablist">${U.tabs.map(([v,l])=>`<button role="tab" aria-selected="${t===v}" class="${t===v?'on':''}" data-act="stTab" data-v="${v}">${l}${v==='sv'&&U.tabs.length<=3?` <span id="svprog">${g.n}/${g.all}</span>`:''}</button>`).join('')}</div>
     ${U.page(x,t,sp)}
@@ -3721,11 +3727,11 @@ const SO_ALL='*',soName=k=>k?RADIO.stepBy[k].s:'其他';
 function soState(sp){return view.so||(view.so={f:sp&&sp.photos.length&&!stPh(sp,'').length?SO_ALL:'',ids:new Set(),undo:null})}
 function renderSort(x){const sp=svProjOf(x),S=soState(sp),all=sp?phOrder(sp):[],L=S.f===SO_ALL?all:all.filter(o=>o.k===S.f),cnt=k=>all.filter(o=>o.k===k).length,has=RADIO.stepsOf(x).filter(q=>cnt(q.k)||q.k===S.f);
   for(const id of [...S.ids])if(!L.some(o=>o.id===id))S.ids.delete(id);
-  app.innerHTML=bar(`<button class="back" data-act="openStation" data-id="${x.id}">‹ 會勘</button><div class="title">整理照片</div>`)
+  app.innerHTML=bar(`<button class="back" data-act="openStation" data-id="${x.id}">‹ ${svTabName(x)}</button><div class="title">整理照片</div>`)
   +`<main>
     <div class="soh"><select data-so="f" aria-label="要看哪些照片">${[['',`還沒分類（${cnt('')}）`],[SO_ALL,`全部（${all.length}）`],...has.map(q=>[q.k,`${q.n}（${cnt(q.k)}）`])].map(([v,t])=>`<option value="${v}" ${v===S.f?'selected':''}>${esc(t)}</option>`).join('')}</select>
       <button class="chip" data-act="soAll" ${L.length?'':'disabled'}>全選</button><button class="chip" data-act="soBig" aria-pressed="${sortBig}">${sortBig?'縮小':'放大'}</button></div>
-    ${all.length&&!L.length?`<div class="panel pad stack" style="margin-bottom:10px"><b>${S.f?'這一項沒有照片了':'✓ 照片都分好了'}</b><p class="note" style="margin:0">${has.filter(q=>cnt(q.k)).map(q=>`${esc(q.s)} ${cnt(q.k)} 張`).join('、')}</p><button class="b primary" data-act="openStation" data-id="${x.id}">回會勘清單</button></div>`:''}
+    ${all.length&&!L.length?`<div class="panel pad stack" style="margin-bottom:10px"><b>${S.f?'這一項沒有照片了':'✓ 照片都分好了'}</b><p class="note" style="margin:0">${has.filter(q=>cnt(q.k)).map(q=>`${esc(q.s)} ${cnt(q.k)} 張`).join('、')}</p><button class="b primary" data-act="openStation" data-id="${x.id}">回${svTabName(x)}清單</button></div>`:''}
     <div class="photos tick${sortBig?' big':''}">${L.map(o=>`<button class="ph${S.ids.has(o.id)?' sel':''}" data-act="soPick" data-id="${o.id}" aria-pressed="${S.ids.has(o.id)}" aria-label="${esc(o.nm)} 的照片"><img data-pid="${o.id}" alt="">${S.f===SO_ALL&&o.k?`<i class="phk">${esc(soName(o.k))}</i>`:''}${o.geo?PHG:''}</button>`).join('')}<label class="addph">＋ 加照片<input type="file" class="vh" data-stph="${S.f===SO_ALL?'':S.f}" accept="image/*" multiple></label></div>
     ${S.f||!L.length?'':'<p class="note">不屬於任何一項的不用移，報告會放在「其他」。</p>'}
   </main>${soDock(x)}`;
@@ -4883,8 +4889,11 @@ function onField(e){const t=e.target;
   for(const f of FLD)if(f(e,t))return;
   if(e.type==='change'){
     if(t.id==='photoIn'){addPhotos(Array.from(t.files||[]));t.value='';return}
-    /* 一次加好幾張、又沒有指定是哪一項：加完直接到「整理照片」打勾 */
-    if(t.dataset.stph!==undefined){const x=curSt(),fs=Array.from(t.files||[]),k=t.dataset.stph,all=k==='*';t.value='';if(x&&fs.length)addPhotos(fs,svEnsure(x),all?'':k).then(a=>{if(curSt()===x&&view.name==='station'&&a.length&&(all||!k&&a.length>1))go('sort',x.id)});return}
+    /* 一次加好幾張、又沒有指定是哪一項：加完直接到「整理照片」打勾。從別的分頁加的，分完一律回到清單那一頁，才看得到照片放在哪裡 */
+    if(t.dataset.stph!==undefined){const x=curSt(),fs=Array.from(t.files||[]),k=t.dataset.stph,all=k==='*',on=document.activeElement;t.value='';if(!x||!fs.length)return;
+      /* 正在打字的欄位先收尾：編號、日期離開欄位才會存，等一下就換頁了 */
+      if(on&&on!==t&&on.matches('input,textarea'))on.blur();
+      addPhotos(fs,svEnsure(x),all?'':k).then(a=>{if(curSt()===x&&view.name==='station'&&a.length&&(all||!k&&a.length>1)){stTab[x.id]='sv';go('sort',x.id)}});return}
     if(t.dataset.so){const x=curSt(),S=view.so;if(!x||!S)return;if(t.dataset.so==='to')return void soMove(x,t.value);S.f=t.value;S.ids.clear();S.undo=null;render();return scrollTo(0,0)}
     if(t.dataset.nt){const b=view.nt&&view.nt.blocks[+t.dataset.nt];if(b){view.np[b.key]=t.value;noteShow()}return}
     if(t.id==='ntDate'){view.nd=t.value;return noteShow()}

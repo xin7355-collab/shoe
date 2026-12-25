@@ -149,8 +149,8 @@ function mbDots(d,M,L,fs,r,segs=[]){const g=L.map(a=>{const q=M.byF[a.f];d.circl
 const mbSel=x=>view.kf&&mbOf(x).M.byF[view.kf]?view.kf:'host';
 const mbWarn=(x,L)=>mbOf(x).M.warns(x).filter(w=>!L||L.includes(w.f)).map(w=>`<p class="warn" style="margin:0">⚠ ${esc(w.s)}</p>`).join('');
 const mbName=(M,t)=>t?M.T[t].n:'';
-/* 還沒選車種（船型）：看圖選一種 */
-const mbPick=x=>{const {M,thumb,pickNote}=mbOf(x);return `<div class="panel pad stack"><b>先選${M.nm.type}</b><p class="note" style="margin:0">${pickNote}</p>
+/* 還沒選車種（船型）：看圖選一種。照片不用等選好才能加 */
+const mbPick=x=>{const {M,thumb,pickNote}=mbOf(x);return `<div class="panel pad stack" style="margin-bottom:10px"><b>先選${M.nm.type}</b><p class="note" style="margin:0">${pickNote}還沒選也可以先加照片。</p>
   <div class="cpick">${Object.keys(M.T).map(t=>`<button data-act="mbType" data-v="${t}">${toSVG(thumb(t),0,0,TH_DARK)}<span>${esc(mbName(M,t))}</span></button>`).join('')}</div></div>`};
 function mbInfo(x){const U=mbOf(x),{M}=U,F=stForm(x),{T,Dt}=F,c=x[M.k];
   return `<div class="panel form">
@@ -198,7 +198,7 @@ function addMob(M,U){const K=M.k,dv=q=>q.dv;MB[K]={M,...U};for(const d of M.DEV)
   addUI(K,{sv:'規劃',rep:'架設報告',geo:false,side:x=>x[K][M.nm.idk]||'未填'+M.nm.id,sub:x=>[mbName(M,x[K].type)||'未選'+M.nm.type,U.also(x[K])].filter(Boolean).join('・'),
     tabs:[['info',U.tab],['sv','架設位置'],['plan',M.nm.pl]],next:U.next,ph:U.ph,corps:U.corps,
     head:x=>[x[K][M.nm.idk]||`還沒填${M.nm.id}，點這裡填`,[mbName(M,x[K].type),U.also(x[K]),RADIO.unitLabel(x.unit)].filter(Boolean).join('・')||'還沒填單位'],
-    page:(x,t,sp)=>t==='info'?mbInfo(x):!x[K].type?mbPick(x):t==='plan'?mbPlan(x):stSurveyHTML(x,sp),lead:mbLead,dock:mbDock,
+    page:(x,t,sp)=>t==='info'?mbInfo(x):t==='sv'?stSurveyHTML(x,sp):x[K].type?mbPlan(x):mbPick(x),lead:x=>x[K].type?mbLead(x):mbPick(x),ready:x=>!!x[K].type,dock:mbDock,
     copy:[`${M.nm.type}、架設位置、單位、型號都會複製；${M.nm.id}、主機序號、安裝日期留空，要重新填。`,`${M.nm.id}、主機序號與安裝日期`],
     /* 別臺自己打過的位置，只有同車種（船型）才有參考價值 */
     peers:x=>stOf(K).filter(q=>q[K].type===x[K].type),

@@ -820,7 +820,7 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
   {const x=car('truck',{plate:'<b>&"',host:'座椅後面（駕駛側）'});x.code='APX6500-V001';x.note='不可以印出來的備註';x.sv.who='王小明';x.sv.date='2026-12-23';x.sv.note='座椅後面有工具箱';const ph=[{id:'a',n:1,k:'chost',cap:'主機'},{id:'b',n:2,k:'chost',cap:'主機'}],B=C.report(x,ph),t=JSON.stringify(B),H=B.filter(b=>b.t==='h').map(b=>b.s);
     ok(H.join()==='一、基本資料,二、架設位置,三、備註,四、注意事項,五、車子平面圖,六、材料（估算）','架設報告的章節：'+H);ok(/座椅後面（駕駛側）/.test(t)&&/（建議，尚未確認）/.test(t)&&!/座椅後面（駕駛側）（建議/.test(t)&&JSON.stringify(B.find(b=>b.t==='table').rows[0]).includes('1、2'),'確認過的照印，沒確認的註明是建議，照片寫號碼');
     ok(!/不可以印出來|王小明/.test(t),'設備備註、規劃人員不印在報告');const z=D.parts({blocks:B.filter(b=>b.t!=='photos'),imgs:new Map([['plan',{rid:'rId10',w:1000,h:1200}]]),media:[{rid:'rId10',file:'image1.png',ext:'png'}],foot:'頁尾',title:'架設報告',now}).find(f=>f.name==='word/document.xml').data;ok(z.includes('&lt;b&gt;&amp;')&&z.includes('rId10'),'Word：車牌裡的特殊字元有轉換、車子平面圖有放進去');
-    ok(C.report(car(''),[]).filter(b=>b.t==='h').length===2,'沒選車種：只有基本資料和注意事項');const b=C.bom(x);ok(b[0].name==='天線座'&&b[0].spec==='夾式'&&b.every(q=>q.n>0&&q.unit)&&b.some(q=>/保險絲/.test(q.name)),'材料表')}
+    ok(C.report(car(''),[]).filter(b=>b.t==='h').length===2,'沒選車種：只有基本資料和注意事項');ok(C.report(car(''),ph).some(b=>b.t==='photos'&&b.items.length===2),'沒選車種：先加的照片照樣印');const b=C.bom(x);ok(b[0].name==='天線座'&&b[0].spec==='夾式'&&b.every(q=>q.n>0&&q.unit)&&b.some(q=>/保險絲/.test(q.name)),'材料表')}
 }
 // ===== 船臺：船型、架設位置、雷達與磁羅經、12 V／24 V、側面圖、架設報告（建議、移動、報告和車裝臺共用 mob.js） =====
 {const {RADIO:Q,REPORT:P,DOCX:D,MOB:M,CAR:C,BOAT:B}=radPure(['kit.js','mob.js','car.js','boat.js']),now='2026-12-24T00:00:00.000Z',boat=(t,o={})=>{const x=Q.blank('b1',now,'boat');Object.assign(x.boat,{type:t},o);return x},TY=Object.keys(B.T),J=JSON.stringify,A=x=>B.warns(x).map(w=>w.s).join('｜'),name=t=>B.T[t].n;
@@ -893,7 +893,7 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     ok(/鋁合金（照船型估的）/.test(t)&&/降壓器/.test(t)&&!/不可以印出來|王小明|undefined|NaN/.test(t),'船體材質註明是估的；設備備註、規劃人員不印在報告');
     const im=k=>({rid:'rId'+k,w:1000,h:1200}),z=D.parts({blocks:R.filter(b=>b.t!=='photos'),imgs:new Map([['plan',im(10)],['side',im(11)]]),media:[{rid:'rId10',file:'image1.png',ext:'png'},{rid:'rId11',file:'image2.png',ext:'png'}],foot:'頁尾',title:'架設報告',now}).find(f=>f.name==='word/document.xml').data;ok(z.includes('&lt;b&gt;&amp;')&&z.includes('rId10')&&z.includes('rId11'),'Word：船名裡的特殊字元有轉換，俯視圖、側面圖都有放');
     {const q=z.split('rId10')[0].lastIndexOf('<w:p>');ok(!/<w:keepNext\/>/.test(z.slice(q,z.indexOf('rId10'))),'Word：俯視圖不和側面圖綁在同一頁，前面才不會空一大塊')}
-    ok(B.report(boat(''),[]).filter(b=>b.t==='h').length===2,'沒選船型：只有基本資料和注意事項');for(const k of TY)ok(!/undefined|NaN|\[object/.test(J(B.report(boat(k),[]))),name(k)+'：什麼都沒填也產得出報告')}
+    ok(B.report(boat(''),[]).filter(b=>b.t==='h').length===2&&B.report(boat(''),[{id:'a',n:1,k:'bhost',cap:'主機'}]).some(b=>b.t==='photos'),'沒選船型：只有基本資料和注意事項，先加的照片照樣印');for(const k of TY)ok(!/undefined|NaN|\[object/.test(J(B.report(boat(k),[]))),name(k)+'：什麼都沒填也產得出報告')}
   /* 車裝臺沒有受影響：同一份程式各用各的規則 */
   ok(C.T.sedan&&!C.T.cab&&C.report(Q.blank('c',now,'car'),[])[0].s==='無線電車裝臺架設報告'&&C.PMAX===B.PMAX&&C.GAP===B.GAP,'車裝臺、船臺共用同一套距離規則');
 }

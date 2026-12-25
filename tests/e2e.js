@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、問題彙整。
+/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、問題彙整、每種設備一次加多張照片。
  * 用法：node tests/e2e.js
  *   需要 playwright（require('playwright') 找得到）與 Chromium；git 找得到 v8（49ce210）時才跑退版測試。
  *   環境變數：JSPDF=jspdf.umd.min.js 的本機路徑（沒給就跳過 PDF 測試，因為 CDN 可能連不到）
@@ -899,6 +899,28 @@ async function main(){
     await put(pg,{'radio:st:zs':{id:'zs',kind:'site',code:'S-1',updated:'2026-12-24T00:00:00Z',site:{name:'高山站',q:{room:'已有冷氣，要維修'}}}});await pg.reload();await pg.waitForSelector('[data-act="pbGo"]');const n0=(await main()).match(/問題彙整（(\d+)/)[1];await pg.click('[data-act="pbGo"]');ok(!/機房冷氣/.test(await main()),'隱藏的站臺不會跑出來');await back();for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.waitForSelector('[data-act="homeMode"][data-m="site"]');ok(+(await main()).match(/問題彙整（(\d+)/)[1]===+n0+1,'打開站臺後一起算');
     await pg.click('[data-act="pbGo"]');ok(/機房冷氣要維修/.test(await cards()),'站臺的問題：'+await cards());await pg.selectOption('[data-pbs="kind"]','site');ok(await cards()==='機房冷氣要維修'&&/會勘 1 座站臺，有 1 件問題/.test(await main()),'只看站臺');
     pg=await open(ctx,URL0);{const h=await pg.content();ok(!h.includes('ISS=')&&!h.includes('pbGo')&&!/問題彙整/.test(await main()),'丈量大師裡沒有問題彙整')}await c2.close();await ctx.close()}
+
+  // ===== 19. 四種設備都能一次加多張照片再分到各個位置：每個分頁右上角都有「加照片」，車裝臺、船臺還沒選車種（船型）也可以 =====
+  if(want(19))await Promise.all([['fixed',390],['car',390],['boat',360],['site',320]].map(async([K,W])=>{const ctx=await newCtx(browser,{viewport:{width:W,height:760}}),pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);
+    const pics=(n,a=0)=>Array.from({length:n},(_,i)=>({name:`IMG_${a+i}.png`,mimeType:'image/png',buffer:photoPNG(1200,900+a+i)})),P=async()=>{await sleep(450);return (await kv(pg)).projects.find(p=>p.radio)},say=m=>`${K} ${W} 寬：${m}`,move=async(n,k)=>{for(let i=0;i<n;i++)await pg.click(`.tick .ph >> nth=${i}`);await pg.selectOption('[data-so="to"]',k)};
+    /* 用一般人會按的那顆按鈕打開選照片的視窗，不是直接塞檔案：按鈕被蓋住、沒接好都會在這裡失敗 */
+    const add=async(sel,L)=>{const [c]=await Promise.all([pg.waitForEvent('filechooser'),pg.click(sel)]);ok(c.isMultiple(),say('可以一次選很多張'));await c.setFiles(L);await pg.waitForSelector('.tick .ph');await pg.waitForFunction(()=>!document.querySelector('#busy.on'))};
+    if(K==='site')for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.click(`[data-act="homeMode"][data-m="${K}"]`);await pg.click('[data-act="newStation"]');
+    const type=K==='car'?'suv':K==='boat'?'cab':'',name=K==='car'||K==='boat'?'架設位置':'會勘',tabs=await pg.$$eval('.tabs [data-v]',e=>e.map(b=>b.dataset.v)),wide=()=>pg.evaluate(()=>document.documentElement.scrollWidth>innerWidth||[...document.querySelectorAll('header *,main .svr,main .svq *')].some(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1));
+    for(const v of tabs){await stTab(pg,v);const b=await pg.$eval('.barcam',e=>{const r=e.getBoundingClientRect(),q=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.width>=44&&r.height>=44&&e.contains(q)&&r.right<=innerWidth});ok(b&&!(await wide()),say(`「${v}」分頁右上角按得到「加照片」`));ok(await pg.$eval('.title',e=>e.scrollWidth<=e.clientWidth),say('編號沒有被切掉'))}
+    /* 編號打到一半就去加照片：剛打的字要在（編號是離開欄位才存） */
+    await stTab(pg,'info');await pg.fill('[data-rs="code"]','T-19');await pg.focus('[data-rs="code"]');await add('.barcam',pics(5));let p=await P();const I=p.photos;ok(Object.values(await kv(pg,'radio:st:'))[0].code==='T-19'&&I.length===5&&!p.pt,say('5 張都進來，編號也存了'));
+    const opt=await pg.$$eval('[data-so="to"] option',e=>e.map(o=>o.value).filter(v=>v&&!v.startsWith('__'))),[a,b]=[opt[0],opt[opt.length-1]];ok(opt.length>=6&&(await pg.innerText('.back')).includes(name),say(`有 ${opt.length} 個位置可以分，返回鍵寫著${name}`));
+    await move(2,a);await move(1,b);p=await P();ok(JSON.stringify(p.pt)===JSON.stringify({[I[0]]:a,[I[1]]:a,[I[2]]:b}),say('2 張放第一項、1 張放最後一項：'+JSON.stringify(p.pt)));
+    /* 從資料頁加的，返回後在清單上看得到放好的照片 */
+    const seen=()=>pg.$$eval('[data-svr]',e=>Object.fromEntries(e.map(r=>[r.dataset.svr,r.querySelectorAll('.ph img[src]').length]).filter(q=>q[1])));
+    await pg.click('.back');await pg.waitForFunction(()=>document.querySelectorAll('[data-svr] .ph img[src]').length===3);ok(JSON.stringify(await seen())===JSON.stringify({[a]:2,[b]:1})&&/2 張還沒分類/.test(await pg.innerText('.svq')),say('返回清單：照片在對的位置，還有 2 張沒分'));
+    ok((await pg.$$eval('[data-svr]',e=>e.length))===opt.length&&!!(await pg.$('[data-act="mbType"]'))===!!type&&!!(await pg.$('.svf'))===!type,say(type?'還沒選種類：每一項都能放照片，位置的選單先不出現':'每一項都有選單'));
+    if(type){/* 個別那一項也加得進去；選了種類，照片都還在 */const [c]=await Promise.all([pg.waitForEvent('filechooser'),pg.click(`[data-svr="${opt[1]}"] .svr-cam`)]);await c.setFiles(pics(1,7));await pg.waitForFunction(k=>document.querySelectorAll(`[data-svr="${k}"] .ph img[src]`).length===1,opt[1]);ok(!(await wide()),say('沒有超出畫面'));
+      await pg.click(`[data-act="mbType"][data-v="${type}"]`);await pg.waitForSelector('[data-svr] .svf');await pg.waitForFunction(()=>document.querySelectorAll('[data-svr] .ph img[src]').length===4);ok(JSON.stringify(await seen())===JSON.stringify({[a]:2,[opt[1]]:1,[b]:1})&&!(await pg.$('[data-act="mbType"]')),say('選了種類：照片都還在，位置可以選了'))}
+    /* 在別的分頁加：一樣直接去分，全部分完的按鈕也回清單 */
+    await stTab(pg,tabs[tabs.length-1]);await add('.barcam',pics(1,20));ok((await pg.innerText('[data-so="f"] option:checked'))==='還沒分類（3）',say('從最後一個分頁加：接著分'));await pg.click('[data-act="soAll"]');await pg.selectOption('[data-so="to"]',a);await pg.waitForSelector(`main .b.primary:has-text("回${name}清單")`);await pg.click('main .b.primary');await pg.waitForSelector('#svrows');ok((await seen())[a]===5&&/☑️ 整理照片$/.test((await pg.innerText('.svq')).trim()),say('全部分好：'+JSON.stringify(await seen())));
+    await ctx.close()}));
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
   await browser.close();server.close();
