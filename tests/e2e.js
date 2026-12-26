@@ -607,19 +607,34 @@ async function main(){
     await pg.reload();await pg.waitForSelector('main');for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');ok(await pg.isVisible('.sheet >> text=無線電大師'),'搬完之後點 5 下：只告訴新網址');await c2.close();await ctx.close()}
 
   // ===== 12. 離線快取：兩個 App 在同一個網域，各管各的 =====
-  if(want(12)){let ver='';/* CDN 預熱拿掉：測試環境連不到外網，會一直重試 */
-    const swOf=t=>{t=t.replace(/const CDN_WARM = \[[\s\S]*?\];/,'const CDN_WARM = [];');return ver?t.replace(/const VERSION = '[^']+'/,`const VERSION = '${ver}'`):t},socks=new Set(),s2=http.createServer((q,r)=>{const u=q.url.split('?')[0];
+  if(want(12)){let ver='',lib='',wait=60000;/* 要先下載的元件（PDF、3D）換成假的：測試環境連不到外網。lib＝空的不下載、ok 下載得到、hang 連上了卻一直沒有回應（訊號很差）。等待的時間縮短，不然要跑好幾分鐘 */
+    const swOf=t=>{t=t.replace(/const CDN_WARM = \[[\s\S]*?\];/,`const CDN_WARM = [${lib?`'http://localhost:${port}/lib.js'`:''}];`).replace('60000',wait).replace('2000 *','20 *');return ver?t.replace(/const VERSION = '[^']+'/,`const VERSION = '${ver}'`):t},socks=new Set(),s2=http.createServer((q,r)=>{const u=q.url.split('?')[0];
+      if(u==='/lib.js'){if(lib==='ok'){r.writeHead(200,{'content-type':MIME['.js']});r.end('1')}return}
       if(u==='/sw.js'||u==='/radio/sw.js'){r.writeHead(200,{'content-type':MIME['.js'],'cache-control':'no-store'});return r.end(swOf(u==='/sw.js'?fs.readFileSync(path.join(ROOT,'sw.js'),'utf8'):RAD['sw.js']))}handler(q,r)});s2.on('connection',c=>{socks.add(c);c.on('close',()=>socks.delete(c))});
     await new Promise(r=>s2.listen(0,'127.0.0.1',r));const port=s2.address().port,U=`http://localhost:${port}/`,down=()=>new Promise(r=>{s2.close(r);for(const c of socks)c.destroy()}),up=()=>new Promise(r=>s2.listen(port,'127.0.0.1',r));
-    const ctx=await newCtx(browser,{serviceWorkers:'allow'}),p1=await ctx.newPage(),keys=()=>p1.evaluate(()=>caches.keys().then(k=>k.sort().join())),ready=p=>p.evaluate(()=>navigator.serviceWorker.ready.then(r=>new Promise(d=>{const f=()=>r.active&&r.active.state==='activated'?d(r.scope):setTimeout(f,50);f()})));
-    const V=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8').match(/VERSION = '([^']+)'/)[1];await p1.goto(U);await ready(p1);ok((await keys()).includes('core-'+V),'丈量大師：離線快取裝好了');
+    const ctx=await newCtx(browser,{serviceWorkers:'allow'}),p1=await ctx.newPage(),keys=()=>p1.evaluate(()=>caches.keys().then(k=>k.sort().join())),
+      /* 要指定哪一個：無線電大師的還沒登記時，瀏覽器會拿丈量大師的來回答 */
+      ready=(p,sc)=>p.evaluate(async sc=>{for(let i=0;i<200;i++){const r=await navigator.serviceWorker.getRegistration(sc);if(r&&new URL(r.scope).pathname===sc&&r.active&&r.active.state==='activated')return true;await new Promise(d=>setTimeout(d,50))}return false},sc);
+    const V=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8').match(/VERSION = '([^']+)'/)[1];await p1.goto(U);await ready(p1,'/');ok((await keys()).includes('core-'+V),'丈量大師：離線快取裝好了');
     await down();const p0=await ctx.newPage();let e1='';try{await p0.goto(U+'radio/',{timeout:9000})}catch(e){e1=String(e)}await sleep(300);ok(e1&&!/丈量大師/.test(await p0.title()),'沒開過無線電大師就斷線：打不開就是打不開，不會跳出丈量大師頂替');
-    await p0.close();await up();const p2=await ctx.newPage();await p2.goto(U+'radio/');ok(/\/radio\/$/.test(await ready(p2))&&await p2.title()==='無線電大師','無線電大師：有自己的離線程式');{const k=await keys();ok(k.includes('radio-core-'+V)&&k.split(',').includes('core-'+V),'兩個 App 的快取都在：'+k)}
+    await p0.close();await up();const p2=await ctx.newPage();await p2.goto(U+'radio/');ok(await ready(p2,'/radio/')&&await p2.title()==='無線電大師','無線電大師：有自己的離線程式');{const k=await keys();ok(k.includes('radio-core-'+V)&&k.split(',').includes('core-'+V),'兩個 App 的快取都在：'+k)}
     await down();await p1.goto(U);ok(await p1.title()==='丈量大師'&&await p1.isVisible('[data-act="newProject"]'),'離線打開丈量大師');await p2.goto(U+'radio/');ok(await p2.title()==='無線電大師'&&await p2.isVisible('[data-act="newStation"]'),'離線打開無線電大師');await up();
     /* 只有丈量大師更新：清掉自己的舊快取，不可以動到無線電大師的 */
     ver='v999';await p1.goto(U);await p1.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration('/');await r.update();for(let i=0;i<100&&!(await caches.keys()).every(k=>!/^core-/.test(k)||k==='core-v999');i++)await new Promise(d=>setTimeout(d,50))});
     {const k=(await keys()).split(',');ok(k.includes('core-v999')&&!k.includes('core-'+V)&&k.includes('radio-core-'+V),'丈量大師更新後只清自己的舊快取：'+k.join())}
-    await ctx.close();await down()}
+    await ctx.close();
+    /* 元件還在下載時：重開 App 不可以跟著等（v30 以前剛更新完重開，畫面會空白到下載完）；更新不可以把下載過的丟掉；一直沒有回應也不可以擋住下一版 */
+    const two=[['丈量大師',U,'','/'],['無線電大師',U+'radio/','radio-','/radio/']],has=(p,n)=>p.evaluate(async([n,u])=>!!(await caches.has(n)&&await (await caches.open(n)).match(u)),[n,U+'lib.js']),till=async f=>{for(let i=0;i<80;i++){if(await f())return true;await sleep(100)}return false},
+      /* 不用 newCtx：它會攔外部網址，攔截開著時 Chromium 每次重新載入都把離線程式整個重裝，就測不出「下次打開再補」 */
+      fresh=async u=>{const c=await browser.newContext({serviceWorkers:'allow'}),p=await c.newPage();await p.goto(u);await p.waitForFunction(()=>navigator.serviceWorker.controller);return {c,p}},
+      up1=(p,sc)=>p.evaluate(s=>navigator.serviceWorker.getRegistration(s).then(r=>r.update()).then(()=>1),sc),only=(p,pre,v)=>till(()=>p.evaluate(([a,n])=>caches.keys().then(k=>k.includes(a+n)&&k.filter(x=>x.startsWith(a)).length===1),[pre+'core-',v]));
+    ver='';lib='hang';await Promise.all(two.map(async([nm,u])=>{const {c,p}=await fresh(u),t=Date.now();let e='';try{await p.reload({timeout:6000})}catch(x){e='，'+String(x).split('\n')[0]}ok(!e&&await p.title()===nm,`${nm}：元件還在下載，重開 App 不用等（${Date.now()-t} 毫秒${e}）`);await c.close()}));
+    lib='ok';const T=await Promise.all(two.map(async([nm,u,pre])=>{const x=await fresh(u);ok(await till(()=>has(x.p,pre+'cdn-'+V)),nm+'：第一次打開，元件會在背景下載好');return x}));
+    ver='v998';lib='hang';await Promise.all(two.map(async([nm,,pre,sc],i)=>{const {c,p}=T[i];await up1(p,sc);ok(await only(p,pre,'v998')&&await has(p,pre+'cdn-v998'),nm+'：更新以後，下載過的元件還在，到沒有訊號的地方一樣能用');await c.close()}));
+    ver='';wait=300;const W=await Promise.all(two.map(async([,u])=>{const x=await fresh(u);await x.p.reload();return x}));
+    ver='v997';await Promise.all(two.map(async([nm,,pre,sc],i)=>{const {c,p}=W[i];await up1(p,sc);ok(await only(p,pre,'v997'),nm+'：元件一直下載不下來，下一版照樣接得了手')}));
+    await sleep(2200);lib='ok';await Promise.all(two.map(async([nm,,pre],i)=>{const {c,p}=W[i],no=!(await has(p,pre+'cdn-v997'));await p.reload();ok(no&&await till(()=>has(p,pre+'cdn-v997')),nm+'：上次沒下載完的，下次打開會再補');await c.close()}));
+    await down()}
 
   // ===== 13. 車裝臺（無線電大師）：選車種、建議位置、平面圖方向鍵、照片、報告與圖檔、備份 =====
   if(want(13)){const ctx=await newCtx(browser);let pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);
