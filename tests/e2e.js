@@ -9,7 +9,7 @@
  * 為什麼自己起伺服器：要能在同一個網址切換「新版／舊版」HTML，才測得到退版後舊資料還在。 */
 'use strict';
 const fs=require('fs'),path=require('path'),http=require('http'),os=require('os'),{execFileSync}=require('child_process');
-const {chromium}=require('playwright'),EX=require('./exif.js'),RAD=require('../tools/build-radio.js').build();
+const {chromium}=require('playwright'),EX=require('./exif.js'),SC=require('./scan.js'),RAD=require('../tools/build-radio.js').build();
 const ROOT=path.join(__dirname,'..');
 const OLD_REF=process.env.OLD_REF||'49ce210',V20='3c91e65'/* 無線電還在丈量大師裡的最後一版 */,JSPDF=process.env.JSPDF||'',SHOTS=process.env.SHOTS||'';
 const ONLY=(process.env.ONLY||'').split(',').filter(Boolean),want=n=>!ONLY.length||ONLY.includes(String(n));
@@ -286,7 +286,7 @@ async function main(){
       await pg.click('.back');ok(await pg.innerText('.title')==='APX6500-001'&&await pg.isVisible('.stplan svg')&&await pg.isVisible('text=設備 7／7'),'返回直接回到固定臺的平面圖分頁，有縮圖');await stTab(pg,'sv');ok(await pg.$$eval('.svr-on',e=>e.length)===7,'會勘清單標出圖上已經有的');
       await stTab(pg,'plan');await pg.click('.stplan');await pg.waitForSelector('#fcan svg');await pg.click('[data-act="fStep"][data-n="0"]')}
     if(!await pg.isVisible('label[for="dxfIn"]'))await pg.click('details[data-sec="dxfin"] summary');await pg.setInputFiles('#dxfIn',{name:'floor-0-scene.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(demoScene()))});
-    await pg.waitForSelector('[data-act="dxfUse"]');ok(await pg.isVisible('text=門窗 2 樘'),'場景檔匯入預覽：門窗 2 樘');ok(await pg.$eval('.dx',e=>{const t=e.getBoundingClientRect().top;return t>=0&&t<200}),'讀完自動捲到預覽');await pg.click('[data-act="dxfUse"]');if(await pg.$('.sheet [data-r="1"]')){await sleep(480);await pg.click('.sheet [data-r="1"]')}await pg.waitForSelector('#fcan svg');ok(await pg.isVisible('[data-fdev]'),'匯入掃描檔後直接進「放設備」');
+    await pg.waitForSelector('[data-act="dxfUse"]');ok(await pg.isVisible('text=門 1・窗 1'),'場景檔匯入預覽：門 1、窗 1');ok(await pg.$eval('.dx',e=>{const t=e.getBoundingClientRect().top;return t>=0&&t<200}),'讀完自動捲到預覽');await pg.click('[data-act="dxfUse"]');if(await pg.$('.sheet [data-r="1"]')){await sleep(480);await pg.click('.sheet [data-r="1"]')}await pg.waitForSelector('#fcan svg');ok(/按「放設備」開始擺/.test(await pg.innerText('#fbar')),'匯入掃描檔後先看圖，提示接著按「放設備」');await pg.click('[data-act="fTool"][data-v="dev"]');
     await pg.click('[data-act="fDevDone"]');ok(!(await pg.$('[data-fdev]')),'按「結束」離開放設備');
     /* 搜尋家具後第一下就要點得到（以前離開搜尋框會重畫清單，那一下落空） */
     await pg.click('details[data-sec="fcat"] summary');await pg.fill('#catQ','無線電主機');await sleep(100);await pg.click('[data-act="fAdd"][data-k="rhost"]',{timeout:3000}).catch(()=>{});await sleep(600);
@@ -545,7 +545,7 @@ async function main(){
     q=await db();const p0=J(q.b),a0=J(q.a),rid=floors(q.b)[0].renders[0].id,wk=q.b.items.length-1;ok(q.D['photo:'+rid]&&wk>3&&q.b.photos.length===1,'測試資料：效果圖、報價材料、照片都在');
     /* 匯入：選錯檔案、只看預覽都不動原本的圖；真的要換才問一次，換了還能復原 */
     await pick('note.txt','這不是掃描檔');await pg.waitForSelector('.dx .warn');await pg.click('.back');ok(await pg.isVisible('.stplan svg')&&J((await db()).b)===p0,'選錯檔案：說明原因，原本的圖沒有動');
-    await scan();ok(await pg.isVisible('text=門窗 2 樘'),'匯入先看預覽');await pg.click('.back');ok(await pg.isVisible('.stplan svg')&&J((await db()).b)===p0,'只看預覽就返回：原本的圖沒有動');
+    await scan();ok(await pg.isVisible('text=門 1・窗 1'),'匯入先看預覽');await pg.click('.back');ok(await pg.isVisible('.stplan svg')&&J((await db()).b)===p0,'只看預覽就返回：原本的圖沒有動');
     await scan();await pg.click('[data-act="dxfUse"]');ok(/設備[\s\S]*配線[\s\S]*復原/.test(await pg.innerText('.sheet')),'換掉畫好的圖之前先問，寫出設備和配線也會換掉');await pg.click('.sheet [data-r="1"]');await pg.waitForSelector('#fcan svg');
     {const f=floors((await db()).b)[0].p;ok(f.openings.length===2&&!f.objs.length&&!(f.routes||[]).length,'按匯入：換成掃描檔的平面圖')}await pg.click('[data-act="fAct"][data-v="undo"]');ok(J((await db()).b)===p0,'按「復原」：原本的圖回來，設備和線都在');await pg.click('.back');
     /* 刪除：問兩次；取消、存不進去都不會少東西 */
@@ -553,7 +553,7 @@ async function main(){
     await jam(pg,true);await del();await kill2(pg);await pg.waitForFunction(()=>/刪除失敗/.test(document.querySelector('#toast').textContent));await jam(pg,false);q=await db();ok(await pg.isVisible('.stplan svg')&&J(q.b)===p0&&q.D['photo:'+rid],'存不進去：說刪除失敗，圖和效果圖都還在');
     await del();await kill2(pg);await pg.waitForSelector('#stW');ok(/已刪除/.test(await toast(pg))&&await pg.isVisible('label[for="stScanIn"]'),'刪完停在同一頁，可以馬上重新匯入或建立');
     await pg.reload();await pg.waitForSelector('main');q=await db();ok(!floors(q.b).length&&!q.D['photo:'+rid]&&q.b.items.length===wk&&q.b.photos.length===1&&q.D['photo:'+q.b.photos[0]]&&J(q.a)===a0,'重新開啟：平面圖和它的效果圖刪掉了，照片、報價材料、別臺都還在');
-    await pg.click('.card:has-text("APX6500-002")');await stTab(pg,'plan');await scan();await pg.click('[data-act="dxfUse"]');await pg.waitForSelector('#fcan svg');ok(!(await pg.$('.sheet'))&&floors((await db()).b)[0].p.openings.length===2,'刪掉後重新匯入：不用先建房間，也不用再確認');
+    await pg.click('.card:has-text("APX6500-002")');await stTab(pg,'plan');await pick('floor-0-scene.json',JSON.stringify(demoScene()));await pg.waitForSelector('#fcan svg');ok(!(await pg.$('.sheet'))&&floors((await db()).b)[0].p.openings.length===2,'刪掉後重新匯入：不用先建房間，也不用再確認');
     /* 有兩個版本時刪第一張，畫面會換成第二張：要講清楚，不然會以為沒刪掉 */
     await misc('dupItem');await sleep(300);await pg.click('.back');await del();await kill2(pg);await pg.waitForFunction(()=>/另一個版本/.test(document.querySelector('#toast').textContent));ok(await pg.isVisible('.stplan svg')&&floors((await db()).b).length===1,'還有另一個版本：說明現在顯示的是另一張');
     await ctx.close()}
@@ -1127,6 +1127,48 @@ async function main(){
     async()=>{/* 問題彙整的一個問題 */
       const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(5000);await demoIn(pg);await pg.click('[data-act="openStation"][data-id="f4"]');await stTab(pg,'sv');await pg.click('#pbsv .pbr');await pg.waitForSelector('.pbq');const f=await pick(pg,'.photos label.addph');await close(pg);await pg.click('.back');await f.setFiles(im.slice(0,2));await idle(pg);await pg.waitForFunction(()=>document.querySelectorAll('[data-svr="pwr"] .ph').length===2).catch(()=>{});
       const d=(await db(pg)).D,q=Object.keys(d).filter(k=>k.startsWith('radio:is:f4:')).map(k=>d[k]);ok(q.length===1&&q[0].ph.length===2&&d.projects.find(p=>p.radio==='f4').photos.join()===q[0].ph.join(),'問題彙整：先返回，照片照樣放進那個問題');await ctx.close()}
+    ].map(f=>f()))}
+
+  // ===== 26. 匯入掃描檔：選完就看得到牆、窗、家具；沒讀到的時候講清楚，不可以拿空白的預設房間給人看 =====
+  if(want(26)){const F=(name,b)=>({name,mimeType:'application/octet-stream',buffer:Buffer.isBuffer(b)?b:Buffer.from(typeof b==='string'?b:JSON.stringify(b))}),plan=Object.values(SC.PLANS)[0](),said=(pg,re)=>pg.waitForFunction(re=>new RegExp(re).test(document.querySelector('#toast.on')?.textContent),re).then(()=>true,()=>false),
+      idle=pg=>pg.waitForSelector('#busy:not(.on)',{state:'attached'}),fl=async(pg,code)=>{await sleep(450);const D=await kv(pg),x=Object.values(D).find(x=>x&&x.code===code),p=(D.projects||[]).find(p=>x?p.radio===x.id:!p.radio);return ((p&&p.items.find(i=>i.type==='floor'))||{}).p},
+      add=async(pg,code)=>{if(await pg.$('.fp-steps'))await pg.click('.back');if(!await pg.$('[data-act="newStation"]'))await pg.click('[data-act="home"]');await pg.click('[data-act="newStation"]');await setField(pg,'[data-rs="code"]',code);await stTab(pg,'plan')},n=p=>p?[p.walls.length,p.openings.length,p.objs.length].join():'沒有',J=p=>JSON.stringify(p,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v),txt=pg=>pg.$$eval('#fcan svg text',e=>e.map(x=>x.textContent)),
+      pick=async(pg,sel)=>(await Promise.all([pg.waitForEvent('filechooser'),pg.click(sel)]))[0],fake=pg=>pg.evaluate(()=>!!document.querySelector('.fp-steps,#fcan svg')||/110?0 cm|820 cm/.test(document.querySelector('main').innerText));
+    await Promise.all([
+    async()=>{/* 讀得懂的：選完直接看到圖 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(6000);
+      for(const [i,[w,f,note]] of [['整包 ZIP（清單、每一格排在前面）',F('dataset.zip',SC.zip([...SC.JUNK,['data/room.json',SC.room()]],{stream:1}))],['ZIP64，同時有場景檔和原始掃描',F('full.zip',SC.zip([...SC.JUNK,['edited-floor-0-scene.json',SC.scene()],['raw/captured-room.json',SC.room()]],{z64:1}))],['場景檔 JSON',F('scene.json',SC.scene()),/9 件設備沒有名稱/],['只有平面編輯檔的 ZIP',F('package.zip',SC.zip([...SC.JUNK,['plan.json',plan]])),/單位是用牆高推算/],['檔名會誤導的 ZIP',F('q.zip',SC.zip([['captured-room-structure.json',{about:'x'.repeat(60)}],['a/b7.json',SC.room()]]))],['ZIP 裡還有一層 ZIP',F('p.zip',SC.zip([['readme.txt','x'],['inner.zip',SC.zip([['room.json',SC.room()]])]]))],['DXF',F('cad.dxf',SC.dxf())]].entries()){const code='T-0'+i;
+        await add(pg,code);await pg.setInputFiles('#stScanIn',f);await pg.waitForSelector('#fcan svg').catch(()=>{});const p=await fl(pg,code),t=await txt(pg),box=await pg.innerText('.dx-ok').catch(()=>'');
+        ok(n(p)==='5,3,9'&&p.FW!==11000&&/內牆 5・門 0・窗 3・設備 9 件/.test(box)&&(!note||note.test(box))&&await pg.evaluate(()=>scrollY<5),`${w}：選完就看到圖，寫出讀到幾道牆、幾個窗、幾件設備（${n(p)} ${box.slice(0,80)}）`);
+        if(i!==2)ok(['桌子','冰箱','櫃子'].every(q=>t.some(x=>x.replace(/\s/g,'')===q)),`${w}：圖上看得到家具名稱（${t.join('、').slice(0,80)}）`)}
+      await pg.setViewportSize({width:320,height:640});ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'320 px 寬不會左右捲');await pg.setViewportSize({width:390,height:844});
+      await pg.click('[data-act="dxfHide"]');ok(!(await pg.$('.dx-ok'))&&await pg.isVisible('#fcan svg'),'說明可以收起來');await pg.click('.back');ok(await pg.isVisible('.stplan svg'),'返回：平面圖分頁有縮圖');await ctx.close()},
+    async()=>{/* 讀不懂的：說這是什麼檔、要改匯出哪一種，不可以出現空白的預設房間 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(6000);await add(pg,'T-1');let first=true;
+      for(const [w,f,re] of [['PDF',F('plan.pdf','%PDF-1.4\n1 0 obj'),/這是 PDF，裡面沒有牆的資料[\s\S]*Export Full Dataset/],['圖片',F('plan.png',photoPNG(8,8)),/這是圖片，/],['SVG',F('plan.svg','<svg xmlns="http://www.w3.org/2000/svg"></svg>'),/這是 SVG 向量圖/],['表格',F('rooms.csv','Floor,Room,Area\n1,a,3'),/這是表格/],['沒有掃描資料的 ZIP',F('odd.zip',SC.zip([...SC.JUNK,['notes/甲山.txt','x']])),/這個 ZIP 裡找不到牆的資料[\s\S]*改匯出 DXF/],['別的 JSON',F('x.json',{name:'甲山安檢所',list:[{a:1}]}),/沒有掃描的牆/],['寫到一半的 JSON',F('y.json','{"walls":[{'),/不完整/],['壞掉的 ZIP',F('z.zip',Buffer.concat([Buffer.from('PK\x03\x04'),Buffer.alloc(99)])),/讀不到這個檔案|找不到/]]){
+        await pg.setInputFiles(first?'#stScanIn':'#dxfIn',f);await idle(pg);await pg.waitForFunction(n=>document.querySelector('.dx-no .dx-h')?.textContent.includes(n),f.name).catch(()=>{});first=false;const t=await pg.innerText('.dx-no').catch(()=>'');ok(re.test(t)&&!(await fake(pg)),`${w}：說清楚原因，沒有假的空房間（${t.replace(/\s+/g,' ').slice(0,110)}）`);
+        if(/沒有掃描資料/.test(w)){await pg.click('.dx-l summary');ok(/共 43 個檔：[\s\S]*manifest\.json[\s\S]*frame_00000\.json（同類 40 個）/.test(await pg.innerText('.dx-l')),'列出 ZIP 裡有什麼，截圖就看得出是哪一種')}if(/別的/.test(w)){await pg.click('.dx-l summary');const q=await pg.innerText('.dx-l');ok(/list\[1\]/.test(q)&&!/甲山/.test(q),'JSON 只列欄位名稱，不列內容')}}
+      await pg.click('.back');ok(await pg.isVisible('label[for="stScanIn"]')&&!(await pg.$('.stplan')),'返回：還是「沒有平面圖」，可以再匯入');await pg.setInputFiles('#stScanIn',F('room.json',SC.room()));await pg.waitForSelector('#fcan svg');ok(n(await fl(pg,'T-1'))==='5,3,9','換對的檔案就好了');
+      /* 選錯檔案以後去看別的分頁再回來，也不會出現空房間；自己量的照樣可以用 */
+      await add(pg,'T-2');await pg.setInputFiles('#stScanIn',F('plan.pdf','%PDF'));await pg.waitForSelector('.dx-no');await pg.fill('[data-svw="len"]','300').catch(()=>{});ok(!(await fake(pg))&&await pg.isVisible('text=怎麼量'),'沒匯成功時還是可以自己量');await ctx.close()},
+    async()=>{/* 復原、換另一份、原本就有圖 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(6000);await add(pg,'T-1');const two=F('two.zip',SC.zip([['edited-floor-0-scene.json',SC.scene()],['edited-floor-1-scene.json',SC.scene(1)]])),yes=async()=>{await pg.waitForSelector('.sheet [data-r="1"]');await sleep(480);await pg.click('.sheet [data-r="1"]')},undo=()=>pg.click('[data-act="fAct"][data-v="undo"]');
+      await pg.setInputFiles('#stScanIn',two);await pg.waitForSelector('#fcan svg');ok(/有 2 份平面.*第 1 份/.test(await pg.innerText('.dx-ok')),'兩層樓：說用的是第 1 份');await undo();await pg.waitForSelector('[data-act="dxfUse"]');ok(!(await pg.$('.fp-steps'))&&n(await fl(pg,'T-1'))==='0,0,0','匯入後按復原：回到預覽，不是空房間');await pg.click('[data-act="dxfUse"]');await pg.waitForSelector('#fcan svg');
+      await pg.click('.dx-ok [data-act="fStep"]');await pg.selectOption('[data-dxs]',{index:1});await pg.waitForFunction(()=>/設備 2 件/.test(document.querySelector('.dx')?.textContent));ok(n(await fl(pg,'T-1'))==='5,3,9'&&/換成這個/.test(await pg.innerText('[data-act="dxfUse"]')),'換另一份：先看預覽，圖還沒動');await pg.click('[data-act="dxfUse"]');await yes();await pg.waitForSelector('#fcan svg');ok(n(await fl(pg,'T-1'))==='5,3,2','按下去才換成第 2 份');
+      /* 原本有圖，選了檔案卻直接去看 2D／3D：先問，不可以默默給看舊的 */
+      const a=await fl(pg,'T-1'),a0=J(a),pre=async()=>{await pg.click('.back');await stTab(pg,'plan');await pg.setInputFiles('#stScanIn',F('room.json',SC.room()));await pg.waitForSelector('[data-act="dxfUse"]');await pg.click('[data-act="fStep"][data-n="1"]');await pg.waitForSelector('.sheet [data-r="1"]');await sleep(480)};
+      await pre();ok(/還沒換上去/.test(await pg.innerText('.sheet')),'選了檔案沒按換，就去看 2D：先問要不要換');await pg.click('.sheet [data-r="0"]');await pg.waitForSelector('#fcan svg');ok(J(await fl(pg,'T-1'))===a0,'選「不要」：看到原本的圖，沒有動');await pre();await pg.click('.sheet [data-r="1"]');await pg.waitForSelector('.dx-ok');const b=await fl(pg,'T-1');ok(n(b)==='5,3,9'&&n(a)==='5,3,2','選「換成掃描檔」：直接換上去看');await undo();ok(J(await fl(pg,'T-1'))===a0&&!(await pg.$('.dx-ok')),'復原：回到原本那張');
+      /* 只有大小的方塊：點了就能改名稱 */
+      await pg.click('.back');await add(pg,'T-3');await pg.setInputFiles('#stScanIn',F('scene.json',SC.scene()));await pg.waitForSelector('#fcan svg');const r=await pg.$eval('#fcan svg',sv=>{const q=sv.createSVGPoint();q.x=2560;q.y=2760;const r=q.matrixTransform(sv.getScreenCTM());return [r.x,r.y]});await pg.mouse.click(...r);await setField(pg,'[data-fp="label"]','控制臺');await sleep(100);ok((await txt(pg)).includes('控制臺')&&(await fl(pg,'T-3')).objs.some(o=>o.label==='控制臺'),'點沒有名稱的方塊就能取名字，圖上看得到');await ctx.close()},
+    async()=>{/* 檔案晚一點才到（ZIP 很大、放在 iCloud） */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(6000);await add(pg,'T-1');const L='label[for="stScanIn"]',g=F('room.json',SC.room()),shut=()=>pg.isVisible('#busy.on.wait');let f=await pick(pg,L);ok(await shut()&&/等檔案傳過來/.test(await pg.innerText('#busy')),'一選檔案就看得到「等檔案傳過來」');await pg.click('#busyX');ok(await said(pg,'到了還是會自動讀取'),'可以先關掉做別的');
+      await add(pg,'T-2');await f.setFiles(g);await pg.waitForSelector('#fcan svg');ok(/T-1/.test(await pg.innerText('.back'))&&n(await fl(pg,'T-1'))==='5,3,9'&&!(await fl(pg,'T-2')),'檔案到的時候在看另一臺：放進原本那一臺，不會放錯');
+      await add(pg,'T-3');f=await pick(pg,L);await sleep(450);await pg.reload();ok(await said(pg,'選掃描檔時 App 被關掉了.*再選一次')&&await pg.innerText('.title')==='T-3'&&await pg.isVisible(L),'選檔案時 App 被關掉：重開回到那一臺的平面圖分頁，說檔案沒讀到');
+      f=await pick(pg,L);await pg.click('#busyX');await stTab(pg,'info');await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(500);await f.setFiles(g);ok(await said(pg,'已經刪掉'),'等的時候刪掉那一臺：說沒有匯入');
+      await add(pg,'T-4');f=await pick(pg,L);await pg.evaluate(()=>{const n=Date.now;Date.now=()=>n()+6e3});await f.element().evaluate(e=>e.dispatchEvent(new Event('cancel')));ok(await said(pg,'沒有收到檔案.*iCloud')&&!(await shut()),'選了一陣子沒有檔案：說要再選一次');await ctx.close()},
+    async()=>{/* 丈量大師的整層平面：一樣選完就看到圖；空白的起始框照舊 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URL0);pg.setDefaultTimeout(6000);await pg.click('[data-act="newProject"]');await pg.click('[data-act="addItem"][data-t="floor"]');await pg.click('[data-act="fStep"][data-n="1"]');await pg.waitForSelector('#fcan svg');ok(/1100 cm/.test((await txt(pg)).join()),'丈量大師：新的整層平面還是從空白框開始');
+      await pg.click('[data-act="fStep"][data-n="0"]');if(!await pg.isVisible('label[for="dxfIn"]'))await pg.click('details[data-sec="dxfin"] summary');await pg.setInputFiles('#dxfIn',F('full.zip',SC.zip([...SC.JUNK,['room.json',SC.room()]])));await pg.waitForSelector('.dx-ok');ok(n(await fl(pg))==='5,3,9'&&(await txt(pg)).some(t=>/760 cm/.test(t)),'丈量大師：選完直接放進平面');await pg.click('[data-act="fAct"][data-v="undo"]');ok(n(await fl(pg))==='0,0,0'&&/1100 cm/.test((await txt(pg)).join()),'丈量大師：復原回到空白框');await ctx.close()}
     ].map(f=>f()))}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));

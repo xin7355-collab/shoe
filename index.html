@@ -185,7 +185,11 @@ details.panel+details.panel,details.panel+.panel{margin-top:10px}
 .sv-help ol{margin:8px 0;padding-left:20px}.sv-help li{margin:5px 0;line-height:1.55}
 .dx{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0 4px;padding:10px;border:1px solid #2E5A86;border-radius:12px;background:#0D1B2E}
 .dx-h{display:flex;align-items:center;gap:8px}.dx-h b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dx-u{display:flex;align-items:center;gap:8px;color:#C8D6E5}.dx-u select{flex:1}
+.dx-u{display:flex;align-items:center;gap:8px;color:#C8D6E5}.dx-u select{flex:1;min-width:0}
+/* 匯入說明在深色工作區外面，字的顏色要自己給，不然淺色主題是深底深字 */
+.dx{color:#E6EEF7}.dx-ok{margin:0 0 8px;padding:4px 4px 4px 12px;gap:4px}.dx-ok .dx-h b{white-space:normal;font-size:15px;line-height:1.4}.dx-ok .note{margin:0 8px 4px 0;color:#F5C518}.dx-ok .b{margin:0 8px 8px 0}
+.dx-no{border-color:#E5533D}.dx-no .warn{color:#FF9A8F;font-weight:700}
+.dx-l summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-size:13px;color:#9FB3C8}.dx-l p{margin:0;font-size:12px;line-height:1.5;color:#9FB3C8;overflow-wrap:anywhere}
 .sv-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14px;color:#C8D6E5}
 .sv-top select,.sv-top input{width:auto;min-height:38px;padding:4px 8px;background-color:#13233A;color:#E6EEF7;border-color:#24405F;font-size:15px}
 .sv-top input[data-svk="ext"]{width:70px}
@@ -1388,7 +1392,7 @@ const CADIN=(()=>{
         case 'LWPOLYLINE':if((x.V||[]).length>1)tgt.push({T:'P',L,v:x.V,cl:(x[70]|0)&1});break;
         case 'ARC':tgt.push({T:'A',L,c:[x[10]||0,x[20]||0],r:x[40]||0,a0:x[50]||0,a1:x[51]||0});break;
         case 'CIRCLE':tgt.push({T:'A',L,c:[x[10]||0,x[20]||0],r:x[40]||0,a0:0,a1:360});break;
-        case 'TEXT':case 'MTEXT':{const s=clean((x.S3||'')+(x.S1||''),x.T==='MTEXT');if(s)tgt.push({T:'X',L,p:[x[10]||0,x[20]||0],s,h:x[40]||0});break}
+        case 'TEXT':case 'MTEXT':{const s=clean((x.S3||'')+(x.S1||''),x.T==='MTEXT'),j=x.T==='TEXT'&&(x[72]||x[73])&&(x[11]||x[21])?1:0;/* 有對齊方式的文字，真正的位置是第二點 */if(s)tgt.push({T:'X',L,p:[x[10+j]||0,x[20+j]||0],s,h:x[40]||0});break}
         case 'INSERT':tgt.push({T:'I',L,b:x.S2||'',p:[x[10]||0,x[20]||0],sx:x[41]!=null?x[41]:1,sy:x[42]!=null?x[42]:1,r:x[50]||0});break;
         default:sk(x.T)}};
     const pair=(c,v)=>{
@@ -1402,7 +1406,7 @@ const CADIN=(()=>{
       if(!e)return;
       if(c===8)e[8]=v.trim();else if(c===2)e.S2=v.trim();else if(c===1)e.S1=v.slice(0,500);else if(c===3){if((e.S3||'').length<500)e.S3=(e.S3||'')+v.slice(0,500)}
       else if(e.T==='LWPOLYLINE'&&(c===10||c===20)){e.V=e.V||[];if(c===10){if(e.V.length<MAXE)e.V.push([num(v),0])}else if(e.V.length)e.V[e.V.length-1][1]=num(v)}
-      else if(c===70)e[70]=parseInt(v,10)||0;else if(c>=10&&c<=59)e[c]=num(v)};
+      else if(c===70||c===72||c===73)e[c]=parseInt(v,10)||0;else if(c>=10&&c<=59)e[c]=num(v)};
     const line=l=>{if(l.endsWith('\r'))l=l.slice(0,-1);if(!ok&&code===null){if(l.charCodeAt(0)===0xFEFF)l=l.slice(1);if(!l.trim())return}if(code===null){const c=parseInt(l,10);if(Number.isNaN(c)){if(!ok)bad=bad||'這不是 DXF 文字檔：請在掃描 App 選「DXF」匯出（DWG、二進位 DXF 不支援）';code=-1}else code=c;return}
       const c=code;code=null;pair(c,l)};
     const stop=()=>!!bad||done;
@@ -1424,7 +1428,7 @@ const CADIN=(()=>{
       else if(e.T==='A')out.push({T:'A',L:e.L,c:P(e.c),r:e.r*sc,a0:e.a0+rot,a1:e.a1+rot});
       else if(e.T==='X')out.push({T:'X',L:e.L,p:P(e.p),s:e.s,h:e.h*sc})}}
   /* 圖層用途：先排除標註、圖框、剖面線、家具、設備，再看門、窗、地板、牆 */
-  const ROLE=[['skip',/dim|anno|ttlb|title|border|frame|圖框|標題|patt|hatch|grid|furn|家具|eqpm|equip|fixt|powr|elec|light|text|note|iden|north|指北|viewport|defpoints|object|opening|ceil|天花|物件|設備/i],
+  const ROLE=[['skip',/dim|anno|ttlb|title|border|frame|圖框|標題|patt|hatch|grid|furn|家具|eqpm|equip|fixt|powr|elec|light|text|note|iden|north|指北|viewport|defpoints|object|opening|ceil|天花|物件|設備|傢俱|appliance|-case\b/i],
     ['virt',/bndy|bound|分區|zone/i],['window',/window|wind|\bwin|窗|glaz|glass/i],['door',/door|門|门|swing|swng/i],['floor',/floor|flor|room|space|area|地板|樓板|房間|空間|區域/i],['wall',/wall|牆|墙|墻|partition|隔間/i]];
   const roleOf=l=>{for(const [r,re] of ROLE)if(re.test(l))return r;return 'other'};
   const RTK=[['master',/主臥|master/i],['bath',/浴|廁|衛|bath|toilet|wc|restroom|powder/i],['kitchen',/廚|kitchen/i],['dining',/餐|dining/i],['living',/客廳|起居|living|lounge|family/i],
@@ -1432,7 +1436,24 @@ const CADIN=(()=>{
     ['corridor',/走道|走廊|corridor|hallway/i],['bed',/臥|房間|bed|guest|kid/i]];
   const typeOf=s=>{for(const [t,re] of RTK)if(re.test(s))return t;return 'other'};
   /* 房名文字：圖層名有 text、標註、iden 的也要讀（房名常放在這些層）；只排除尺寸、圖框、家具設備、門窗編號 */
-  const TXSKIP=/dim|ttlb|title|border|圖框|標題|furn|家具|eqpm|equip|fixt|powr|elec|light|door|門|门|wind|\bwin|窗|glaz|glass|north|指北|viewport|defpoints|patt|hatch|grid/i;
+  const TXSKIP=/dim|ttlb|title|border|圖框|標題|furn|家具|傢俱|eqpm|equip|fixt|object|物件|設備|appliance|powr|elec|light|door|門|门|wind|\bwin|窗|glaz|glass|north|指北|viewport|defpoints|patt|hatch|grid/i;
+  /* 家具、設備的圖層（AIA 的 A-FURN、A-FLOR-CASE、A-EQPM、P-FIXT；掃描 App 多半叫 FURNITURE、OBJECTS） */
+  const isF=l=>/furn|家具|傢俱|eqpm|equip|fixt|object|物件|設備|appliance|-case\b/i.test(l)&&!/dim|iden|text|anno|patt|hatch|ceil|light/i.test(l);
+  /* 這些圖層裡的方框（封閉的四邊形，或四條首尾相接、互相垂直的線）＝一件一件的家具。k＝換成 mm 要乘多少 */
+  function rects(E,k){const out=[],L=[],K=p=>Math.round(p[0]*k/3)+','+Math.round(p[1]*k/3),len=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]),perp=(a,b,c)=>Math.abs((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))<=0.05*len(a,b)*len(b,c);
+    const add=([a,b,c,d])=>{const w=len(a,b),h=len(b,c);if(!(Math.min(w,h)*k>=60&&Math.max(w,h)*k<=6000)||!perp(a,b,c)||!perp(b,c,d)||!perp(c,d,a))return;out.push({x:(a[0]+c[0])/2,y:(a[1]+c[1])/2,ux:(b[0]-a[0])/w,uy:(b[1]-a[1])/w,w:w*k,d:h*k})};
+    for(const e of E){if(e.T==='L')L.push([e.a,e.b]);else if(e.T==='P'){let v=e.v;const cl=v.length>4&&K(v[0])===K(v[v.length-1]);if(cl)v=v.slice(0,-1);if(v.length===4&&(cl||e.cl))add(v);else for(let i=0;i+1<v.length+(cl||e.cl?1:0);i++)L.push([v[i],v[(i+1)%v.length]])}}
+    if(L.length>20000)return out;
+    const adj=new Map(),seen=new Set(),at=p=>adj.get(K(p))||[],oth=(i,p)=>K(L[i][0])===K(p)?L[i][1]:L[i][0];
+    L.forEach(([a,b],i)=>{for(const p of [a,b]){const q=K(p),l=adj.get(q);if(!l)adj.set(q,[i]);else if(l.length<12)l.push(i)}});
+    L.forEach(([a,b],i)=>{for(const j of at(b)){if(j===i)continue;const c=oth(j,b);if(!perp(a,b,c))continue;for(const m of at(c)){if(m===j)continue;const d=oth(m,c);if(!perp(b,c,d)||K(d)===K(b))continue;
+          for(const n of at(d)){if(n===m||K(oth(n,d))!==K(a))continue;const id=[K(a),K(b),K(c),K(d)].sort().join('|');if(!seen.has(id)){seen.add(id);add([a,b,c,d])}}}}});
+    return out}
+  /* 圖上寫的名稱 → 圖塊：跟家具庫一模一樣的直接用（本 App 匯出的 DXF），不然看關鍵字，都不是就用方塊、名稱照寫 */
+  const sname=n=>String(n).replace(/（.*?）|\s+/g,''),BYN=new Map(ROOM.C.filter(c=>c.c!=='門窗開口').reverse().map(c=>[sname(c.n),c.k]));
+  const RPW=[['toilet',/馬桶|toilet|\bwc\b/i],['sink',/洗手[台檯臺盆槽]|臉盆|水槽|\bsink|basin/i],['bathtub',/浴缸|bathtub/i],['bed',/床|\bbed\b/i],['sofa',/沙發|sofa|couch/i],['refrigerator',/冰箱|refrig|fridge/i],['stove',/瓦斯爐|stove|cooktop/i],['oven',/烤箱|\boven/i],
+    ['dishwasher',/洗碗|dishwasher/i],['washerdryer',/洗衣|washer|dryer|washing/i],['storage',/櫃|storage|cabinet|shelf|shelves|locker|wardrobe|closet|dresser|drawer|bookcase|nightstand|(tv|media)[ _-]?(stand|unit|console)/i],['television',/電視|\btv\b|television/i],['chair',/椅|chair|stool/i],['table',/桌|table|desk/i]];
+  const kindBy=s=>{const k=BYN.get(sname(s)),q=!k&&RPW.find(([,re])=>re.test(s));return k?{k}:q?{c0:q[0]}:null};
   const noName=s=>s.length<1||/^[\s\d.,:×xX*+\-=/()（）]*(?:(?:m²|m2|㎡|mm|cm|m|坪|平方公尺|sq\.?\s*ft|ft|'|")[\s\d.,:×xX*+\-=/()（）]*)*$/i.test(s);
   /* 「主臥室 3.8坪」「Bedroom 12.5 m²」：房名後面的面積去掉 */
   const nameOf=s=>String(s).replace(/\s*[\d.,]+\s*(?:m²|m2|㎡|坪|平方公尺|sq\.?\s*ft|ft²)[\s\S]*$/i,'').trim().slice(0,12);
@@ -1453,7 +1474,7 @@ const CADIN=(()=>{
           const dseg=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
           const dpoly=(p,v)=>{let m=Infinity;for(let i=0;i<v.length;i++)m=Math.min(m,dseg(p,v[i],v[(i+1)%v.length]));return m};
           const mid=e=>e.T==='L'?[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2]:e.T==='A'?e.c:e.T==='X'?e.p:e.v.reduce((s,q)=>[s[0]+q[0]/e.v.length,s[1]+q[1]/e.v.length],[0,0]);
-          R0=R0.filter(e=>{if(FP.includes(e))return !drop.has(e);if(e.role==='skip')return true;const p=mid(e);let best=null,bd=Infinity;for(const f of FP){const d=dpoly(p,f.v);if(d<bd){bd=d;best=f}}return !drop.has(best)});
+          R0=R0.filter(e=>{if(FP.includes(e))return !drop.has(e);if(e.role==='skip'&&!isF(e.L))return true;const p=mid(e);let best=null,bd=Infinity;for(const f of FP){const d=dpoly(p,f.v);if(d<bd){bd=d;best=f}}return !drop.has(best)});
           dup={n:g.length,pick:pk}}}}
     const segsOf=pred=>{const s=[];for(const e of R0){if(!pred(e))continue;if(e.T==='L')s.push([e.a,e.b,e]);else if(e.T==='P'){for(let k=0;k+1<e.v.length;k++)s.push([e.v[k],e.v[k+1],e]);if(e.cl&&e.v.length>2)s.push([e.v[e.v.length-1],e.v[0],e])}}return s};
     let raw=segsOf(e=>e.role==='wall'),src='wall';
@@ -1583,9 +1604,21 @@ const CADIN=(()=>{
       const cells=sd==='N'||sd==='S'?[...Array(nx).keys()].map(i=>({i,j:sd==='N'?0:ny-1})):[...Array(ny).keys()].map(j=>({i:sd==='W'?0:nx-1,j}));
       for(const {i,j} of cells){if(R.at((xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2)!==reg.i)continue;const a=sd==='N'||sd==='S'?[xs[i],xs[i+1]]:[ys[j],ys[j+1]],off=sd==='N'||sd==='S'?bx0:by0;
         adj+=a[1]-a[0];for(const b of bs)cov+=Math.max(0,Math.min(a[1],b.a1-off)-Math.max(a[0],b.a0-off))}return [adj,cov]};
-    const isOut=reg=>{if(fl.length)return !fl.some(pg=>pip(reg.pt,pg));let adj=0,cov=0;for(const sd of ['N','S','W','E']){const [a,c]=cover(reg,sd);adj+=a;cov+=c}return adj>=500&&cov<0.3*adj};
-    const texts=R0.filter(e=>e.T==='X'&&!TXSKIP.test(e.L)).map(e=>{const q=TR(e.p);return {x:X(q[0]),y:Y(q[1]),s:nameOf(e.s),h:e.h}}).filter(t=>!noName(t.s));
+    let isOut=reg=>{if(fl.length)return !fl.some(pg=>pip(reg.pt,pg));let adj=0,cov=0;for(const sd of ['N','S','W','E']){const [a,c]=cover(reg,sd);adj+=a;cov+=c}return adj>=500&&cov<0.3*adj};
+    let F0=opt.scan?[]:rects(R0.filter(e=>isF(e.L)),k);const own=new Set(),IN=(r,p,m)=>{const dx=(p[0]-r.x)*k,dy=(p[1]-r.y)*k;return Math.abs(dx*r.ux+dy*r.uy)<=r.w/2+m&&Math.abs(dy*r.ux-dx*r.uy)<=r.d/2+m};
+    if(F0.length)for(const e of R0){if(e.T!=='X'||/dim|patt|hatch/i.test(e.L)||noName(e.s))continue;const kd=kindBy(e.s);if(!kd&&!/furn|家具|傢俱|eqpm|equip|fixt|object|物件|設備/i.test(e.L))continue;
+        let b=null,bd=Infinity;for(const r of F0){if(r.s||!IN(r,e.p,30))continue;const d=Math.hypot(e.p[0]-r.x,e.p[1]-r.y);if(d<bd){bd=d;b=r}}if(b){b.s=e.s;b.kd=kd;own.add(e)}}
+    /* 桌子裡的螢幕、抽屜（整個在別的方框裡面），椅背、扶手（20 公分以內的薄片、貼著比它大的那一塊）：自己沒有名稱的不算一件 */
+    const crn=r=>[[1,1],[1,-1],[-1,1],[-1,-1]].map(([i,j])=>[r.x+(r.ux*r.w*i-r.uy*r.d*j)/2/k,r.y+(r.uy*r.w*i+r.ux*r.d*j)/2/k]);
+    F0=F0.filter(r=>r.s||!F0.some(q=>q!==r&&q.w*q.d>r.w*r.d&&(crn(r).every(p=>IN(q,p,20))||Math.min(r.w,r.d)<200&&Math.max(r.w,r.d)<=Math.max(q.w,q.d)*1.3&&IN(q,[r.x,r.y],120))));
+    if(F0.length>200){warn.push(`這張圖的家具圖塊太多（${F0.length} 個），沒有帶進來`);F0=[]}
+    for(const r of F0){const a=TR([r.x,r.y]),b=TR([r.x+r.ux,r.y+r.uy]),x=X(a[0]),y=Y(a[1]);if(x<0||x>FW||y<0||y>FD)continue;const nm=nameOf(r.s||'');
+      setObj(plan,{x,y,ang:Math.atan2(b[1]-a[1],b[0]-a[0]),w:r.w,d:r.d,h:0,...(r.kd||{c0:'box',label:nm})})}
+    const texts=R0.filter(e=>e.T==='X'&&!own.has(e)&&!TXSKIP.test(e.L)).map(e=>{const q=TR(e.p);return {x:X(q[0]),y:Y(q[1]),s:nameOf(e.s),h:e.h}}).filter(t=>!noName(t.s));
     let nn=0,nroom=0,nvoid=0;const big=R.regs.filter(r=>r.area>=0.8e6);
+    /* 光達資料的牆是真的牆（不會是剖面圖、立面圖）：只掃了一部分、沒有圍起來也照樣畫。外框一定四邊都有，所以哪一邊其實沒掃到要講清楚 */
+    if(opt.scan&&big.length){if(big.every(isOut))isOut=()=>false;const miss=[['N','上方'],['S','下方'],['W','左邊'],['E','右邊']].filter(([sd])=>{let q=0,c=0;for(const g of big)if(!isOut(g)){const v=cover(g,sd);q+=v[0];c+=v[1]}return q>=1000&&c<q/2}).map(q=>q[1]);
+      if(miss.length)warn.push(`圖的${miss.join('、')}沒有掃到牆，先當成外牆畫出來：請核對`)}
     for(const reg of big){if(isOut(reg)){plan.labels.push({id:oid(),name:'非室內',type:'void',x:Math.round(reg.pt[0]),y:Math.round(reg.pt[1])});nvoid++;continue}
       /* 一區可能有好幾個房名（開放式客餐廳）：留字高接近最大的那幾個，小很多的多半是備註 */
       const ts2=texts.filter(t=>R.at(t.x,t.y)===reg.i).sort((a,c)=>c.h-a.h),hm=ts2.length?ts2[0].h:0,got=new Set();nroom++;
@@ -1604,17 +1637,38 @@ const CADIN=(()=>{
      RoomPlan 的牆、門、窗都是「面」：中心點＋寬高＋方向（4×4 矩陣，第 1 欄是沿牆方向、第 4 欄是位置，Y 朝上），
      比 DXF 多了牆高、門窗高度與窗台、房間類型、馬桶洗手台等設備。先畫成跟 DXF 一樣的線交給 toPlan（轉正、外框、房間偵測都共用），
      再把高度、窗台、設備補回去 */
-  const RPL={bathroom:['浴室','bath'],bedroom:['臥室','bed'],kitchen:['廚房','kitchen'],livingRoom:['客廳','living'],diningRoom:['餐廳','dining']};
-  const RPO={box:'scanobj',toilet:'wc',sink:'basin',bathtub:'tub',bed:'bed',sofa:'sofa',table:'dtable',chair:'dchair',refrigerator:'fridge',stove:'gas',oven:'oven',dishwasher:'dish',washerDryer:'washer',television:'tv',storage:'store'};
-  const cat=o=>{const c=o&&o.category;return c&&typeof c==='object'?String(Object.keys(c)[0]||''):String(c||'')};
-  const num3=v=>Array.isArray(v)&&v.length>=3&&v.slice(0,3).every(x=>Number.isFinite(+x))?v.slice(0,3).map(Number):null;
-  const surf=o=>{const t=o&&o.transform,d=num3(o&&o.dimensions);if(!Array.isArray(t)||t.length<16||!d||!t.every(x=>Number.isFinite(+x)))return null;
-    const T=t.map(Number),ax=[T[0],T[2]],L=Math.hypot(ax[0],ax[1])||1;return {id:String(o.identifier||''),par:String(o.parentIdentifier||''),c:[T[12],T[14]],y:T[13],u:[ax[0]/L,ax[1]/L],w:d[0],h:d[1],d:d[2],o}};
+  /* 名稱去掉大小寫、底線、空白再比：washerDryer、washer_dryer、Washer Dryer 是同一種 */
+  const low=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,''),keyed=o=>new Map(Object.entries(o).map(([k,v])=>[low(k),v]));
+  const RPL=keyed({bathroom:['浴室','bath'],bedroom:['臥室','bed'],kitchen:['廚房','kitchen'],livingRoom:['客廳','living'],diningRoom:['餐廳','dining']});
+  const RPO=keyed({box:'scanobj',toilet:'wc',sink:'basin',bathtub:'tub',bed:'bed',sofa:'sofa',table:'dtable',chair:'dchair',refrigerator:'fridge',stove:'gas',oven:'oven',dishwasher:'dish',washerDryer:'washer',television:'tv',storage:'store'});
+  /* 掃描只分得出「櫃子、桌子、椅子」：家具庫裡最像的那一個叫衣櫃、餐桌、75 吋電視，用在辦公室、機房會叫錯，所以另外給名稱 */
+  const RPN={storage:'櫃子',table:'桌子',chair:'椅子',television:'電視',sink:'洗手台',oven:'烤箱'};
+  const cat=o=>{let c=o&&o.category;if(c&&typeof c==='object'){const k=Object.keys(c)[0];c=typeof c[k]==='string'?c[k]:k}return low(c)};
+  const num3=v=>{if(v&&typeof v==='object'&&!Array.isArray(v))v=v.x!=null?[v.x,v.y,v.z]:[v.width,v.height,v.depth!=null?v.depth:v.length||0];
+    return Array.isArray(v)&&v.length>=3&&v.slice(0,3).every(x=>x!=null&&Number.isFinite(+x))?v.slice(0,3).map(Number):null};
+  /* 放一件設備：(x,y)＝平面上的中心、ang＝寬那一邊的方向、w／d／h＝mm（h 0＝不知道）、k＝家具庫代號，不知道的話給 c0＝掃描的種類。
+     背面朝最近的牆（家具庫的方向慣例：背面朝上＝北） */
+  function setObj(plan,{x,y,ang,w,d,h,k,c0,label}){k=k||RPO.get(c0);let best=null;
+    for(const [sd,v,hz] of [['N',plan.ext,1],['S',plan.FD-plan.ext,1],['W',plan.ext,0],['E',plan.FW-plan.ext,0]]){const e=Math.abs((hz?y:x)-v);if(!best||e<best.d)best={sd,d:e}}
+    for(const q of plan.walls){if(q.virt)continue;const hz=Math.abs(q.y2-q.y1)<1,lo=hz?Math.min(q.x1,q.x2):Math.min(q.y1,q.y2),hi=hz?Math.max(q.x1,q.x2):Math.max(q.y1,q.y2),along=hz?x:y;if(along<lo||along>hi)continue;
+      const cc=hz?q.y1:q.x1,e=Math.abs((hz?y:x)-cc)-(q.t||120)/2;if(e<best.d)best={sd:hz?(y>cc?'N':'S'):(x>cc?'W':'E'),d:e}}
+    const hzW=best.sd==='N'||best.sd==='S',along=Math.abs(Math.cos(ang))>=Math.abs(Math.sin(ang))===hzW,wid=Math.round(along?w:d),dep=Math.round(along?d:w),hh=Math.round(h);
+    if(k==='bed')k=wid>=1750?'bedQ':wid>=1300?'bedD':'bedS';if(k==='sofa')k=Math.max(wid,dep)>=1600?'sofa3':'sofa1';if(k==='store')k=!hh||hh>=1400?'ward':'tvcab';
+    const o={id:oid(),k,x:Math.round(Math.min(plan.FW,Math.max(0,x))),y:Math.round(Math.min(plan.FD,Math.max(0,y))),r:{N:0,E:90,S:180,W:270}[best.sd]},nm=label||RPN[c0];if(nm)o.label=nm;
+    /* 方塊沒有自己的大小，太薄也要照掃到的記（最少 10 公分）；其他的用家具庫的 */const mn=k==='scanobj'?1:100;if(wid>=mn&&wid<=6000)o.w=Math.max(100,wid);if(dep>=mn&&dep<=6000)o.d=Math.max(100,dep);if(hh>=50&&hh<=4000)o.h=hh;plan.objs.push(o)}
+  /* 4×4 矩陣：各家寫成 16 個數字、4 組 4 個、或包在 columns 裡；位移放在每一列最後的（列存）轉成欄存 */
+  const mat=t=>{let a=t&&typeof t==='object'&&!Array.isArray(t)?t.columns||t.matrix||t.elements:t;if(!Array.isArray(a))return null;
+    if(a.length===4&&a.every(r=>r&&typeof r==='object'))a=a.flatMap(r=>Array.isArray(r)?r.slice(0,4):[r.x,r.y,r.z,r.w]);if(a.length<16)return null;
+    a=a.slice(0,16).map(Number);if(!a.every(Number.isFinite))return null;
+    return !a[12]&&!a[13]&&!a[14]&&(a[3]||a[7]||a[11])?[0,4,8,12,1,5,9,13,2,6,10,14,3,7,11,15].map(i=>a[i]):a};
+  const surf=o=>{const T=mat(o&&o.transform),d=num3(o&&o.dimensions);if(!T||!d)return null;
+    const ax=[T[0],T[2]],L=Math.hypot(ax[0],ax[1])||1;return {id:String(o.identifier||''),par:String(o.parentIdentifier||''),c:[T[12],T[14]],y:T[13],u:[ax[0]/L,ax[1]/L],w:d[0],h:d[1],d:d[2],o,T}};
   /* OpenPlan3D 的 render-scene（schema openplan3d-render-scene，ARKit 公尺、Y 朝上）：牆＝8 點方塊（v0→v1 長、v0→v3 高、v0→v4 厚），
      proxy＝家具方塊，floor＝地板（頂面那圈點＝牆中心線圍出的範圍）。檔案裡沒有門窗清單：門＝只剩上方過梁的一段牆，
      窗＝同一段位置有窗台下的矮牆＋上方過梁。這裡把不滿高的牆段依位置配對還原成門窗，轉成跟 RoomPlan 一樣的結構交給 fromRP。
      每道牆給兩個面（中心線 ± 半個牆厚）：toPlan 會照 DXF 的方式把兩面配成有厚度的牆。只給中心線的話，
      40 公分深的小凹口（柱位、管道間）兩邊的單線會被配成一道 40 公分厚的假牆，整張平面就歪了 */
+  const slab=(c,u,w,h,d,y,cat)=>({category:{[cat]:{}},dimensions:[w,h,d],transform:[u[0],0,u[1],0,0,1,0,0,-u[1],0,u[0],0,c[0],y,c[1],1]});
   function fromScene(J){const M=(Array.isArray(J.meshes)?J.meshes:[]).slice(0,5000),tol=0.03;
     const V=m=>(Array.isArray(m&&m.vertices)?m.vertices:[]).slice(0,20000).map(num3);
     const box=m=>{const v=V(m);if(v.length!==8||v.some(q=>!q))return null;const d=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],A=d(v[1],v[0]),U=d(v[3],v[0]),D=d(v[4],v[0]);
@@ -1627,8 +1681,7 @@ const CADIN=(()=>{
     const full=ws.filter(w=>w.y0<=fl+tol&&w.y0+w.H>=top-tol),spans=[];
     for(const w of ws){if(full.includes(w))continue;const g=spans.find(s=>Math.hypot(s.c[0]-w.c[0],s.c[1]-w.c[1])<tol*2&&Math.abs(s.L-w.L)<tol*2&&Math.abs(s.u[0]*w.u[1]-s.u[1]*w.u[0])<0.05);
       if(g)g.ps.push(w);else spans.push({c:w.c,u:w.u,L:w.L,T:w.T,ps:[w]})}
-    const S=(c,u,w,h,d,y,cat)=>({category:{[cat]:{}},dimensions:[w,h,d],transform:[u[0],0,u[1],0,0,1,0,0,-u[1],0,u[0],0,c[0],y,c[1],1]});
-    const out={walls:[],doors:[],windows:[],openings:[],floors:[],objects:[],sections:[]};
+    const S=slab,out={walls:[],doors:[],windows:[],openings:[],floors:[],objects:[],sections:[]};
     const faces=w=>{const n=[-w.u[1],w.u[0]],h=w.T>0.02?w.T/2:0;for(const k of h?[-1,1]:[0])out.walls.push(S([w.c[0]+n[0]*k*h,w.c[1]+n[1]*k*h],w.u,w.L,top-fl,0,(fl+top)/2,'wall'))};
     for(const w of full)faces(w);
     for(const g of spans){const c=g.c,lo=g.ps.filter(p=>p.y0<=fl+tol),hi=g.ps.filter(p=>p.y0>fl+tol);
@@ -1637,11 +1690,83 @@ const CADIN=(()=>{
       faces(g);if(b-a<0.2)continue;
       (lo.length?out.windows:out.doors).push(S(c,g.u,g.L,b-a,0,(a+b)/2,lo.length?'window':'door'))}
     for(const pc of floors)out.floors.push({category:{floor:{}},dimensions:[0,0,0],transform:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],polygonCorners:pc});
-    for(const m of M){if(!m||m.material!=='proxy'||out.objects.length>=500)continue;const b=box(m);if(b&&b.T>0.01)out.objects.push(S(b.c,b.u,b.L,b.H,b.T,b.y0+b.H/2,'box'))}
+    for(const m of M){if(!m||m.material!=='proxy'||out.objects.length>=500)continue;const b=box(m);if(b&&b.T>0.01)out.objects.push({...S(b.c,b.u,b.L,b.H,b.T,b.y0+b.H/2,'box'),kd:kindOf(m.category,m.label,m.name)})}
     return out}
+  /* 名稱 → 圖塊：掃描的種類、家具庫的名稱、關鍵字，依序看 */
+  const kindOf=(...a)=>{for(const t of a){if(typeof t!=='string'||!t)continue;if(RPO.has(low(t))&&low(t)!=='box')return {c0:low(t)};const k=kindBy(t.replace(/[_\-]+/g,' '));if(k)return k}return null};
+  /* 平面編輯檔：牆是起點、終點，門窗掛在牆上。這種格式各家不同，常見的寫法都認：點可以是 {x,y}、{x,z}、[x,y] 或節點的代號。
+     座標當成往右、往下為正（由上往下看，和掃描資料一樣） */
+  const vals=v=>Array.isArray(v)?v:v&&typeof v==='object'?Object.values(v):[],one=(o,ks)=>{if(o&&typeof o==='object')for(const k of ks)if(o[k]!=null&&o[k]!=='')return o[k];return null},
+    numOf=(o,ks)=>{let v=one(o,ks);if(v&&typeof v==='object')v=one(v,['length','value','y']);return v!=null&&typeof v!=='object'&&Number.isFinite(+v)?+v:null},all=o=>o&&o.properties&&typeof o.properties==='object'?{...o.properties,...o}:o;
+  const WA=['start','startPoint','from','p1','a','begin','point1','corner1','startCorner','startNode','startNodeId','startPointId','startVertexId','startId'],WB=['end','endPoint','to','p2','b','finish','point2','corner2','endCorner','endNode','endNodeId','endPointId','endVertexId','endId'];
+  function flatRead(o){const L=one(o,['walls','wallSegments','lines','segments']);if(!L||typeof L!=='object')return null;const N=new Map();
+    for(const k of ['nodes','vertices','corners','points','joints'])if(o[k]&&typeof o[k]==='object')for(const [i,v] of Object.entries(o[k]).slice(0,5000))if(v&&typeof v==='object')N.set(String(v.id!=null?v.id:i),v);
+    const p3=v=>{if(typeof v==='string'||typeof v==='number')v=N.get(String(v));if(v&&!Array.isArray(v)&&v.x==null)v=one(v,['position','point','center']);if(!v||typeof v!=='object')return null;
+      const [x,y,z]=Array.isArray(v)?v:[v.x,v.y,v.z],n=q=>q==null?null:+q;return Number.isFinite(n(x))&&(Number.isFinite(n(y))||Number.isFinite(n(z)))&&(y!=null||z!=null)?[n(x),n(y),n(z)]:null};
+    const R=[];for(let w of vals(L).slice(0,3000)){if(!w||typeof w!=='object')continue;w=all(w);let a=one(w,WA),b=one(w,WB);
+      if(a==null||b==null){const l=vals(one(w,['points','vertices','nodes','corners','line','path','coordinates']));if(l.length===2)[a,b]=l;else if(w.x1!=null){a=[w.x1,w.y1];b=[w.x2,w.y2]}}
+      a=p3(a);b=p3(b);if(a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])>0)R.push({a,b,w})}
+    if(R.length<3)return null;
+    /* 有三個數字時，高度是哪一個？第三個都一樣就是高度，不然第二個是（ARKit、three.js 的 y 朝上） */
+    const zs=R.flatMap(r=>[r.a[2],r.b[2]]),use=zs.every(v=>v!=null)&&Math.max(...zs)-Math.min(...zs)>1e-6||R.some(r=>r.a[1]==null)?2:1,p2=v=>{const q=p3(v);return q&&q[use]!=null?[q[0],q[use]]:null};
+    for(const r of R){r.a=[r.a[0],r.a[use]];r.b=[r.b[0],r.b[use]]}return {R,p2}}
+  function fromFlat(o){const F=flatRead(o);if(!F)return {err:'這個檔案裡的牆沒有位置，做不出平面圖'};const {R,p2}=F,mid=a=>a.sort((p,q)=>p-q)[a.length>>1]||0,HK=['height','h','wallHeight'],TK=['thickness','wallThickness','t','depth'];
+    const h0=mid(R.map(r=>numOf(r.w,HK)).filter(v=>v>0))||numOf(o,['wallHeight','ceilingHeight','height'])||0,t0=mid(R.map(r=>numOf(r.w,TK)).filter(v=>v>0)),xs=R.flatMap(r=>[r.a[0],r.b[0]]),ys=R.flatMap(r=>[r.a[1],r.b[1]]),ex=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+    /* 單位：先看牆高（2.6、260、2600），再看牆厚，最後看整體大小。檔案寫的單位常常只是畫面上要顯示的，和存的數字不一定一樣 */
+    const by=(v,lo,hi)=>v>=lo&&v<=hi?1:v>=lo*100&&v<=hi*100?0.01:v>=lo*1000&&v<=hi*1000?0.001:0,k=by(h0,1.6,6.5)||by(t0,0.03,0.6)||(ex<=60?1:ex<=6000?0.01:0.001);
+    if(!(ex*k>=1&&ex*k<=120))return {err:'這個檔案的尺寸看不出單位，做不出平面圖'};
+    const out={walls:[],doors:[],windows:[],openings:[],floors:[],objects:[],sections:[],texts:[],lost:0},H0=by(h0,1.6,6.5)?h0*k:2.6;
+    for(const r of R){r.a=r.a.map(v=>v*k);r.b=r.b.map(v=>v*k);r.L=Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1]);r.u=r.L?[(r.b[0]-r.a[0])/r.L,(r.b[1]-r.a[1])/r.L]:[1,0];if(r.L<0.03)continue;
+      const T=Math.min(0.6,Math.max(0.05,(numOf(r.w,TK)||0)*k||0.12)),h=(numOf(r.w,HK)||0)*k,H=h>=1.6&&h<=6.5?h:H0,c=[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2],n=[-r.u[1],r.u[0]];for(const g of [-1,1])out.walls.push(slab([c[0]+n[0]*g*T/2,c[1]+n[1]*g*T/2],r.u,r.L,H,0,H/2,'wall'))}
+    /* 門窗：掛在哪一道牆、離起點多遠。全部都在 0～1 之間的是比例，不然是距離；給座標的就投影到最近的牆上 */
+    const E=[],PK=['position','offset','t','ratio','along','distance','distanceFromStart','center','location'],num=v=>v!=null&&typeof v!=='object'&&v!==''&&Number.isFinite(+v)?+v:null,add=(e,t,r)=>{if(!e||typeof e!=='object')return;e=all(e);const s=[e.type,e.kind,e.category,e.name].filter(q=>typeof q==='string').join(' ');E.push({e,r,t:t||(/door|門|门/i.test(s)?'door':/window|窗/i.test(s)?'window':'opening'),p:one(e,PK)})};
+    for(const [n,t] of [['doors','door'],['windows','window'],['openings',''],['holes','']]){for(const e of vals(o[n]).slice(0,500))add(e,t);for(const r of R)for(const e of vals(r.w[n]).slice(0,50))add(e,t,r)}
+    const nn=E.map(q=>num(q.p)).filter(v=>v!=null),ratio=nn.every(v=>v>=0&&v<=1);
+    for(const q of E){const {e,t}=q;let r=q.r,s=null;const id=one(e,['wallId','wallID','wall','hostWallId','hostId','parentIdentifier','parentId','line','lineId']),v=num(q.p),pt=v==null?p2(q.p||e):null;
+      if(!r&&id!=null)r=R.find(w=>w.w.id!=null&&String(w.w.id)===String(typeof id==='object'?id.id:id))||(o.walls&&!Array.isArray(o.walls)&&o.walls[id]?R.find(w=>w.w===o.walls[id]):null);
+      if(pt){const c=pt.map(z=>z*k);let bd=0.5;for(const w of r?[r]:R){const a=Math.min(w.L,Math.max(0,(c[0]-w.a[0])*w.u[0]+(c[1]-w.a[1])*w.u[1])),d=Math.hypot(w.a[0]+w.u[0]*a-c[0],w.a[1]+w.u[1]*a-c[1]);if(d<bd){bd=d;r=w;s=a}}}else if(r&&v!=null)s=ratio?v*r.L:v*k;
+      if(!r||s==null){out.lost++;continue}
+      const win=t==='window',W=(numOf(e,['width','w','length'])||0)*k,w=Math.min(r.L,W>=0.3&&W<=12?W:win?1.2:0.9),hh=(numOf(e,['height','h'])||0)*k,h=hh>=0.3&&hh<=6?hh:win?1.2:2.1,sl=numOf(e,['sillHeight','sill','elevation','altitude','bottom','heightFromFloor']),sill=t==='door'?0:sl!=null&&sl*k>=0&&sl*k<=3?sl*k:win?0.9:0;s=Math.min(r.L-w/2,Math.max(w/2,s));
+      out[t+'s'].push(slab([r.a[0]+r.u[0]*s,r.a[1]+r.u[1]*s],r.u,w,h,0,sill+h/2,t))}
+    /* 家具：角度全部在一圈以內又有小數的是弧度，不然是度 */
+    const O=['furniture','objects','items','fixtures','equipment'].flatMap(n=>vals(o[n]).slice(0,500)).filter(e=>e&&typeof e==='object').map(all),AK=['rotation','angle','rot','rotationY','heading','yaw'],an=O.map(e=>numOf(e,AK)).filter(v=>v!=null),rad=an.every(v=>Math.abs(v)<=6.3)&&an.some(v=>!Number.isInteger(v));
+    for(const e of O){const c=p2(one(e,['position','center','pos','location','origin'])||e);if(!c){out.lost++;continue}const z=num3(one(e,['size','dimensions']))||[numOf(e,['width','w']),numOf(e,['height','h']),numOf(e,['depth','d','length'])],m=z.map(v=>v>0?(v*k>=0.02&&v*k<=6?v*k:v>=0.02&&v<=6?v:0):0),g=(numOf(e,AK)||0)*(rad?1:Math.PI/180);
+      const kd=kindOf(...['category','type','kind','catalogId','name','label'].map(q=>e[q])),nm=[e.label,e.name,e.catalogId,e.type].map(q=>typeof q==='string'?q.replace(/[_-]+/g,' ').trim():'').find(q=>/[^\d\s]/.test(q)&&!/^[0-9a-f ]{16,}$|^(proxy|object|item|furniture|box|custom|other|unknown|default|model)\W*\d*$/i.test(q));
+      out.objects.push({...slab(c.map(v=>v*k),[Math.cos(g),Math.sin(g)],m[0],m[1],m[2],m[1]/2,'box'),kd,label:kd?'':nameOf(nm||'')})}
+    for(const q of ['rooms','spaces','zones'].flatMap(n=>vals(o[n]).slice(0,200))){if(!q||typeof q!=='object')continue;const nm=[q.name,q.label,q.type].find(v=>typeof v==='string'&&v.trim()),v=vals(one(q,['polygon','points','vertices','corners','outline','boundary'])).map(p2).filter(Boolean),c=p2(one(q,['center','centroid','labelPosition','position']))||(v.length>2?[0,1].map(i=>v.reduce((a,p)=>a+p[i],0)/v.length):null);
+      if(nm&&c)out.texts.push({p:c.map(z=>z*k),s:(RPL.get(low(nm))||[nm])[0]})}
+    return out}
+  /* 這個物件裡有幾面牆（場景檔、合併好的整體、單一房間、好幾個房間）。只算有位置和大小的 */
+  const isScene=o=>Array.isArray(o.meshes)&&o.meshes.some(m=>m&&m.material==='wall'),nW=o=>o&&Array.isArray(o.walls)?o.walls.slice(0,5000).filter(surf).length:0;
+  const nWalls=o=>isScene(o)?o.meshes.filter(m=>m&&m.material==='wall').length:nW(o.structure)||nW(o)||(Array.isArray(o.rooms)?o.rooms.slice(0,500).reduce((n,r)=>n+nW(r),0):0);
+  /* 找出牆的資料在哪裡。常包在別的東西裡面（{scan:{room:{…}}}、{floors:[{capturedRoom:{…}}]}）：一層一層找，用牆最多的那一份。
+     先找掃描的牆，沒有才找平面編輯檔的。回傳 {J, scene 是不是場景檔, flat 是不是平面編輯檔, n 總共找到幾份}，沒有就是 null */
+  const look=J=>hunt(J,nWalls,0)||hunt(J,o=>{const f=flatRead(o);return f?f.R.length:0},1);
+  function hunt(J,nWalls,flat){if(!J||typeof J!=='object')return null;if(!Array.isArray(J)&&nWalls(J)>2)return {J,scene:isScene(J),flat,n:1};
+    let best=null,bn=2,n=0;const Q=[[J,0]];
+    for(let i=0;i<Q.length&&i<20000;i++){const [o,d]=Q[i];if(i&&!Array.isArray(o)){const w=nWalls(o);if(w>2){n++;if(w>bn){bn=w;best=o}continue}}
+      if(d<7&&Q.length<40000)for(const v of Array.isArray(o)?o.slice(0,3000):Object.values(o))if(v&&typeof v==='object'&&!(Array.isArray(v)&&typeof v[0]!=='object'))Q.push([v,d+1])}
+    return best&&{J:best,scene:isScene(best),flat,n}}
+  /* ZIP 裡先看哪一個 JSON：名字像掃描資料的先看，清單、照片、相機參數最後。同一種名字超過 12 份的是相機的每一格，只留一份（全部打開要讀很久）。
+     g＝同一種名字的代號：不同樓層的檔名只差一個數字 */
+  const LATE=/meta|manifest|index|info|setting|config|frame|camera|pose|image|photo|depth|anchor|hash|sha|checksum|note|cost|schedule|version|package/i;
+  function jsonOrder(es){const G=new Map();
+    for(const e of es){if(!/\.json$/i.test(e.name)||!(e.us>=20&&e.us<=50e6))continue;const b=e.name.split('/').pop(),g=e.name.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/ig,'#').replace(/\d+/g,'#');
+      const sc=/^scan\.json$/i.test(b)?0:LATE.test(b)||/(^|\/)(frames?|images?|photos?|depth|poses?|cameras?)\//i.test(e.name)?8:/room|structure|captur/i.test(b)?1:/scene/i.test(b)?(/edit/i.test(b)?2:3):/plan|floor|model|project|building/i.test(b)?4:5;
+      let l=G.get(g);if(!l)G.set(g,l={mx:0,L:[]});l.mx=Math.max(l.mx,e.us);l.L.push({...e,g,sc})}
+    return [...G.values()].flatMap(l=>(l.L.length>12?l.L.slice(0,1):l.L).map(e=>({...e,mx:l.mx}))).sort((a,b)=>a.sc-b.sc||b.mx-a.mx||(a.g<b.g?-1:a.g>b.g?1:a.name.localeCompare(b.name,undefined,{numeric:true})))}
+  /* 開頭幾百個字就看得出來的「不是平面資料」：回傳它是什麼，空字串＝可能是，往下讀 */
+  function notScan(h,name){const s=String(h),n=String(name||'');
+    if(/^%PDF/.test(s))return 'PDF';if(/^\x89PNG|^\xff\xd8\xff|^GIF8|^RIFF[\s\S]{4}WEBP|^[\s\S]{4}ftyp/.test(s))return '圖片';if(/<svg[\s>]/i.test(s)||/\.svg$/i.test(n))return 'SVG 向量圖';
+    if(/<COLLADA|^glTF|^PXR-USDC|^#usda|^solid\s|^ply\s/i.test(s)||/\.(obj|glb|gltf|stl|ply|dae|usdc|fbx|skp|3dm)$/i.test(n))return '3D 模型';if(/<(!doctype|html)/i.test(s))return '網頁';if(/\.(csv|tsv|xlsx?)$/i.test(n))return '表格';return ''}
+  /* 讀不懂的 JSON 裡有什麼：最外面兩層的名稱，畫面上列出來，使用者截圖回報就知道要補哪一種 */
+  function outline(J){const f=(v,d)=>Array.isArray(v)?`[${v.length}]${d&&v[0]&&typeof v[0]==='object'&&!Array.isArray(v[0])?f(v[0],d):''}`:v&&typeof v==='object'?(d?'{'+Object.keys(v).slice(0,14).map(k=>k.slice(0,24)+f(v[k],d-1)).join('、')+(Object.keys(v).length>14?'…':'')+'}':'{…}'):'';return f(J,3).slice(0,600)}
   /* 掃描結果可能是：Lagarsoft 的 {rooms,structure}（structure 是合併好的整體）、Apple 的單一 CapturedRoom／CapturedStructure */
-  function rpPick(J){if(!J||typeof J!=='object')return {err:'讀不懂這個檔案：不是光達掃描的房間資料'};
+  const rpPick=J=>{const q=look(J),r=rpOne(q?q.J:J);if(!q)return r.err?r:{err:nWalls(J)?'掃描裡的牆太少（不到 3 面），請重新掃描整個房間':'這個檔案裡的牆沒有位置和大小，做不出平面圖'};
+    if(!r.err&&q.n>1)r.note=(r.note?r.note+'；':'')+`這個檔案裡有 ${q.n} 份掃描（可能是不同樓層），只用了牆最多的那一份`;return r};
+  function rpOne(J){if(!J||typeof J!=='object')return {err:'讀不懂這個檔案：不是光達掃描的房間資料'};
     if(J.schema==='openplan3d-render-scene'||(Array.isArray(J.meshes)&&!J.walls&&!J.rooms)){const S=fromScene(J);return S.err?S:{S,note:'',scene:true}}
+    if(!nWalls(J)&&flatRead(J)){const S=fromFlat(J);return S.err?S:{S,note:'這是平面編輯檔，單位是用牆高推算的：請核對外框尺寸'+(S.lost?`；有 ${S.lost} 件門窗或家具看不出位置，沒有帶進來`:''),scene:true}}
     if(J.structure&&Array.isArray(J.structure.walls)&&J.structure.walls.length)return {S:J.structure,note:''};
     if(Array.isArray(J.walls))return {S:J,note:''};
     if(Array.isArray(J.rooms)&&J.rooms.length){
@@ -1652,8 +1777,12 @@ const CADIN=(()=>{
         if(i>=0)keep[i]={R,B};else keep.push({R,B})}
       if(!keep.length)return {err:'這個檔案裡沒有牆的資料'};const S={};for(const k of ['walls','doors','windows','openings','floors','objects','sections'])S[k]=keep.flatMap(x=>Array.isArray(x.R[k])?x.R[k]:[]);
       return {S,note:keep.length<J.rooms.length?`有 ${J.rooms.length-keep.length} 次重複掃描同一個空間，只用最後一次`:''}}
-    return {err:'讀不懂這個檔案：找不到牆（walls）的資料'}}
-  function fromRP(J,opt){opt=opt||{};const pk=rpPick(J);if(pk.err)return pk;const S=pk.S,A=k=>Array.isArray(S[k])?S[k]:[];
+    return {err:'這個檔案裡沒有掃描的牆，做不出平面圖'}}
+  /* 場景檔的設備只有方塊、沒有種類。同一包裡有原始掃描的話，用長寬高（差 1.5 公分以內、一件對一件）對回去，方塊就有名稱了 */
+  function named(S,raw){const q=look(raw);if(!q||q.scene)return;const R=rpOne(q.J).S,dim=o=>{const s=surf(o);return s&&[Math.max(s.w,s.d),Math.min(s.w,s.d),s.h]},L=(R&&Array.isArray(R.objects)?R.objects:[]).slice(0,500).map(o=>({o,d:dim(o)})).filter(x=>x.d),pr=[];
+    S.objects.forEach((o,i)=>{const d=dim(o);if(d)L.forEach((x,j)=>{const e=Math.max(...d.map((v,k)=>Math.abs(v-x.d[k])));if(e<=0.015)pr.push([e,i,j])})});
+    const a=new Set(),b=new Set();for(const [,i,j] of pr.sort((x,y)=>x[0]-y[0])){if(a.has(i)||b.has(j))continue;a.add(i);b.add(j);S.objects[i]={...S.objects[i],kd:null,category:L[j].o.category}}}
+  function fromRP(J,opt){opt=opt||{};const pk=rpPick(J);if(pk.err)return pk;const S=pk.S,A=k=>Array.isArray(S[k])?S[k]:[];if(pk.scene&&opt.raw)named(S,opt.raw);
     const W=A('walls').map(surf).filter(s=>s&&s.w>0.05);if(W.length<3)return {err:'掃描裡的牆太少（不到 3 面），請重新掃描整個房間'};
     const ops=[];for(const k of ['doors','windows','openings'])for(const o of A(k)){const s=surf(o);if(s&&s.w>0.05)ops.push({...s,k:k==='doors'?'door':k==='windows'?'window':'opening'})}
     /* 每個門窗掛到所屬的牆：有 parentIdentifier 用它，否則找中心點最靠近的牆 */
@@ -1667,11 +1796,12 @@ const CADIN=(()=>{
       let t0=-w.w/2;const seg=[];for(const [c0,c1] of cut){if(c0>t0)seg.push([t0,c0]);t0=Math.max(t0,c1)}if(w.w/2>t0)seg.push([t0,w.w/2]);
       for(const [s0,s1] of seg)if(s1-s0>0.01)ents.push({T:'L',L:'WALL',a:P([w.c[0]+w.u[0]*s0,w.c[1]+w.u[1]*s0]),b:P([w.c[0]+w.u[0]*s1,w.c[1]+w.u[1]*s1])})}
     for(const o of ops){if(o.k==='opening')continue;const [a,b]=ends(o);ents.push({T:'L',L:o.k==='door'?'DOOR':'WINDOW',a:P(a),b:P(b)})}
-    for(const f of A('floors')){const s=surf(f),pc=f&&f.polygonCorners;if(!s||!Array.isArray(pc)||pc.length<3)continue;const T=f.transform.map(Number);
+    for(const f of A('floors')){const s=surf(f),pc=f&&f.polygonCorners;if(!s||!Array.isArray(pc)||pc.length<3)continue;const T=s.T;
       const v=pc.map(num3).filter(Boolean).map(([x,y,z])=>P([T[0]*x+T[4]*y+T[8]*z+T[12],T[2]*x+T[6]*y+T[10]*z+T[14]]));if(v.length>=3)ents.push({T:'P',L:'FLOOR',v,cl:1})}
-    for(const sc of A('sections')){const c=num3(sc&&sc.center),L=RPL[sc&&sc.label];if(c&&L)ents.push({T:'X',L:'ROOM',p:P([c[0],c[2]]),s:L[0],h:0.2})}
+    for(const sc of A('sections')){const c=num3(sc&&sc.center),L=RPL.get(cat({category:sc&&sc.label}));if(c&&L)ents.push({T:'X',L:'ROOM',p:P([c[0],c[2]]),s:L[0],h:0.2})}
+    for(const t of A('texts'))ents.push({T:'X',L:'ROOM',p:P(t.p),s:t.s,h:0.2});
     /* 場景檔的地板是同一次掃描切成好幾塊（例如主空間＋小儲藏室），外接框互相包住不代表重複掃描 */
-    const r=toPlan({ents,blocks:{},units:6,skip:{},cut:false},{ext:opt.ext,RH:opt.RH,nodup:!!pk.scene});if(r.err)return r;
+    const r=toPlan({ents,blocks:{},units:6,skip:{},cut:false},{ext:opt.ext,RH:opt.RH,nodup:!!pk.scene,scan:1});if(r.err)return {err:`掃描到 ${W.length} 面牆，但是湊不出平面：請沿著牆再掃一圈，或用下面的「繞一圈丈量」`};
     const plan=r.plan,map=r.map,M=q=>map(P(q));if(pk.note)r.warn.push(pk.note);
     /* 牆高＝天花板高度（取中位數）；地板高度用來算窗台 */
     const hs=W.map(w=>w.h).sort((a,b)=>a-b),RH=Math.round(hs[hs.length>>1]*1000);if(RH>=1800&&RH<=6000)plan.RH=RH;
@@ -1681,18 +1811,9 @@ const CADIN=(()=>{
       for(const q of plan.openings){if(used.has(q)||FLOOR.isDoor(q.k)!==(o.k==='door'))continue;const Wl=FLOOR.wallById(plan,q.wall);if(!Wl)continue;const L=FLOOR.wlen(Wl)||1,x=Wl.x1+(Wl.x2-Wl.x1)/L*q.s,y=Wl.y1+(Wl.y2-Wl.y1)/L*q.s,d=Math.hypot(x-c[0],y-c[1]);if(d<bd){bd=d;best=q}}
       if(!best)continue;used.add(best);best.h=Math.round(Math.min(6000,Math.max(300,o.h*1000)));
       if(o.k==='window'){const sill=Math.round(Math.max(0,(o.y-o.h/2-fl)*1000));best.sill=Math.min(3000,sill);if(sill<150&&o.h>=1.8){best.k='fwin';best.sill=0}}else best.sill=0}
-    /* 設備：馬桶、洗手台、浴缸、床、沙發…照掃到的位置與大小擺；背面朝最近的牆（家具庫的方向慣例：背面朝上＝北） */
-    const fr=[['N',plan.ext,1],['S',plan.FD-plan.ext,1],['W',plan.ext,0],['E',plan.FW-plan.ext,0]];let nob=0,skipO=0;
-    for(const ob of A('objects')){const s=surf(ob),c0=cat(ob),kind=RPO[c0];if(!s||!kind){skipO++;continue}
-      const c=M(s.c),ux=M([s.c[0]+s.u[0],s.c[1]+s.u[1]]),ang=Math.atan2(ux[1]-c[1],ux[0]-c[0]);
-      let best=null;for(const [sd,v,hz] of fr){const d=Math.abs((hz?c[1]:c[0])-v);if(!best||d<best.d)best={sd,d}}
-      for(const w of plan.walls){if(w.virt)continue;const hz=Math.abs(w.y2-w.y1)<1,lo=hz?Math.min(w.x1,w.x2):Math.min(w.y1,w.y2),hi=hz?Math.max(w.x1,w.x2):Math.max(w.y1,w.y2),along=hz?c[0]:c[1];if(along<lo||along>hi)continue;
-        const cc=hz?w.y1:w.x1,d=Math.abs((hz?c[1]:c[0])-cc)-(w.t||120)/2;if(d<best.d)best={sd:hz?(c[1]>cc?'N':'S'):(c[0]>cc?'W':'E'),d}}
-      const r0={N:0,E:90,S:180,W:270}[best.sd],wallHz=best.sd==='N'||best.sd==='S',xAlong=Math.abs(Math.cos(ang))>=Math.abs(Math.sin(ang))===wallHz;
-      const wid=Math.round((xAlong?s.w:s.d)*1000),dep=Math.round((xAlong?s.d:s.w)*1000);
-      let k=kind;if(k==='bed')k=wid>=1750?'bedQ':wid>=1300?'bedD':'bedS';if(k==='sofa')k=Math.max(wid,dep)>=1600?'sofa3':'sofa1';if(k==='store')k=s.h>=1.4?'ward':'tvcab';
-      const o={id:oid(),k,x:Math.round(Math.min(plan.FW,Math.max(0,c[0]))),y:Math.round(Math.min(plan.FD,Math.max(0,c[1]))),r:r0};
-      if(wid>=100&&wid<=6000)o.w=wid;if(dep>=100&&dep<=6000)o.d=dep;const hh=Math.round(s.h*1000);if(hh>=50&&hh<=4000)o.h=hh;plan.objs.push(o);nob++}
+    /* 設備：馬桶、洗手台、浴缸、床、沙發…照掃到的位置與大小擺 */
+    let nob=0,skipO=0;for(const ob of A('objects')){const s=surf(ob),c0=cat(ob);if(!s||!ob.kd&&!RPO.has(c0)){skipO++;continue}
+      const c=M(s.c),ux=M([s.c[0]+s.u[0],s.c[1]+s.u[1]]);setObj(plan,{x:c[0],y:c[1],ang:Math.atan2(ux[1]-c[1],ux[0]-c[0]),w:s.w*1000,d:s.d*1000,h:s.h*1000,...(ob.kd||{c0}),label:ob.label});nob++}
     if(skipO)r.warn.push(`有 ${skipO} 件設備這裡沒有對應的圖塊（例如樓梯、壁爐），已略過`);
     if(A('walls').some(w=>w&&w.curve))r.warn.push('有弧形牆：已用直線代替');
     Object.assign(r.info,{src:'roomplan',unit:'公尺',ua:'header',rot:r.info.rot,objs:nob,RH:plan.RH});return r}
@@ -1709,9 +1830,9 @@ const CADIN=(()=>{
         const S=nums(sc||'');if(S.length!==3||!S.every(Number.isFinite))continue;const o={category:{[key]:{}},dimensions:S,transform:T};
         if(key==='wall')out.walls.push(o);else if(key==='door')out.doors.push(o);else if(key==='window')out.windows.push(o);else if(key==='opening')out.openings.push(o);else out.objects.push(o);n++}
       /* 房間類型：Section_grp 底下的 Xform 名稱（bathroom0、bedroom1…）＋位置 */
-      for(const m of s.matchAll(/def Xform "([A-Za-z]+?)\d*"\s*\(\s*kind = "assembly"\s*\)\s*\{\s*matrix4d xformOp:transform = \(([^\n]*)\)\s*\n/g)){const T=nums(m[2]);if(RPL[m[1]]&&T.length===16)out.sections.push({label:m[1],center:[T[12],T[13],T[14]]})}}
+      for(const m of s.matchAll(/def Xform "([A-Za-z]+?)\d*"\s*\(\s*kind = "assembly"\s*\)\s*\{\s*matrix4d xformOp:transform = \(([^\n]*)\)\s*\n/g)){const T=nums(m[2]);if(RPL.has(low(m[1]))&&T.length===16)out.sections.push({label:m[1],center:[T[12],T[13],T[14]]})}}
     return n?out:{err:'這個 USDZ 讀不出牆和門窗：如果是 Apple 原生的二進位 USDZ，請改匯出 ZIP（含 scan.json）或 DXF'}}
-  return {parse,parser,toPlan,roleOf,typeOf,fromRP,fromUSDA,fromScene}})();
+  return {parse,parser,toPlan,roleOf,typeOf,fromRP,fromUSDA,fromScene,look,jsonOrder,notScan,outline}})();
 
 /* ---------- 無線電固定臺（APX-6500 檢測模組）：設備資料清洗、編號、單位、分組、搜尋、匯入合併 ----------
  * 資料逐筆存在 kv 的 radio: 開頭 key：不另開 Store、不升 DB 版本，舊版 App 照常開庫、要退版也安全（docs/radio-plan.md 第 5、6 節）。
@@ -3161,7 +3282,7 @@ function drawObj(d,o,t,fs,k,hit){
     case 'pod':Rr(-hw,-hd,hw,hd,'FRAME','glass',1.4);Rr(-hw+70,-hd+70,hw-70,hd-70,'GRID',null);break;
     case 'steps':Rr(-hw,-hd,hw,hd);for(let i=1;i<3;i++)Ln(-hw,-hd+dd*i/3,hw,-hd+dd*i/3,'GRID');break;
     case 'screen':Rr(-hw,-hd,hw,hd,'TEXT','ink');break;
-    case 'box':Rr(-hw,-hd,hw,hd,'SASH','white');Ln(-hw,-hd,hw,hd,'GRID');Ln(hw,-hd,-hw,hd,'GRID');break;
+    case 'box':Rr(-hw,-hd,hw,hd,'SASH','white');/* 掃到的方塊有名稱就寫名稱；沒有的只畫叉，不寫「掃描到的物件」這種看了也不知道是什麼的字 */if(o.k!=='scanobj'||!o.label){Ln(-hw,-hd,hw,hd,'GRID');Ln(hw,-hd,-hw,hd,'GRID')}label=o.k!=='scanobj'||!!o.label;break;
     case 'cab':Rr(-hw,-hd,hw,hd,'SASH','white');Ln(-hw,hd*0.6,hw,hd*0.6,'GRID');break;
     case 'sofa':Rr(-hw,-hd,hw,hd);Rr(-hw,-hd,hw,-hd+dd*0.25);Rr(-hw,-hd,-hw+w*0.08,hd);Rr(hw-w*0.08,-hd,hw,hd);break;
     case 'bed':{Rr(-hw,-hd,hw,hd,'SASH','white');Rr(-hw,-hd,hw,-hd+60,'TEXT','ink');const n=w>1300?2:1,pw=(w-200-(n-1)*100)/n;
@@ -3203,7 +3324,7 @@ function drawObj(d,o,t,fs,k,hit){
     case 'sdoor':Rr(-hw,0,hw,t,'WALL','white',0.3);Rr(-hw,t*0.15,hw*0.08,t*0.45,'SASH','sash');Rr(-hw*0.08,t*0.55,hw,t*0.85,'SASH','sash');label=false;break;
     case 'win':Rr(-hw,0,hw,t,'WALL','white',0.6);Ln(-hw,t*0.35,hw,t*0.35,'GLASS',1);Ln(-hw,t*0.65,hw,t*0.65,'GLASS',1);label=false;break;
     default:if(OBJ_SHAPE[s])OBJ_SHAPE[s]({Rr,Ln,Cc,tag,hw,hd,sym},o);else Rr(-hw,-hd,hw,hd)}
-  if(label){const n=shortName(o.label||c.n),sz=Math.min(fs,w*0.85/Math.max(2,n.length),dd*0.42);
+  if(label){const n=String(o.label||'').replace(/（.*?）/g,'').trim()||shortName(c.n),sz=Math.min(fs,w*0.85/Math.max(2,n.length),dd*0.42);
     if(sz>fs*0.38)d.text(o.x,o.y+sz*0.35,n,sz,'NOTE')}
   if(hit){const m=Math.max(sym*2.4,0),hx=Math.max(hw,m),hy=Math.max(hd,m),y0=s.startsWith('door')||s==='sdoor'||s==='win'?-Math.min(w,1000)*0.6:-hy,y1=s.startsWith('door')||s==='sdoor'||s==='win'?t:hy;
     d.poly([P(-hx,y0),P(hx,y0),P(hx,y1),P(-hx,y1)],'HIT',null,true,1,'o:'+o.id)}
@@ -3285,7 +3406,7 @@ function bFloor(it,opt){opt=opt||{};const p=it.p,b=FLOOR.bounds(p),k=Math.max(b.
   for(const reg of R.regs){const l=reg.labels[0],f='r_'+((FLOOR.RT[l?l.type:'other']||FLOOR.RT.other).f),vd=FLOOR.isVoidReg(reg);
     for(const [x0,y0,x1,y1] of mergeRects(reg.rects)){d.rect(x0,y0,x1-x0,y1-y0,'FGAP',f,0);if(vd&&!opt.fast)hatch(d,x0,y0,x1,y1,Math.max(250,k*0.03),'FVOID')}}
   const rd=[];
-  if(opt.furn!==false){const objs=[...(p.objs||[])].sort((a,c)=>(objCat(a).top?1:0)-(objCat(c).top?1:0));for(const o of objs){const c=objCat(o);if(c.c==='門窗開口')continue;if(opt.big&&(c.c==='無線電'||BIGK.has(o.k))){rd.push(o);continue}drawObj(furnDw(d,furnLayer(c)),o,0,fs*0.8,k,false)}}
+  if(opt.furn!==false){const objs=[...(p.objs||[])].sort((a,c)=>(objCat(a).top?1:0)-(objCat(c).top?1:0));for(const o of objs){const c=objCat(o);if(c.c==='門窗開口')continue;if(opt.big&&(c.c==='無線電'||BIGK.has(o.k))){rd.push(o);continue}drawObj(furnDw(d,furnLayer(c)),o,0,fs*(opt.big?1.4:0.8),k,false)}}
   const pcs=FLOOR.wallPieces(p).filter(q=>q.full).sort((a,c)=>a.ext-c.ext);
   for(const q of pcs){d.rect(q.x0,q.y0,q.x1-q.x0,q.y1-q.y0,q.ext?'FWALL':'FWALLI',q.ext?'fwall':'fwallI',0.6);if(q.ext&&opt.hatch!==false&&!opt.fast)hatch(d,q.x0,q.y0,q.x1,q.y1,Math.max(90,b.e*0.6))}
   for(const w of (p.walls||[]).filter(w=>w.virt))d.line(w.x1,w.y1,w.x2,w.y2,'FVIRT',1.2);
@@ -3649,7 +3770,7 @@ const getP=(o,k)=>k.split('.').reduce((a,b)=>a[b],o);
 /* 平面圖項目建了但什麼都還沒畫（點進去又退出來）＝還沒有平面圖，仍顯示「先建立房間」 */
 /* 刪掉平面圖之後：做過「另一個版本」的話，畫面會換成那一張，不講會以為沒刪掉 */
 const planGone=sp=>toast(planReady(svPlanOf(sp))?'已刪除。這臺還有另一個版本，現在顯示的是它':'平面圖已刪除，可以重新匯入或建立');
-const planReady=fi=>!!fi&&['walls','openings','labels','objs','routes'].some(k=>(fi.p[k]||[]).length);
+const planReady=fi=>!!fi&&(fHas(fi.p)||+fi.p.FW!==TYPES.floor.d.FW||+fi.p.FD!==TYPES.floor.d.FD);
 let svOwn='';/* 正在「自己打」的欄位（設備 id＋欄位） */
 /* 游標移進去，並選取原本的文字：直接打就換掉，想改幾個字就再點一下 */
 const ownEdit=el=>{if(el){el.focus();el.select()}};
@@ -3705,15 +3826,15 @@ function stSurveyHTML(x,sp){const rest=stPh(sp,''),U=stUI[x.kind];
     <button class="b primary" data-act="stTab" data-v="${nextTab(x,'sv')}" style="margin:14px 0 10px">${U.next}</button>
     <button class="b" data-act="stReport" style="margin-bottom:10px">📄 匯出${U.rep}（Word／PDF）</button>
     <details class="panel" data-sec="svtip:${x.id}"${isOpen('svtip:'+x.id,false)?' open':''}><summary>規劃重點（設計建議）</summary><div class="pad" style="border-top:1px solid var(--line)">${U.tips(x)}</div></details>`}
-function stPlanHTML(x,sp){const fi=svPlanOf(sp),U=stUI[x.kind],FMT='掃描檔可以是 ZIP、USDZ、DXF，或 OpenPlan3D 的 scene.json';
-  const imp=t=>`<label class="b" for="stScanIn" style="cursor:pointer">📂 ${t}</label><input type="file" id="stScanIn" class="vh">`;
+function stPlanHTML(x,sp){const fi=svPlanOf(sp),U=stUI[x.kind];
+  const imp=t=>`<label class="b" for="stScanIn" style="cursor:pointer">📂 ${t}</label><input type="file" id="stScanIn" class="vh" data-scan>`;
   if(!planReady(fi))return `<div class="panel pad stack"><b>先建立房間</b><p class="note" style="margin:0">量房間的長和寬（室內牆到牆）就能開始，之後都可以再改。</p>
       <div class="two"><label class="fld"><span>寬（左右）</span><div class="suf"><input id="stW" inputmode="decimal" autocomplete="off"><i>${unit}</i></div></label><label class="fld"><span>深（前後）</span><div class="suf"><input id="stD" inputmode="decimal" autocomplete="off"><i>${unit}</i></div></label></div>
       <button class="b primary" data-act="stRect">建立平面圖</button></div>
     <h2>其他方式</h2>
     <div class="stack">${imp('匯入光達掃描檔')}
       <button class="b" data-act="svPlan">📏 房間不是長方形：繞一圈丈量</button></div>
-    <p class="note">${FMT}。</p>`;
+    <p class="note">${DXF_HOW}</p>`;
   const rs=fi.p.routes||[],bm=ROUTE.bom(rs),N=U.need(x),dv=[...new Set((fi.p.objs||[]).map(o=>o.k).filter(k=>N.includes(k)))].length;
   return `<button class="stplan" data-act="svPlan" aria-label="打開平面圖">${toSVG(bFloor({p:fi.p},{th:'dark',dims:false,grid:false,hatch:false,big:true}),0,0,TH_DARK)}</button>
     <p class="note">${esc((FLOOR.summary(fi.p).tot/3.3058).toFixed(1))} 坪・設備 ${dv}／${N.length}・${rtCount(rs)}</p>
@@ -3722,7 +3843,7 @@ function stPlanHTML(x,sp){const fi=svPlanOf(sp),U=stUI[x.kind],FMT='掃描檔可
       <button class="b" data-act="stReport">📄 匯出${U.rep}（Word／PDF）</button>
       <button class="b" data-act="svProj">匯出施工圖、CAD、報價</button>
       <div class="two">${imp('匯入掃描檔')}<button class="b danger" data-act="stPlanDel">🗑 刪除平面圖</button></div></div>
-    <p class="note">匯入會先給你看預覽，按確定才換掉這張圖。${FMT}。</p>
+    <p class="note">匯入會先給您看預覽，按確定才換掉這張圖。${DXF_HOW}</p>
     ${bm.length?`<div class="panel pad" style="margin-top:10px"><b>配線材料（含一成餘裕）</b><div class="tbl"><table style="min-width:0"><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small style="color:var(--muted)">${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:6px 0 0">${bomNote(rs)}</p></div>`:''}`}
 /* 資料頁共用的欄位（每一種設備都一樣）：T 文字、N 數字、Dt 日期、Sel 下拉；unit＝選單位（清單裡有就用選的，第一次還沒有任何單位、或選「自己打」才出現三個格子） */
 function stForm(x){
@@ -4281,7 +4402,7 @@ function fChkHTML(it){const w=FLOOR.check(it.p).warn;return w.length?`<ul class=
 function fBarHTML(it){const t=view.ftool||'sel',p=it.p;
   if(t==='dev'){const D=svDevs(),k=svDevOf(p),left=D.filter(d=>!svPlaced(p,d)).length;
     return `<div><select data-fdev aria-label="要放哪個設備">${D.map(d=>`<option value="${d}" ${d===k?'selected':''}>${svPlaced(p,d)?'✓ ':''}${esc(ROOM.byK[d].n)}</option>`).join('')}</select></div><div><span>👆 ${svPlaced(p,k)?'放過了，再點會多一個':`點圖上放（剩 ${left} 個）`}</span><button data-act="fDevDone">結束</button></div>`}
-  if(!isRtTool(t))return `<span>${esc(isSvItem()&&t==='sel'?'點設備或線，就能移動、轉向、刪除。拖空白處移動畫面，兩指縮放。':FHINT[t]||'')}</span>`;
+  if(!isRtTool(t))return `<span>${esc(isSvItem()&&t==='sel'?(svDevs().some(d=>svPlaced(p,d))?'點設備或線，就能移動、轉向、刪除。拖空白處移動畫面，兩指縮放。':'按「放設備」開始擺。點圖上的東西可以移動、改名稱、刪除；兩指縮放。'):FHINT[t]||'')}</span>`;
   const du=t==='duct',k=rtKindOf(),G=du?ROUTE.D:ROUTE.K,r=view.fdraw&&(p.routes||[]).find(x=>x.id===view.fdraw),sp=ductSpec[k]||(du?ROUTE.D[k].def:''),dn=!r&&view.fsel&&view.fsel.k==='rt'&&(p.routes||[]).find(x=>x.id===view.fsel.id);
   return `<div><select data-fbk aria-label="${du?'線槽或 PVC 管':'線路種類'}">${Object.entries(G).map(([v,o])=>`<option value="${v}" ${k===v?'selected':''}>${(p.routes||[]).some(x=>x.k===v&&x!==r)?'✓ ':''}${esc(o.n)}</option>`).join('')}</select>${du&&!r?`<select data-fds aria-label="規格" style="flex:.7">${[...new Set([...ROUTE.D[k].sizes,sp])].map(v=>`<option ${v===sp?'selected':''}>${esc(v)}</option>`).join('')}</select>`:''}</div>
     <div>${r?`<span>${r.pts.length<2?'👆 點下一個轉彎處':`已點 ${r.pts.length} 點・${ROUTE.len(r).plan} m`}</span><button data-act="fAct" data-v="rtBack">↩ 退一點</button><button class="go" data-act="fAct" data-v="rtDone" ${r.pts.length<2?'disabled':''}>✓ 完成</button>`
@@ -4407,69 +4528,110 @@ async function dxfRead(f){
   if(dec&&!P.stop())P.feed(dec.decode());return P.end()}
 /* 轉換出錯要顯示在結果區，不能變成沒人接的例外（畫面會停在「讀取中」） */
 /* ZIP／USDZ：只讀檔尾的目錄和需要的那一個檔（掃描 App 的 ZIP 可能附很大的模型與貼圖，整包讀進記憶體 iPhone 會當） */
-async function zipDir(f){const n=Math.min(f.size,65557),t=new DataView(await f.slice(f.size-n).arrayBuffer());/* guardrails: ignore（只讀檔尾最多 64 KB 的目錄區） */
+async function zipDir(f){const n=Math.min(f.size,65577),t=new DataView(await f.slice(f.size-n).arrayBuffer());/* guardrails: ignore（只讀檔尾最多 64 KB 的目錄區） */
   let e=-1;for(let i=n-22;i>=0;i--)if(t.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw new Error('ZIP 檔不完整');
-  const cnt=t.getUint16(e+10,true),size=t.getUint32(e+12,true),off=t.getUint32(e+16,true);if(off===0xFFFFFFFF||size>8e6||off+size>f.size)throw new Error('ZIP 太大或格式不支援');
-  const cd=new DataView(await f.slice(off,off+size).arrayBuffer()),td=new TextDecoder(),out=[];/* guardrails: ignore（只讀中央目錄，上限 8 MB） */
-  for(let q=0,i=0;i<cnt&&q+46<=cd.byteLength;i++){if(cd.getUint32(q,true)!==0x02014b50)break;const nl=cd.getUint16(q+28,true);
-    out.push({name:td.decode(new Uint8Array(cd.buffer,cd.byteOffset+q+46,Math.min(nl,cd.byteLength-q-46))),m:cd.getUint16(q+10,true),cs:cd.getUint32(q+20,true),us:cd.getUint32(q+24,true),lo:cd.getUint32(q+42,true)});
-    q+=46+nl+cd.getUint16(q+30,true)+cd.getUint16(q+32,true)}
+  let cnt=t.getUint16(e+10,true),size=t.getUint32(e+12,true),off=t.getUint32(e+16,true);const u8=(v,q)=>Number(v.getBigUint64(q,true)),M=0xFFFFFFFF;
+  /* ZIP64：檔案很大、很多，或是邊寫邊壓的 App 會用；真正的數字在前面另一筆 */
+  if(e>=20&&t.getUint32(e-20,true)===0x07064b50){const p=u8(t,e-12),z=new DataView(await f.slice(p,p+56).arrayBuffer());/* guardrails: ignore（只讀 56 bytes） */
+    if(z.byteLength===56&&z.getUint32(0,true)===0x06064b50){cnt=u8(z,32);size=u8(z,40);off=u8(z,48)}}
+  if(size>16e6||off+size>f.size)throw new Error('ZIP 太大或格式不支援');
+  const cd=new DataView(await f.slice(off,off+size).arrayBuffer()),td=new TextDecoder(),out=[];/* guardrails: ignore（只讀中央目錄，上限 16 MB） */
+  for(let q=0,i=0;i<cnt&&q+46<=cd.byteLength;i++){if(cd.getUint32(q,true)!==0x02014b50)break;const nl=cd.getUint16(q+28,true),xl=cd.getUint16(q+30,true);
+    const o={name:td.decode(new Uint8Array(cd.buffer,cd.byteOffset+q+46,Math.min(nl,cd.byteLength-q-46))),m:cd.getUint16(q+10,true),cs:cd.getUint32(q+20,true),us:cd.getUint32(q+24,true),lo:cd.getUint32(q+42,true)};
+    /* ZIP64 的大小和位置寫在附加欄位（代號 1），只有放不下的那幾個，順序固定 */
+    if(o.us===M||o.cs===M||o.lo===M)for(let x=q+46+nl,E=Math.min(x+xl,cd.byteLength);x+4<=E;){const id=cd.getUint16(x,true),z=x+4+cd.getUint16(x+2,true);
+        if(id===1){let y=x+4;for(const k of ['us','cs','lo'])if(o[k]===M&&y+8<=Math.min(z,E)){o[k]=u8(cd,y);y+=8}break}x=z}
+    out.push(o);q+=46+nl+xl+cd.getUint16(q+32,true)}
   return out}
 async function zipGet(f,e){const h=new DataView(await f.slice(e.lo,e.lo+30).arrayBuffer());/* guardrails: ignore（只讀 30 bytes 檔頭） */if(h.getUint32(0,true)!==0x04034b50)throw new Error('ZIP 內容損壞');
   const st=e.lo+30+h.getUint16(26,true)+h.getUint16(28,true),b=f.slice(st,st+e.cs);if(e.m===0)return b;
   if(e.m===8){if(typeof DecompressionStream!=='function')throw new Error('這個瀏覽器不能解壓縮 ZIP，請更新 iOS，或改選 USDZ／DXF');return new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob()}
   throw new Error('ZIP 的壓縮方式不支援')}
-/* 掃描 App 的 ZIP：優先用 RoomPlan 的 scan.json（合併好的整體，最準），其次 USDZ，再其次 DXF */
-async function zipScan(f,dep){const es=await zipDir(f),by=re=>es.find(e=>re.test(e.name)&&!/(^|\/)(__MACOSX|\.)/.test(e.name));
-  const js=by(/(^|\/)scan\.json$/i)||es.find(e=>/\.json$/i.test(e.name)&&!/meta\.json$/i.test(e.name)&&!/(^|\/)(__MACOSX|\.)/.test(e.name));
-  if(js&&js.us<50e6){const r=rpRead(await (await zipGet(f,js)).text(),'scan.json');if(!r.err)return r}
+/* 掃描 App 的 ZIP：裡面還有清單、照片、相機的每一格，要的那一份可能在任何資料夾、叫任何名字。
+ * v31 以前只看第一個 JSON，清單排在前面的 ZIP 就說讀不懂。現在一份一份打開看，真的有牆才用（一次只開一份，看完就放掉）。
+ * 場景檔（使用者在 App 裡改過的平面）和原始掃描都有的話：平面用場景檔，設備的名稱從原始掃描對回來。
+ * want＝指定要用哪一份（好幾層樓時換另一份） */
+async function zipScan(f,dep,want){const es=(await zipDir(f)).filter(e=>!/\/$|(^|\/)(__MACOSX|\.)/.test(e.name)),by=re=>es.find(e=>re.test(e.name)),L=CADIN.jsonOrder(es);
+  let sc=null,rm=null,fl=null,er='',n=0,sz=0;const bad=e=>{er=er||String(e&&e.message||e)};
+  if(want)L.sort((a,b)=>(b.name===want)-(a.name===want));
+  for(const e of L){if(sc&&rm||n>=60||sz>2e8)break;if(sc?e.sc>4:rm&&e.sc!==2&&e.sc!==3)continue;n++;sz+=e.us;let h=null;
+    try{h=CADIN.look(JSON.parse(await (await zipGet(f,e)).text()))}catch(x){bad(x)}
+    if(h){if(h.flat)fl=fl||{J:h.J,e};else if(h.scene)sc=sc||{J:h.J,e};else rm=rm||{J:h.J,e}}}
+  const q=sc||rm||fl;if(q)return {kind:'rp',note:!sc&&rm&&fl?'用的是原始掃描：在掃描 App 裡改過的地方沒有帶進來':'',J:q.J,raw:sc&&rm?rm.J:null,src:q.e.name.split('/').pop(),at:q.e.name,sib:L.filter(e=>e.g===q.e.g).map(e=>e.name).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))};
   const ua=es.filter(e=>/\.usda$/i.test(e.name)&&e.us<5e6);
-  if(ua.length){const tx=[];for(const e of ua.slice(0,400))tx.push(await (await zipGet(f,e)).text());const U=CADIN.fromUSDA(tx);if(!U.err)return {kind:'rp',J:U,src:'USDZ'};if(!dep)return U}
-  const uz=by(/\.usdz$/i);if(uz&&!dep){const r=await zipScan(await zipGet(f,uz),1);if(!r.err)return r}
-  const dx=by(/\.dxf$/i);if(dx){const D=await dxfRead(await zipGet(f,dx));return D.err?D:{kind:'dxf',D,src:'DXF'}}
-  if(es.some(e=>/\.usdc$/i.test(e.name)))return {err:'這個 USDZ 是二進位格式，讀不了：請在掃描 App 改匯出 ZIP（含 scan.json）或 DXF'};
-  return {err:'ZIP 裡找不到掃描資料（scan.json、USDZ 或 DXF）：請在掃描 App 匯出整個專案'}}
-function rpRead(t,src){let J;try{J=JSON.parse(t)}catch(e){return {err:'JSON 格式壞了：請在掃描 App 重新匯出'}}return J&&typeof J==='object'?{kind:'rp',J,src}:{err:'讀不懂這個 JSON'}}
-async function scanRead(f){const h=new Uint8Array(await f.slice(0,4).arrayBuffer());/* guardrails: ignore（只讀 4 bytes 判斷格式） */
-  if(h[0]===0x50&&h[1]===0x4b&&h[2]===3&&h[3]===4)return zipScan(f,0);
-  if(h[0]===0x7b||(h[0]===0xef&&h[3]===0x7b)){if(f.size>50*1048576)return {err:'JSON 超過 50 MB，不像房間掃描資料'};return rpRead(await f.text(),'JSON')}
+  if(ua.length){const tx=[];for(const e of ua.slice(0,400))tx.push(await (await zipGet(f,e)).text());const U=CADIN.fromUSDA(tx);if(!U.err)return {kind:'rp',J:U,src:'USDZ'};bad(U.err)}
+  const uz=dep<2&&by(/\.(usdz|zip)$/i);if(uz)try{const r=await zipScan(await zipGet(f,uz),dep+1);if(!r.err)return r}catch(x){bad(x)}
+  const dx=es.filter(e=>/\.dxf$/i.test(e.name));if(dx.length){const D=await dxfRead(await zipGet(f,dx[0]));if(!D.err)return {kind:'dxf',D,src:'DXF',note:dx.length>1?`這個 ZIP 裡有 ${dx.length} 張 DXF，用的是第一張（${dx[0].name.split('/').pop()}）`:''};bad(D.err)}
+  if(es.some(e=>/\.usdc$/i.test(e.name)))return {err:'這個 USDZ 是二進位格式，讀不了'};
+  /* 找不到時把檔名列出來：一種名字列一個，看得出這個 App 的 ZIP 是怎麼放的 */
+  const nm=new Map();for(const e of es){const k=e.name.replace(/\d+/g,'#');nm.set(k,[(nm.get(k)||[0])[0]+1,(nm.get(k)||[0,e.name])[1]])}
+  return {zip:1,err:`這個 ZIP 裡找不到牆的資料${/瀏覽器/.test(er)?`（${er}）`:''}`,list:`共 ${es.length} 個檔：${[...nm.values()].slice(0,30).map(([c,a])=>a+(c>1?`（同類 ${c} 個）`:'')).join('、')}${nm.size>30?'…':''}`}}
+/* 看檔頭判斷是什麼檔，不看副檔名 */
+async function scanRead(f,want){const h=String.fromCharCode(...new Uint8Array(await f.slice(0,512).arrayBuffer())),s=h.replace(/^\xef\xbb\xbf/,'').trimStart();/* guardrails: ignore（只讀 512 bytes 判斷格式） */
+  if(/^PK\x03\x04/.test(h))return zipScan(f,0,want);
+  const no=CADIN.notScan(s,f.name);if(no)return {err:`這是${/^\w/.test(no)?' ':''}${no}，裡面沒有牆的資料，做不出平面圖`};
+  if(/^[{[]/.test(s)){if(f.size>50*1048576)return {err:'JSON 超過 50 MB，不像房間掃描資料'};
+    let J;try{J=JSON.parse(await f.text())}catch(e){return {err:'這個 JSON 不完整：請在掃描 App 重新匯出'}}return {kind:'rp',J,src:'JSON'}}
   const D=await dxfRead(f);return D.err?D:{kind:'dxf',D,src:'DXF'}}
-function dxfConv(X){try{return X.kind==='rp'?CADIN.fromRP(X.J,{ext:X.ext}):CADIN.toPlan(X.D,{unit:X.unit||undefined,ext:X.ext,pick:X.pick==null?undefined:X.pick})}
+function dxfConv(X){try{if(X.kind!=='rp'){const r=CADIN.toPlan(X.D,{unit:X.unit||undefined,ext:X.ext,pick:X.pick==null?undefined:X.pick});if(X.note&&r.warn)r.warn.push(X.note);return r}
+    let r=CADIN.fromRP(X.J,{ext:X.ext,raw:X.raw});if(r.err&&X.raw)r=CADIN.fromRP(X.raw,{ext:X.ext});if(r.err&&!r.list)r.list=CADIN.outline(X.J);
+    if(!r.err&&X.note)r.warn.push(X.note);if(!r.err&&X.sib.length>1)r.warn.unshift(`這個檔案有 ${X.sib.length} 份平面（可能是不同樓層），這是第 ${X.sib.indexOf(X.at)+1} 份`);return r}
   catch(e){return {err:`轉換失敗（${String(e&&e.message||e).slice(0,80)}）：這個檔案的寫法還沒支援，請保留檔案回報`}}}
-async function dxfPick(f){const it=curItem();if(!f||!it||it.type!=='floor')return;
+/* 平面圖上有沒有東西 */
+const fHas=p=>['walls','openings','labels','objs','routes'].some(k=>(p[k]||[]).length);
+/* it＝要放進哪一張平面圖。want＝ZIP 裡指定的那一份 */
+async function dxfPick(f,it,want){if(!f||!it||it.type!=='floor')return;
   /* ZIP／USDZ 只讀需要的部分，可以比 DXF 大 */
   if(f.size>(/\.(zip|usdz)$/i.test(f.name||'')?2048*1048576:DXF_MAX))return toast(`檔案 ${Math.round(f.size/1048576)} MB 太大：請在掃描 App 匯出 ZIP（整個專案）、USDZ 或 2D 平面圖的 DXF`);
   if(!f.size)return toast('這個檔案是空的：請在掃描 App 重新匯出');
-  toast('讀取掃描檔中…');let R;try{R=await scanRead(f)}catch(err){R={err:`讀不到這個檔案（${String(err&&err.message||err).slice(0,80)}）：請在掃描 App 重新匯出，存到「檔案」後再選一次`}}
-  if(curItem()!==it)return;const X={id:it.id,name:String(f.name||'掃描檔').slice(0,60),kind:R.kind||'',src:R.src||'',D:R.kind==='dxf'?R.D:null,J:R.kind==='rp'?R.J:null,unit:'',pick:null,ext:+it.p.ext||200};
+  busy(true,'正在讀掃描檔…');let R;try{R=await scanRead(f,want)}catch(err){R={err:`讀不到這個檔案（${String(err&&err.message||err).slice(0,80)}）：請在掃描 App 重新匯出，存到「檔案」後再選一次`}}finally{busy(false)}
+  if(curItem()!==it)return;const X={id:it.id,f,name:String(f.name||'掃描檔').slice(0,60),kind:R.kind||'',src:R.src||'',D:R.kind==='dxf'?R.D:null,J:R.kind==='rp'?R.J:null,raw:R.raw||null,sib:R.sib||[],at:R.at||'',note:R.note||'',unit:'',pick:null,ext:+it.p.ext||200};
   X.r=R.err?R:dxfConv(X);view.dxfin=X;secOpen.dxfin=true;
-  /* 讀完直接捲到結果：預覽、錯誤說明和「建立」按鈕都在操作步驟下面，不捲的話會以為沒反應 */
-  render();const dx=app.querySelector('.dx');if(dx)scrollTo(0,dx.getBoundingClientRect().top+scrollY-76);toast(view.dxfin.r.err?'讀不出平面：請看下方說明':'讀好了：確認預覽沒問題，再按「用這個建立平面圖」')}
+  /* 還沒有平面圖：讀得懂就直接放進去。v31 以前要再按一次「用這個建立」，沒按就去看 2D，看到的是空白的預設房間，會以為掃描的內容不見了 */
+  if(X.r.plan&&!fHas(it.p))return dxfApply(it,X);
+  dxfShow();if(X.r.plan)toast('讀好了：確認預覽沒問題，再按「換成這個」')}
+/* 重畫，捲到結果：預覽、錯誤說明和按鈕都在操作步驟下面，不捲的話會以為沒反應 */
+function dxfShow(){render();const dx=app.querySelector('.dx');if(dx)scrollTo(0,dx.getBoundingClientRect().top+scrollY-76)}
+/* 把讀好的平面放進去。n＝接著看哪一頁（1＝2D、3＝3D）；used＝放進去之前的樣子，「復原」退回那一步就知道掃描檔又拿掉了 */
+function dxfApply(it,X,n=1){const p0=it.p;fUndoPush(it);X.used=view.fundo[view.fundo.length-1];X.hide=false;const P=JSON.parse(JSON.stringify(X.r.plan));
+  Object.assign(p0,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:P.objs||[],paint:{},wallH:{}},X.kind==='rp'?{RH:P.RH}:{});
+  /* 舊配線的座標是照舊平面畫的，換了平面就對不上 */delete p0.routes;
+  if(!it.loc)it.loc='光達掃描';gyroOff();view.fstep=n;view.fsel=null;view.fvb=null;/* 先看圖：一打開就是「放設備」的話，點一下圖上的東西會多放一臺主機 */view.ftool='sel';save();render();scrollTo(0,0)}
+/* 讀到了什麼：預覽和匯入後的說明共用。0 也要寫出來，不然不知道是沒掃到還是沒讀到 */
+const dxfSum=P=>{const nv=P.walls.filter(w=>w.virt).length,dr=P.openings.filter(o=>FLOOR.isDoor(o.k)).length;return `內牆 ${P.walls.length-nv}${nv?`・分區線 ${nv}`:''}・門 ${dr}・窗 ${P.openings.length-dr}・設備 ${(P.objs||[]).length} 件`};
+/* 匯入之後留在圖上方的說明：讀到什麼、略過什麼、還能改什麼。提示訊息只出現幾秒，少了東西使用者不會知道 */
+function dxfNote(it){const X=view.dxfin;if(!X||X.id!==it.id||!X.used||X.hide||!X.r.plan)return '';const P=X.r.plan,I=X.r.info,O=P.objs||[],nn=O.filter(o=>o.k==='scanobj'&&!o.label).length,W=[...X.r.warn];
+  if(X.kind==='dxf'&&!O.length)W.push('這個 DXF 沒有家具設備：要一起匯入的話，請在掃描 App 改匯出 ZIP');else if(nn)W.push(`${nn} 件設備沒有名稱（檔案裡只有大小）：點方塊可以改名稱`);
+  const adj=X.sib.length>1?'換另一份':I.dup?'換另一次掃描':X.kind==='dxf'&&I.ua!=='header'?'大小不對？改單位':'';
+  return `<div class="dx dx-ok"><div class="dx-h"><b>✓ 已匯入　${dxfSum(P)}</b><button class="sv-x" data-act="dxfHide" aria-label="收起匯入說明">✕</button></div>${W.map(w=>`<p class="note">※ ${esc(w)}</p>`).join('')}${adj?`<button class="b" data-act="fStep" data-n="0">${adj}</button>`:''}</div>`}
 const DXF_UA={header:'檔案標示',guess:'依尺寸判斷',manual:'手動指定'};
+/* 匯出時要選哪一個（按鈕名稱照 App 上的英文寫，使用者才對得到） */
+const DXF_HOW='<b>OpenPlan3D</b> 請選「Export Full Dataset (ZIP)」，或「Export CAD Drawing (DXF)」；<b>其他掃描 App</b> 選整個專案的 ZIP、USDZ 或 DXF。存到「檔案」，再回來選。';
 function dxfResult(it){const X=view.dxfin;if(!X||X.id!==it.id)return '';const r=X.r,I=r.info||{};
   const us=X.kind==='dxf'?`<label class="dx-u">單位 <select data-dxu="1">${[['','自動判斷'],['m','公尺'],['cm','公分'],['mm','公釐']].map(([v,l])=>`<option value="${v}" ${X.unit===v?'selected':''}>${l}</option>`).join('')}</select></label>`:'';
   const head=`<div class="dx-h"><b>📄 ${esc(X.name)}</b><button class="sv-x" data-act="dxfClear" aria-label="關閉匯入結果">✕</button></div>`;
-  if(r.err)return `<div class="dx">${head}<p class="warn" style="margin:0">⚠ ${esc(r.err)}</p>${us}</div>`;
-  const P=r.plan,S=FLOOR.summary(P),sk=Object.entries(I.skip||{}).sort((a,b)=>b[1]-a[1]).slice(0,4),nv=P.walls.filter(w=>w.virt).length,rp=I.src==='roomplan';
+  if(r.err)return `<div class="dx dx-no">${head}<p class="warn" style="margin:0">⚠ ${esc(r.err)}</p>${us}<p class="note" style="margin:0;color:#C8D6E5">${r.zip?'ZIP 讀不到的話，請改匯出 DXF（OpenPlan3D 是「Export CAD Drawing (DXF)」），存到「檔案」，再回來選。':DXF_HOW}</p>
+    ${r.list?`<details class="dx-l"><summary>這個檔案裡有什麼（還是不行的話，把這裡截圖給我）</summary><p>${esc(r.list)}</p></details>`:''}</div>`;
+  const P=r.plan,S=FLOOR.summary(P),sk=Object.entries(I.skip||{}).sort((a,b)=>b[1]-a[1]).slice(0,4),rp=I.src==='roomplan',has=fHas(it.p);
+  const sb=X.sib.length>1?`<label class="dx-u">用哪一份 <select data-dxs="1">${X.sib.map((n,i)=>`<option value="${esc(n)}" ${n===X.at?'selected':''}>${i+1}. ${esc(n.split('/').pop())}</option>`).join('')}</select></label>`:'';
   const dp=I.dup?`<label class="dx-u">重疊的掃描用第 <select data-dxp="1">${[...Array(I.dup.n)].map((_,i)=>`<option value="${i}" ${i===I.dup.pick?'selected':''}>${i+1}</option>`).join('')}</select> 次</label>`:'';
   return `<div class="dx">${head}
     <div class="fp-thumb">${toSVG(bFloor({p:P},{th:'dark',dims:false,grid:false,hatch:false}),0,0,TH_DARK)}</div>
-    <p class="note" style="margin:0;color:#C8D6E5">✓ 外框 ${fmtLen(P.FW)} × ${fmtLen(P.FD)} ${unit}・約 ${(S.tot/3.3058).toFixed(1)} 坪・空間 ${S.list.length}${P.walls.length-nv?`・內牆 ${P.walls.length-nv} 道`:''}${nv?`・分區線 ${nv}`:''}・門窗 ${P.openings.length} 樘${I.voids?`・非室內 ${I.voids} 塊`:''}${rp?`・天花板 ${fmtLen(P.RH)} ${unit}${I.objs?`・設備 ${I.objs} 件`:''}`:''}</p>
+    <p class="note" style="margin:0;color:#C8D6E5">✓ 外框 ${fmtLen(P.FW)} × ${fmtLen(P.FD)} ${unit}・${dxfSum(P)}・約 ${(S.tot/3.3058).toFixed(1)} 坪・空間 ${S.list.length}${I.voids?`・非室內 ${I.voids} 塊`:''}${rp?`・天花板 ${fmtLen(P.RH)} ${unit}`:''}</p>
     <div class="fp-rooms">${S.list.map(x=>`<span>${esc(x.name)} ${(x.m2/3.3058).toFixed(1)}</span>`).join('')}</div>
     <p class="note" style="margin:0;color:#9FB3C8">${rp?`資料：掃描原始資料（${esc(X.src||'RoomPlan')}），含牆高、門窗高度與窗台`:`單位：${esc(I.unit)}（${DXF_UA[I.ua]||''}）`}${I.rot?`・圖轉正 ${I.rot}°`:''}${rp?'':`・牆線來源：${I.src==='wall'?'牆圖層':I.src==='floor'?'地板外框':'未分圖層的線'}`}${sk.length?`・略過 ${sk.map(([k,v])=>`${esc(k)} ${v}`).join('、')}`:''}</p>
     ${r.warn.map(w=>`<p class="note" style="margin:0;color:#F5C518">※ ${esc(w)}</p>`).join('')}
-    ${us}${dp}${I.ext1?`<label class="dx-u">外牆厚 <input data-dxe="1" inputmode="decimal" value="${fmtLen(X.ext)}" autocomplete="off" style="max-width:110px"> ${unit}</label>
+    ${sb}${us}${dp}${I.ext1?`<label class="dx-u">外牆厚 <input data-dxe="1" inputmode="decimal" value="${fmtLen(X.ext)}" autocomplete="off" style="max-width:110px"> ${unit}</label>
     <p class="note" style="margin:0;color:#9FB3C8">掃到的是牆的室內面：牆厚往外加，室內尺寸不變。</p>`:''}
-    <button class="fp-go" data-act="dxfUse">✅ 用這個建立平面圖（之後可再修改）</button></div>`}
+    <button class="fp-go" data-act="dxfUse">✅ ${has?'換成這個（原本的圖可以復原）':'用這個建立平面圖（之後可再修改）'}</button></div>`}
 function dxfBox(it){const has=!!(view.dxfin&&view.dxfin.id===it.id);
-  return `<details class="sv-help" data-sec="dxfin"${isOpen('dxfin',has)?' open':''}><summary>📥 有光達 iPhone？匯入掃描 App 的檔案</summary>
-    <ol><li>用有光達的 iPhone／iPad Pro，在掃描 App 裡繞房間掃一圈。</li>
-      <li>匯出選<b>整個專案（ZIP）</b>最準：有牆高、門窗高度、窗台、馬桶洗手台位置；也可以選 USDZ 或 DXF。存到「檔案」App。</li>
-      <li>回到這裡按下方按鈕選那個檔案，確認預覽沒問題再建立。</li></ol>
-    <label class="b" for="dxfIn" style="cursor:pointer;display:block;text-align:center">📂 選擇掃描檔（ZIP／USDZ／DXF）</label>
-    <input type="file" id="dxfIn" class="vh">
-    ${dxfResult(it)}
-    <p class="note" style="color:#9FB3C8">斜牆會略過（這裡只支援水平／垂直牆）。DXF 的門窗與房名是依圖層名稱與文字判斷，也看不出窗台高（落地窗會先當一般窗）。沒抓到或判斷錯的，建立後在 2D 平面上改。</p></details>`}
+  return `<details class="sv-help" data-sec="dxfin"${isOpen('dxfin',has)?' open':''}><summary>📥 匯入光達掃描檔</summary>
+    ${has?dxfResult(it):`<ol><li>用有光達的 iPhone／iPad Pro，在掃描 App 裡繞房間掃一圈。</li>
+      <li>匯出<b>整個專案的 ZIP</b>：有牆高、門窗高度和設備。${DXF_HOW}</li>
+      <li>按下面的按鈕選那個檔案。還沒有平面圖就直接建立；已經有的話先給您看預覽。</li></ol>`}
+    <label class="b" for="dxfIn" style="cursor:pointer;display:block;text-align:center">📂 ${has?'換一個檔案':'選擇掃描檔'}</label>
+    <input type="file" id="dxfIn" class="vh" data-scan>
+    <p class="note" style="color:#9FB3C8">斜牆會略過（這裡只支援水平／垂直牆）。DXF 的門窗、房名、設備是依圖層名稱與文字判斷，也看不出窗台高（落地窗會先當一般窗）。沒抓到或判斷錯的，建立後在 2D 平面上改。</p></details>`}
 function floorStep0(p,it){const sv=svOf(it),S=FLOOR.survey(sv),fresh=sv.walls.every(w=>!(+w.len>0));
   return `<div class="fp"><div class="sv">
     ${dxfBox(it)}
@@ -4479,7 +4641,7 @@ function floorStep0(p,it){const sv=svOf(it),S=FLOOR.survey(sv),fresh=sv.walls.ev
         <li>每到一個牆角就選：<b>一般牆角</b>（房間的角）或<b>凸出牆角</b>（柱子、凹進去的地方）。開啟「🧭 轉角自動偵測」後，手機背面貼著每一面牆按一下，系統會自己判斷。</li>
         <li>這面牆上有門窗就順手填：距起點牆角多遠、寬、高、窗台高——之後可一鍵建成鋁窗丈量項目。</li>
         <li>最後一面牆可以不量，系統自動算；幾公分內的量測誤差會依長度比例平均分掉。</li></ol>
-      <p class="note" style="color:#9FB3C8">網頁 App 讀不到 iPhone 的光達（LiDAR），所以用「繞一圈量長度＋判斷轉角」代替掃描（有光達 iPhone 的話，也可以用掃描 App 掃完，從上面匯入 DXF）；量完一樣自動出 2D 平面、3D、PNG 提案圖、DXF、DAE。適合空屋、毛胚屋、店面辦公室或單一房間；已隔間的房子可以一間一間建。</p></details>
+      <p class="note" style="color:#9FB3C8">網頁 App 讀不到 iPhone 的光達（LiDAR），所以用「繞一圈量長度＋判斷轉角」代替掃描（有光達 iPhone 的話，也可以用掃描 App 掃完，從上面匯入）；量完一樣自動出 2D 平面、3D、PNG 提案圖、DXF、DAE。適合空屋、毛胚屋、店面辦公室或單一房間；已隔間的房子可以一間一間建。</p></details>
     <div class="sv-top"><label>空間名稱 <input data-svk="name" value="${esc(sv.name||'')}" placeholder="例：客廳、3F 辦公室" autocomplete="off" style="width:150px"></label>
       <label>第一面牆畫在 <select data-svk="first">${SVFIRST.map(([v,l])=>`<option value="${v}" ${(sv.first||'S')===v?'selected':''}>${l}</option>`).join('')}</select></label>
       <label>外牆厚 <input data-svk="ext" inputmode="decimal" value="${fmtLen(p.ext)}" autocomplete="off"> ${unit}</label></div>
@@ -4563,7 +4725,9 @@ function floorStep3(p,it){const t=view.f3||'sel';
     <div class="fp-hint" id="f3hint">${esc(F3HINT[t]||'')}</div>
     <div id="f3sel"></div>
   </div>`}
-function renderFloor(p,it){const idx=p.items.indexOf(it),st=view.fstep==null?1:view.fstep,sv=isSvProj(p),x=sv&&radio.st.find(q=>q.id===p.radio);
+function renderFloor(p,it){const idx=p.items.indexOf(it),sv=isSvProj(p),x=sv&&radio.st.find(q=>q.id===p.radio),ok=!sv||planReady(it);
+  /* 會勘平面圖還沒有東西時只留「現場丈量」：2D、3D 畫的會是預設的 11 × 8.2 公尺空框，不是現場的房間，看起來就像匯入的內容不見了 */
+  if(!ok&&view.fstep!==0){dispose3D();view.fstep=0}const st=view.fstep==null?1:view.fstep;
   const steps=[[0,'📏','0. 現場繞一圈丈量','現場丈量'],[1,'📐','1. 互動 2D 平面配置','2D 配置'],[2,'📊','2. 挑選平面方案（4 方案）','4 方案'],[3,'🧊','3. 轉 3D 空間模型','3D 模型']];
   const base=`<div class="panel form"><label class="fld"><span>名稱／位置</span><input data-if="loc" value="${esc(it.loc)}" placeholder="例：3F 王公館" autocomplete="off"></label>
       <label class="fld"><span>戶數</span><div class="suf"><input inputmode="numeric" data-if="qty" value="${it.qty}"></div></label>
@@ -4576,16 +4740,17 @@ function renderFloor(p,it){const idx=p.items.indexOf(it),st=view.fstep==null?1:v
   /* 會勘平面圖：返回直接回固定臺（中間不再經過業主／報價那一頁），也不放住宅格局方案 */
   app.innerHTML=bar(x?`<button class="back" data-act="openStation" data-id="${p.radio}">‹ ${esc(RADIO.nameOf(x))}</button><div class="title">平面圖</div>`:`<button class="back" data-act="toProject">‹ ${esc(pName(p)||'案場')}</button><div class="title">#${idx+1} ${esc(it.loc||'整層平面配置')}</div>`)
   +`<main class="fpm">
-    <div class="fp-steps${sv?' s3':''}" role="tablist">${(sv?[steps[1],steps[3],steps[0]]:steps).map(([n,ic,l,sl])=>`<button class="${st===n?'on':''}" data-act="fStep" data-n="${n}" role="tab" aria-selected="${st===n}" aria-label="${l}">${ic} <span class="l">${l}</span><span class="s">${sl}</span></button>`).join('')}</div>
+    ${ok?`<div class="fp-steps${sv?' s3':''}" role="tablist">${(sv?[steps[1],steps[3],steps[0]]:steps).map(([n,ic,l,sl])=>`<button class="${st===n?'on':''}" data-act="fStep" data-n="${n}" role="tab" aria-selected="${st===n}" aria-label="${l}">${ic} <span class="l">${l}</span><span class="s">${sl}</span></button>`).join('')}</div>`:''}
+    ${st===1||st===3?dxfNote(it):''}
     ${st===0?floorStep0(it.p,it):st===1?(sv?svStep1(it.p,it):floorStep1(it.p,it)):st===2?floorStep2(it.p,it):floorStep3(it.p,it)}
     ${sv?'':`<h2>基本資料</h2>${base}${ai}`}
-    <h2>${sv?'匯出':'操作'}</h2>
+    ${ok?`<h2>${sv?'匯出':'操作'}</h2>
     <div class="stack"><div class="two"><button class="b primary" data-act="png">匯出平面圖</button><button class="b" data-act="dxfOne">CAD 圖檔</button></div>
       <div class="two"><button class="b" data-act="proposal">提案圖 PNG</button><button class="b" data-act="dae">3D 模型 DAE</button></div>
       ${st===3?'<button class="b" data-act="shot3d">匯出 3D 截圖</button>':''}
       ${sv?'':'<p class="note" style="margin:0">提案圖：A4 橫式 150 DPI，含圖框、比例尺、指北，可直接貼進簡報。DAE 可匯入 SketchUp（檔案 → 匯入）、Blender、Rhino；單位公尺，依「結構／門窗／空間與家具」分群組，房名就是群組名。</p>'}</div>
     ${sv?`<details class="panel" style="margin-top:10px" data-sec="svmisc"${isOpen('svmisc',false)?' open':''}><summary>其他（名稱、AI 效果圖、刪除這張圖）</summary><div class="pad" style="padding-top:0">${base}${ai}`:''}
-    <div class="stack" style="margin-top:10px"><button class="b" data-act="dupItem">複製此平面（做另一個版本）</button><button class="b ghost danger" data-act="delItem">刪除此項</button></div>${sv?'</div></details>':''}
+    <div class="stack" style="margin-top:10px"><button class="b" data-act="dupItem">複製此平面（做另一個版本）</button><button class="b ghost danger" data-act="delItem">刪除此項</button></div>${sv?'</div></details>':''}`:''}
   </main>`;
   if(st===1)bindFloor2D();else if(st===3)mountFloor3D($('#v3'),it);
   loadIds((it.renders||[]).map(r=>r.id));
@@ -4726,7 +4891,9 @@ function bindFloor2D(){const box=$('#fcan');if(!box)return;const pts=new Map();l
     const w1=toW(e.clientX,e.clientY);if(w0&&w1){v[0]+=w0[0]-w1[0];v[1]+=w0[1]-w1[1];setVB(v)}},{passive:false})}
 /* 工具列動作：旋轉／換向、刪除、復原、置中、複製牆、轉丈量項目、自動擺家具 */
 async function floorAct(v){const it=curItem(),p=cur();if(!it||it.type!=='floor')return;const P=it.p,s=view.fsel;
-  if(v==='undo'){const u=view.fundo||[];if(!u.length)return toast('沒有可以復原的步驟');try{it.p=upgradeItem({...it,p:JSON.parse(u.pop())}).p}catch(e){return toast('復原失敗')}view.fsel=null;save();return render()}
+  if(v==='undo'){const u=view.fundo||[];if(!u.length)return toast('沒有可以復原的步驟');const s0=u.pop(),X=view.dxfin;try{it.p=upgradeItem({...it,p:JSON.parse(s0)}).p}catch(e){return toast('復原失敗')}
+    /* 退回匯入之前：原本就有圖的，掃描檔不要了；原本是空的，回到預覽，想用再按一次 */
+    if(X&&X.used===s0){if(isSvItem()&&!planReady(it))X.used='';else view.dxfin=null}view.fsel=null;save();return render()}
   if(v==='fit'){view.fvb=null;return fRefresh(true)}
   if(v==='toItems'){const list=FLOOR.toItems(P);if(!list.length)return toast('平面圖上還沒有門窗');let add=0,upd=0;const at=p.items.indexOf(it)+1,nw=[];
     for(const x of list){const o=P.openings.find(q=>q.id===x.op),old=o&&o.itemId&&p.items.find(q=>q.id===o.itemId);
@@ -4977,11 +5144,10 @@ function onField(e){const t=e.target;if(phIn(t))return void(e.type==='change'&&p
     if(t.dataset.so){const x=curSt(),S=view.so;if(!x||!S)return;if(t.dataset.so==='to')return void soMove(x,t.value);S.f=t.value;S.ids.clear();S.undo=null;render();return scrollTo(0,0)}
     if(t.dataset.nt){const b=view.nt&&view.nt.blocks[+t.dataset.nt];if(b){view.np[b.key]=t.value;noteShow()}return}
     if(t.id==='ntDate'){view.nd=t.value;return noteShow()}
-    if(t.id==='stScanIn'){const x=curSt(),f=t.files&&t.files[0];t.value='';if(!x||!f)return;secOpen.svhelp=false;svOpen(x,0);dxfPick(f);return}
     if(t.id==='importIn'){importBackup(t.files&&t.files[0]);t.value='';return}
-    if(t.id==='dxfIn'){const f=t.files&&t.files[0];t.value='';dxfPick(f);return}
+    if(t.dataset.dxs){const X=view.dxfin,it=curItem();if(X&&it&&X.id===it.id&&t.value!==X.at)dxfPick(X.f,it,t.value);return}
     if(t.dataset.dxu||t.dataset.dxe||t.dataset.dxp){const X=view.dxfin;if(!X||!(X.D||X.J))return;if(t.dataset.dxu)X.unit=t.value;else if(t.dataset.dxp)X.pick=+t.value;else{const v=parseLen(t.value);if(v==null||v<80||v>600)return toast('外牆厚請填 8～60 公分');X.ext=v}
-      X.r=dxfConv(X);const at=scrollY;render();scrollTo(0,at);return}
+      X.r=dxfConv(X);X.used='';const at=scrollY;render();scrollTo(0,at);return}
   }
   if(t.id==='ntText'){if(t.value===noteDraft)return;noteDraft=t.value;noteShow();
     /* 剛貼上：收起鍵盤、直接看結果 */if(e.inputType==='insertFromPaste'&&view.nt.blocks.length){t.blur();$('#ntOut').scrollIntoView()}return}
@@ -5166,7 +5332,7 @@ app.addEventListener('click',async e=>{
     case 'stRect':{const x=curSt();if(!x)return;const W=parseLen(($('#stW')||{}).value),D=parseLen(($('#stD')||{}).value);
       if(!(W>=1000&&W<=60000&&D>=1000&&D<=60000))return toast(`寬和深請填 ${fmtLen(1000)}～${fmtLen(60000)} ${unit}`);
       const fi=svOpen(x,1),wl=len=>({len,turn:'R',ops:[]}),U=stUI[x.kind],sv={first:'S',autoLast:true,name:U.room,walls:[wl(W),wl(D),wl(W),wl(null)]},r=FLOOR.fromSurvey(sv,fi.p);if(r.err)return toast(r.err);
-      const P=r.plan;Object.assign(fi.p,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:[],paint:{},wallH:{},survey:sv});view.ftool=U.fill&&U.fill(fi.p,x)?'sel':'dev';save();render();return scrollTo(0,0)}
+      const P=r.plan;Object.assign(fi.p,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:[],paint:{},wallH:{},survey:sv});view.fstep=1;view.ftool=U.fill&&U.fill(fi.p,x)?'sel':'dev';save();render();return scrollTo(0,0)}
     case 'units':return go('units');
     case 'rfAdd':{const x=curSt();if(!x||x.freqs.length>=50)return;x.freqs.push({mhz:null,use:''});rTouch(x);const at=scrollY;render();scrollTo(0,at);
       const ins=document.querySelectorAll('[data-rq][data-k="mhz"]');if(ins.length)ins[ins.length-1].focus();return}
@@ -5188,7 +5354,7 @@ app.addEventListener('click',async e=>{
       radio.cfg.units=radio.cfg.units.filter(v=>RADIO.unitKey(RADIO.cleanUnit(v))!==b.dataset.k);rCfgTouch();return render()}
     case 'toProject':return go('project',view.pid);
     case 'addItem':{const ni=newItem(b.dataset.t);if(ni.type==='room'){const r=ROOM.make('blank');ni.p.RW=r.W;ni.p.RD=r.D;ni.p.objs=r.objs}p.items.push(ni);save();go('item',p.id,ni.id);
-      if(ni.type==='floor'){view.fstep=2;render();toast('挑一個格局方案；在現場可到「現場丈量」繞一圈量外框，或匯入光達掃描的 DXF')}return}
+      if(ni.type==='floor'){view.fstep=2;render();toast('挑一個格局方案；在現場可到「現場丈量」繞一圈量外框，或匯入光達掃描檔')}return}
     case 'addWork':{let o={cat:'其他',name:'',unit:'式',n:1};
       if(b.dataset.pick){const v=($('#wkPick')||{}).value||'',[i,j]=v.split('.').map(Number),c=WORK.LIB[i],e2=c&&c[1][j];if(!e2)return toast('先在左邊選一個工項');
         /* 面積、長度類要到現場量，先給 0；個數類先給 1 */o={cat:c[0],name:e2[0],unit:e2[1],n:WORK.UM[e2[1]]==='n'?1:0}}
@@ -5216,7 +5382,11 @@ app.addEventListener('click',async e=>{
       if((it.p.objs||[]).length>3&&!await ask('套用範本會取代目前的配置，確定嗎？','取代'))return;
       const tp=ROOM.tplBy[id],same=it.p.tpl===id,r=same?ROOM.make(id,it.p.RW,it.p.RD):ROOM.make(id);if(!it.loc&&id!=='blank')it.loc=tp.n;applyRoom(it,r);return toast(`已套用「${tp.n}」，可修改房間尺寸後重新套用`)}
     case 'idea':return roomIdea(p,it);
-    case 'fStep':{const n=+b.dataset.n;if(view.fstep===n)return;dispose3D();if(n!==0)gyroOff();view.fstep=n;view.f3sel=null;view.ffull=false;render();return scrollTo(0,0)}
+    case 'fStep':{const n=+b.dataset.n,X=view.dxfin;if(view.fstep===n)return;
+      /* 掃描檔讀好了還沒換上去，就去看 2D、3D：看到的是原本的圖，會以為匯入沒有效果，所以先問 */
+      if((n===1||n===3)&&X&&X.id===it.id&&!X.used&&X.r.plan&&fHas(it.p)){const r=await choose('剛才選的掃描檔還沒換上去','要換成它嗎？原本的圖可以按「復原」救回來。',[['1','✅ 換成掃描檔','primary'],['0','不要，看原本的圖','']]);
+        if(r==null||view.dxfin!==X||curItem()!==it)return;if(r==='1')return dxfApply(it,X,n);view.dxfin=null}
+      dispose3D();if(n!==0)gyroOff();view.fstep=n;view.f3sel=null;view.ffull=false;render();return scrollTo(0,0)}
     case 'svGyro':return gyroToggle();
     case 'svRec':return svRec(it,+b.dataset.i);
     case 'svAdd':{const sv=svOf(it);if(sv.walls.length>=60)return toast('最多 60 面牆');sv.walls.push({len:null,turn:'R',ops:[]});save();const at=scrollY;render();return scrollTo(0,at)}
@@ -5228,12 +5398,10 @@ app.addEventListener('click',async e=>{
       fUndoPush(it);const P=r.plan;Object.assign(p0,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:[],paint:{},wallH:{}});
       if(!it.loc)it.loc=String(sv.name||'').slice(0,20)||'現場丈量';gyroOff();view.fstep=1;view.fsel=null;view.fvb=null;view.ftool=isSvItem()?'dev':'sel';save();render();scrollTo(0,0);
       return toast(`已建立：${sv.walls.length} 面牆、門窗 ${P.openings.length} 樘${r.voids?`、${r.voids} 塊非室內凹口`:''}${r.warn.length?`（${r.warn[0]}）`:''}`)}
-    case 'dxfUse':{const X=view.dxfin,r=X&&X.id===it.id?X.r:null;if(!r||!r.plan)return;const p0=it.p;
-      if(((p0.walls||[]).length||(p0.objs||[]).length||(p0.openings||[]).length||(p0.routes||[]).length)&&!await ask('匯入會取代目前的牆、門窗、房名、家具與設備、配線與線槽（可用「復原」救回），確定嗎？','匯入'))return;
-      fUndoPush(it);const P=JSON.parse(JSON.stringify(r.plan));Object.assign(p0,{FW:P.FW,FD:P.FD,ext:P.ext,walls:P.walls,openings:P.openings,labels:P.labels,objs:P.objs||[],paint:{},wallH:{}},X.kind==='rp'?{RH:P.RH}:{});
-      /* 舊配線的座標是照舊平面畫的，換了平面就對不上 */delete p0.routes;
-      if(!it.loc)it.loc='光達掃描';view.dxfin=null;gyroOff();view.fstep=1;view.fsel=null;view.fvb=null;view.ftool=isSvItem()?'dev':'sel';save();render();scrollTo(0,0);
-      return toast(`已匯入：空間 ${FLOOR.summary(p0).list.length} 個、門窗 ${P.openings.length} 樘${P.objs&&P.objs.length?`、設備 ${P.objs.length} 件`:''}${r.info.voids?`、非室內 ${r.info.voids} 塊`:''}，可以開始修改`)}
+    case 'dxfUse':{const X=view.dxfin;if(!X||X.id!==it.id||!X.r.plan)return;
+      if(fHas(it.p)&&!await ask('匯入會取代目前的牆、門窗、房名、家具與設備、配線與線槽（可用「復原」救回），確定嗎？','匯入'))return;
+      return view.dxfin===X&&curItem()===it?dxfApply(it,X):undefined}
+    case 'dxfHide':{view.dxfin.hide=true;const e=app.querySelector('.dx-ok');if(e)e.remove();return}
     case 'dxfClear':{view.dxfin=null;const at=scrollY;render();return scrollTo(0,at)}
     case 'fFull':view.ffull=!view.ffull;render();if(!view.ffull){const c=$('#fcan');if(c)c.scrollIntoView({block:'center'})}return;
     case 'fTool':if(view.fdraw)rtFinish(it);view.ftool=b.dataset.v;if(view.ftool!=='sel')view.fsel=null;return render();
@@ -5494,26 +5662,29 @@ async function peClick(e){const b=e.target.closest('[data-e]'),E=pe;if(!b||!E)re
 let PK=null;const PKEY=DBN+'-pick';
 function phMark(o){try{o?localStorage.setItem(PKEY,JSON.stringify(o)):localStorage.removeItem(PKEY)}catch(e){}}
 function phLost(){let o;try{o=JSON.parse(localStorage.getItem(PKEY))}catch(e){}phMark();if(!o||!(Date.now()-o.at<6e5))return;const x=radio.st.find(q=>q.id===o.pid);
-  if(x){stTab[x.id]='sv';view={name:'station',pid:x.id}}else if(projects.some(p=>p.id===o.pid))view={name:'project',pid:o.pid};
-  toast('剛才選照片時 App 被關掉了（可能是手機記憶體不夠），照片沒有全部收到。請再選一次，一次少選幾張')}
-const phIn=t=>t.type==='file'&&/^image/.test(t.accept);
+  if(x){stTab[x.id]=o.scan?'plan':'sv';view={name:'station',pid:x.id}}else if(projects.some(p=>p.id===o.pid))view={name:'project',pid:o.pid};
+  toast(o.scan?'剛才選掃描檔時 App 被關掉了（可能是手機記憶體不夠），檔案沒有讀到。請再選一次':'剛才選照片時 App 被關掉了（可能是手機記憶體不夠），照片沒有全部收到。請再選一次，一次少選幾張')}
+/* 掃描檔（data-scan）也走這一套：ZIP 常有幾百 MB，放在 iCloud 的一樣要等 */
+const isScan=t=>'scan' in t.dataset,phIn=t=>t.type==='file'&&(/^image/.test(t.accept)||isScan(t));
 function phWait(on,msg){busy(on,msg,on);if(on){$('#busy').classList.add('wait');$('#busyX').textContent='關閉';$('#toast').classList.remove('on');wake(true)}else wakeView()}
-function phClose(){phWait(false);toast('照片到了還是會自動加進來')}
-document.addEventListener('click',e=>{const t=e.target;if(e.defaultPrevented||!phIn(t))return;const P=PK={t,to:phTo(t),at:Date.now()},any=t.dataset.stph==='*'||!!cam&&cam.any;phMark({pid:view.pid,at:P.at});
-  phWait(true,`等照片傳過來…\n${t.hasAttribute('capture')?'拍好':'選好'}以後要等一下${t.multiple?'，張數越多越久':''}。\n到了會自動${any?'打開「整理照片」':t.multiple?'放進來':'繼續'}。`);
+function phClose(){phWait(false);toast(PK&&isScan(PK.t)?'檔案到了還是會自動讀取':'照片到了還是會自動加進來')}
+document.addEventListener('click',e=>{const t=e.target;if(e.defaultPrevented||!phIn(t))return;const P=PK={t,to:phTo(t),at:Date.now()},any=t.dataset.stph==='*'||!!cam&&cam.any;phMark({pid:view.pid,at:P.at,scan:isScan(t)});
+  phWait(true,isScan(t)?'等檔案傳過來…\n選好以後要等一下，檔案越大越久。\n到了會自動讀取。':`等照片傳過來…\n${t.hasAttribute('capture')?'拍好':'選好'}以後要等一下${t.multiple?'，張數越多越久':''}。\n到了會自動${any?'打開「整理照片」':t.multiple?'放進來':'繼續'}。`);
   t.addEventListener('change',()=>phGot(t,P),{once:true});t.addEventListener('cancel',phNone,{once:true})});
 /* 沒有照片：使用者自己取消，或是有選、iPhone 卻交不出來（照片在 iCloud、沒有網路）。網頁分不出來，所以看了一陣子才結束的就提醒 */
-function phNone(){const P=PK;if(!P)return;PK=null;phMark();if($('#busy').matches('.wait'))phWait(false);if(Date.now()-P.at>4000)toast('沒有收到照片。已經選好的話，請再選一次（照片在 iCloud 的要先連上網路）')}
+function phNone(){const P=PK;if(!P)return;PK=null;phMark();if($('#busy').matches('.wait'))phWait(false);if(Date.now()-P.at>4000)toast(`沒有收到${isScan(P.t)?'檔案':'照片'}。已經選好的話，請再選一次（${isScan(P.t)?'檔案':'照片'}在 iCloud 的要先連上網路）`)}
 /* 這個欄位選的照片要交給誰 */
 function phTo(t){const C=cam,x=curSt(),it=curItem();if(C&&C.el.contains(t))return F=>camEnd(F,C);
   if(t.id==='geoIn')return F=>geoFromPhoto(x,F[0]);if(t.id==='logoIn')return F=>setLogo(F[0]);if(t.id==='renderIn')return F=>addRenders(F,it);
+  if(t.id==='stScanIn')return F=>{if(!radio.st.includes(x))return toast('這臺設備已經刪掉了，檔案沒有匯入');secOpen.svhelp=false;svOpen(x,0);return dxfPick(F[0],curItem())};
+  if(t.id==='dxfIn'){const p=cur();return F=>{if(!projects.includes(p)||!p.items.includes(it))return toast('這張平面圖已經刪掉了，檔案沒有匯入');if(curItem()!==it){go('item',p.id,it.id);view.fstep=0}return dxfPick(F[0],it)}}
   const o=phBox(t.dataset.stph||'');return async F=>{const a=await addPhotos(F,o.p(),o.k);if(a.length)o.done(a,true)}}
 /* 照片來了。P＝點的時候記住的。欄位還在畫面上的話會進來兩次（自己的、頁面的），第二次已經清空，不會重複。
  * iPhone 一次只開一個選照片的視窗：前一批還在傳的時候又點了別的，那一下會被忽略，所以有一批到了就全部收掉 */
 async function phGot(t,P){const F=Array.from(t.files||[]);t.value='';if(!F.length)return P&&phNone();const to=P?P.to:phTo(t);PK=null;
   /* 按了「關閉」先去做別的（例如匯出）：等那件事做完再收 */while($('#busy').matches('.on:not(.wait)'))await sleep(300);
   /* 正在打字的欄位先收尾：編號、日期離開欄位才會存，等一下就換頁了 */const a=document.activeElement;if(a&&a!==t&&a.matches('input,textarea'))a.blur();
-  /* 先收掉再開始：「關閉」那顆按鈕不可以留著，處理照片的途中不能取消 */phWait(false);busy(true,'正在處理照片…');try{await to(F)}finally{busy(false);wakeView();phMark()}}
+  /* 先收掉再開始：「關閉」那顆按鈕不可以留著，處理照片的途中不能取消 */phWait(false);busy(true,isScan(t)?'正在讀掃描檔…':'正在處理照片…');try{await to(F)}finally{busy(false);wakeView();phMark()}}
 /* 這一頁加的照片放哪裡（拍照、選相簿共用）：p＝案場，已經刪掉是 null；k＝哪一項；any＝沒有指定哪一項；done(ids,al)＝存好以後，al＝有從相簿選的。
  * 一開始就定下來：照片可能過幾秒才到，那時候不一定還在這一頁。別的頁面自己的在 PG[…].cam */
 function phBox(k){const P=PG[view.name],x=curSt(),p=cur(),any=k==='*';
