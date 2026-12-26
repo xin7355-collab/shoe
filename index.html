@@ -74,6 +74,9 @@ h2{font-size:15px;font-weight:600;color:var(--muted);margin:26px 2px 8px}
   background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .card b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card small{color:var(--muted);font-size:13px;grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 設備的名稱是地點，長短差很多：最多兩行，不要一行就切掉 */
+.card.nm b,.title.nm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3}
+.title.nm{font-size:18px;line-height:1.25;overflow-wrap:anywhere}
 .card .big{grid-row:1/4;grid-column:2;align-self:center;text-align:right;font-size:26px;font-weight:600;line-height:1}
 .card .big small{display:block;font-family:-apple-system,"PingFang TC",sans-serif;font-size:12px;margin-top:4px}
 .st{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:6px;color:var(--muted)}
@@ -286,7 +289,7 @@ html.fp-noscroll,html.fp-noscroll body{overflow:hidden;overscroll-behavior:none}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--surface);border-top:1px solid var(--line);padding:6px 14px calc(10px + env(safe-area-inset-bottom,0px))}
 .dock>div{max-width:732px;margin:0 auto}
 .dock-s{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin-bottom:6px;font-weight:600;font-size:15px}
-.dock-s .chip{flex:none;padding:6px 14px}
+.dock-s .chip{flex:none;padding:6px 14px}.dock-s i{font-style:normal;flex:none;display:flex;gap:8px}
 .dock select{min-height:52px;font-weight:700;text-align:center;text-align-last:center;border:0;border-radius:12px;background-color:var(--ink);color:var(--bg);opacity:1}
 .dock select:disabled{background:var(--chip);color:var(--muted)}
 .dock-m{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.dock-m:has(.b){grid-template-columns:minmax(0,1fr) auto}.dock-m .b{width:auto;padding-inline:14px}
@@ -302,7 +305,7 @@ html.docked .toast{bottom:calc(126px + env(safe-area-inset-bottom,0px))}
 .ntb dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0 0;font-size:15px}
 .ntb dt{color:var(--muted)}.ntb dd{margin:0;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .ntb dd small{display:block;color:var(--danger);font-size:13px}
-.addph{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:1px dashed var(--muted);border-radius:10px;color:var(--muted);font-weight:600;cursor:pointer;text-align:center;padding:6px}
+.addph{appearance:none;background:transparent;font:inherit;line-height:1.5;display:flex;align-items:center;justify-content:center;aspect-ratio:1;border:1px dashed var(--muted);border-radius:10px;color:var(--muted);font-weight:600;cursor:pointer;text-align:center;padding:6px}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .ai-out{white-space:pre-wrap;font-size:15px;line-height:1.65;padding:14px;border-top:1px solid var(--line)}
 .ai-out:empty{display:none}
@@ -322,7 +325,7 @@ html.docked .toast{bottom:calc(126px + env(safe-area-inset-bottom,0px))}
 [data-svn]:empty{display:none}
 .svr-cam{position:relative;flex:none;display:flex;align-items:center;justify-content:center;gap:4px;min-width:84px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:600;font-size:15px;cursor:pointer}
 .svq{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
-.svq .b{position:relative;flex:2 1 34%;width:auto;padding-inline:8px;font-size:min(16px,4.4vw);cursor:pointer}.svq .b:first-child{flex:3 1 52%}.svq .wide{flex:1 0 100%}
+.svq .b{position:relative;flex:2 1 34%;width:auto;padding-inline:8px;font-size:min(16px,4.4vw);cursor:pointer}.svq .b:first-child{flex:3 1 52%}.svq [data-cam]{flex-basis:100%!important}.svq .wide{flex:1 0 100%}
 .svs{display:grid;grid-template-columns:1fr auto;gap:8px}.svs .b{padding-inline:14px}
 .svf{color:var(--muted)}.svf.on{color:var(--ink);font-weight:600}
 .svr-ph{display:flex;gap:8px;overflow-x:auto}
@@ -340,6 +343,24 @@ html.docked .toast{bottom:calc(126px + env(safe-area-inset-bottom,0px))}
 html.pe-open,html.pe-open body{overflow:hidden;overscroll-behavior:none}
 /* 編輯照片時訊息放在工具列上面：連續改好幾張的位置時，才不會蓋住「放在」那個選單 */
 html.pe-open .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
+/* 連續拍照：整個畫面都是相機。直的由上往下排；手機橫過來、畫面跟著轉時，按鈕在右邊 */
+.cam{position:fixed;inset:0;z-index:45;background:#000;color:#F2F5F8;display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.cam.nop{grid-template-rows:auto minmax(0,1fr) auto}
+.cam button,.cam .cam-b{appearance:none;border:0;border-radius:12px;background:#262D37;color:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 14px;touch-action:manipulation;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cam button:disabled{opacity:.35}.cam [hidden]{display:none}
+.cam-top{display:flex;align-items:center;gap:10px}.cam-top b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}.cam-top .cam-b{flex:none}
+.cam-st{position:relative;overflow:hidden}.cam-st video,.cam-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.cam-pic{background:#000}
+.cam-st::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}.cam-st.snap::after{animation:camsnap .18s ease-out}@keyframes camsnap{from{opacity:.75}to{opacity:0}}
+.cam-msg{position:absolute;inset:0;margin:auto;height:max-content;max-width:330px;display:grid;gap:12px;text-align:center;padding:10px}.cam-msg:empty{display:none}.cam-msg p{margin:0;line-height:1.55;color:#C7D0DA}.cam-msg b{font-size:18px}
+.cam-opt{position:absolute;left:0;right:0;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}.cam-opt button,.cam-opt span{background:rgba(19,24,30,.72);border-radius:22px;min-width:48px;padding:0 13px}.cam-opt span{display:grid;place-items:center;min-height:36px;font-size:14px;font-weight:600}
+.cam-opt .on{background:#F5C518;color:#13181E}.cam-opt .red{color:#FF8A80}
+.cam-put{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}.cam-put button{font-size:24px;padding:0}.cam-put select{min-height:48px;background-color:#262D37;color:#F2F5F8;border-color:#3A4452;font-weight:700;text-align:center;text-align-last:center;text-overflow:ellipsis}
+.cam-btm{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center}
+.cam .cam-th{width:60px;height:60px;padding:0;overflow:visible}.cam-th:empty{visibility:hidden}.cam-th img{width:60px;height:60px;object-fit:cover;border-radius:12px;transform:rotate(var(--cr));transition:transform .2s}.cam-th i{position:absolute;top:-7px;right:-7px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#F5C518;color:#13181E;font:800 14px/24px "Barlow Condensed",sans-serif;text-align:center}
+.cam .cam-go{width:78px;height:78px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 4px #000;border:4px solid #fff;padding:0}.cam .cam-go:active{background:#D5DBE2}.cam .cam-go.wait{border-color:#F5C518}
+.cam .cam-ok{min-width:84px;min-height:52px;background:#2F6FED;font-size:17px}
+.cam.see .cam-put{visibility:hidden}
+@media (orientation:landscape) and (max-height:600px){.cam,.cam.nop{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 216px}.cam-top{grid-column:2;grid-row:1}.cam-put{grid-column:2;grid-row:2;grid-template-columns:1fr 1fr}.cam-put select{grid-area:1/1/2/3}.cam-st{grid-column:1;grid-row:1/4}.cam-btm{grid-column:2;grid-row:3;grid-template:1fr auto/1fr 1fr}.cam .cam-go{grid-column:1/3}.cam .cam-th{grid-row:2}.cam .cam-ok{grid-row:2}}
 .pe button{appearance:none;border:0;background:transparent;color:inherit;font-weight:700;min-height:44px;padding:0 12px;touch-action:manipulation}
 .pe button:disabled{opacity:.3}
 .pe-bar{display:flex;align-items:center;justify-content:space-between;background:#161B22;padding:2px 4px;font-size:17px}
@@ -361,7 +382,7 @@ html.pe-open .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
 /* 看圖時換掉顏色那一排：這張放在哪一項、存到相簿。高度一樣，選工具時照片才不會跳 */
 .pe-put{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;white-space:nowrap}
 .pe-col .pe-put select{flex:1 1 0;min-width:0;width:100%;min-height:44px;text-overflow:ellipsis}
-.pe-col .pe-alb{flex:none;width:auto;margin-left:8px;padding:0 14px;display:block;background:#262D37;border-radius:10px;font-size:15px;white-space:nowrap}.pe-col .pe-alb::before{content:none}.pe-col .pe-alb:only-child{flex:1;margin:0}
+.pe-col .pe-alb{flex:none;width:auto;margin-left:8px;padding:0 14px;display:block;background:#262D37;border-radius:10px;font-size:15px;white-space:nowrap}.pe-col .pe-alb::before{content:none}.pe-col .pe-alb:first-child{margin:0}.pe-col .pe-alb:first-child,.pe-col .pe-alb:first-child+.pe-alb{flex:1}
 .pe-tools{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;background:#161B22;padding:6px 8px 8px}
 .pe-tools button{background:#262D37;border-radius:12px;font-size:13px;min-height:50px;padding:3px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .pe-tools i{font-style:normal;font-size:17px;line-height:1.2}
@@ -373,7 +394,8 @@ html.pe-open .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
 .toast{position:fixed;left:50%;width:max-content;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;
   background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;max-width:min(520px,88vw);opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
-.busy{position:fixed;inset:0;z-index:50;background:rgba(19,24,30,.55);display:none;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:17px}
+.busy{position:fixed;inset:0;z-index:50;background:rgba(19,24,30,.7);display:none;flex-direction:column;gap:18px;padding:20px;text-align:center;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:17px}
+.busy .b{width:auto;min-width:132px;color:var(--ink)}.busy [hidden]{display:none}
 .busy.on{display:flex}
 .sheet{position:fixed;inset:0;z-index:55;background:rgba(19,24,30,.5);display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
 .sheet-box{background:var(--surface);border-radius:16px;padding:18px;width:100%;max-width:520px;max-height:86vh;overflow:auto}
@@ -388,7 +410,7 @@ html.pe-open .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
 <body>
 <div id="app"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="busy" id="busy"><span id="busyText">處理中…</span></div>
+<div class="busy" id="busy"><span id="busyText">處理中…</span><button class="b" id="busyX" hidden>取消</button></div>
 <script>
 (()=>{
 'use strict';
@@ -1747,7 +1769,7 @@ const RADIO=(()=>{
     {k:'bat',n:'電瓶',s:'電瓶',obj:'rbat',f:[{p:'sv.bat',l:'放在哪裡',o:['主機旁地面','主機下方','值班臺桌下','機櫃內下層','電瓶箱內（主機旁）','機房內','不裝電瓶']}]},
     {k:'gnd',n:'接地系統',s:'接地',obj:'rgnd',line:'gnd',f:[{p:'sv.gnd',l:'接到哪裡',o:['沿用既有接地（25 Ω 內）','沿用既有接地，更換鏽蝕的銅排','接地箱損壞，更換接地箱','廳舍接地','需新設接地極']}]}];
   /* 設備種類。這裡只有固定臺；車裝臺等只有「無線電大師」才有，由 radio/*.js 用 addKind 加進來。
-   * d＝{n 名稱, q 量詞（沒寫是「臺」）, pre 自動編號的字首, steps 清單, F 自己的欄位規格, init(x) 補上自己的資料, clean(x,原始資料) 規格管不到的另外清洗, words(x) 給搜尋用的字, renew(x) 複製成新的一臺時要清掉的, place(x) 給別人看的名稱（車牌、站名；沒寫就用安檢所）}。
+   * d＝{n 名稱, q 量詞（沒寫是「臺」）, pre 自動編號的字首, steps 清單, F 自己的欄位規格, init(x) 補上自己的資料, clean(x,原始資料) 規格管不到的另外清洗, words(x) 給搜尋用的字, renew(x) 複製成新的一臺時要清掉的, place(x) 給別人看的名稱（車牌、站名；沒寫就用地點 unitName）}。
    * 清單的代號 k 也是照片分類的代號，各種類之間不可以重複；選項 o 可以是函式（依這一臺的內容給不同選項） */
   const BASE=Object.keys(F),KIND={},stepBy={};
   function addKind(k,d){KIND[k]={q:'臺',F:{},init(){},clean(){},words:()=>[],renew(){},...d};Object.assign(F,KIND[k].F);for(const s of d.steps)stepBy[s.k]=s}
@@ -1784,7 +1806,9 @@ const RADIO=(()=>{
   const dupSn=(list,sn,exceptId)=>{const k=codeKey(sn);return k&&list.find(s=>s.id!==exceptId&&codeKey(s.sn)===k)||null};
   /* 複製成新的一臺：單位、型號、天線饋線、會勘紀錄沿用；序號、安裝日期、建立時間是「那一臺機器」自己的，不可以帶過去；
    * 座標也清掉：已經有座標就不會自動填，留著會把舊地點印進新地點的報告 */
-  function copyStation(x,id,code,now){const s=cleanStation(JSON.parse(JSON.stringify(x)),id);s.id=id;s.code=code;s.sn='';s.installed='';s.psu.sn='';s.bat.installed='';s.geo={lat:null,lng:null};s.created=s.updated=now;kindOf(s).renew(s);return s}
+  /* 下一臺沿用的單位。固定臺的名稱就是地點，安檢所不沿用：照抄的話，還沒改以前，標題和報告寫的都是別的地方 */
+  const nextUnit=x=>({...x.unit,post:kindOf(x).place?x.unit.post:''});
+  function copyStation(x,id,code,now){const s=cleanStation(JSON.parse(JSON.stringify(x)),id);s.id=id;s.code=code;s.unit=nextUnit(s);s.sn='';s.installed='';s.psu.sn='';s.bat.installed='';s.geo={lat:null,lng:null};s.created=s.updated=now;kindOf(s).renew(s);return s}
   function nextCode(list,prefix='APX6500-'){const P=codeKey(prefix);let mx=0;
     for(const s of list){const k=codeKey(s.code);if(k.startsWith(P)&&/^\d+$/.test(k.slice(P.length)))mx=Math.max(mx,+k.slice(P.length))}
     return prefix+String(mx+1).padStart(3,'0')}
@@ -1792,9 +1816,22 @@ const RADIO=(()=>{
   const cleanUnit=u=>({br:S(u&&u.br,30),grp:S(u&&u.grp,30),post:S(u&&u.post,30)});
   const unitKey=u=>[u.br,u.grp,u.post].map(codeKey).join('\u0001');
   const unitLabel=u=>[u.br,u.grp,u.post].filter(Boolean).join(' › ');
+  /* 地點的名稱：清單、標題、報告、檔名都用這一個。不是每一臺都在安檢所，所以：
+   * 第三格沒填＝在上一層（隊、巡防區、中心），就用上一層的名稱，再沒有才用分署；
+   * 第三格填的是屋子裡的位置（值班臺、2 樓通信室），前面加上是哪一隊，不然只看到「值班臺」不知道是哪裡 */
+  const SPOT=/(?:[室房間樓桌椅櫃梯]|樓層|夾層|[座席]位|座席|[大餐]廳|走[廊道]|[車倉]庫|廳舍|營[舍區]|[隊區本總]部|(?:值班|值勤|執勤|勤務|服務|工作|指揮|通信|通訊|監控|控制|操作|櫃|陽|露)[臺席]|\dF)(?:的?(?:旁邊?|裡面?|內|外面?|門口|[左右前後]側|[前後上下]方?))?$/;
+  const spot=v=>{const s=codeKey(v).replace(/台/g,'臺').replace(/\([^()]*\)$/,'');return SPOT.test(s)||SPOT.test(s.replace(/\d+號?$/,''))};
+  const unitName=u=>{const g=u.grp||u.br;return !u.post?g:g&&spot(u.post)&&!codeKey(u.post).includes(codeKey(g))?`${g} ${u.post}`:u.post};
+  /* 一臺設備的名稱：車牌、船名、站名由各種設備自己給（KIND.place），其他就是地點；都還沒填才用設備編號 */
+  const nameOf=x=>{const f=kindOf(x).place;return (f?f(x):unitName(x.unit))||x.code||'未編號'};
+  /* 一次很多臺：同一個名稱有好幾臺才加編號。回傳 id → 名稱 */
+  function names(X){const n=new Map();for(const x of X)n.set(nameOf(x),(n.get(nameOf(x))||0)+1);return new Map(X.map(x=>{const s=nameOf(x);return [x.id,n.get(s)>1&&x.code&&x.code!==s?`${s}（${x.code}）`:s]}))}
   function mergeUnits(a,b){const m=new Map();for(const u of [...(a||[]),...(b||[])]){const c=cleanUnit(u);if(!c.br&&!c.grp&&!c.post)continue;const k=unitKey(c);if(!m.has(k))m.set(k,c)}return [...m.values()].slice(0,500)}
   const cleanCfg=o=>{o=o&&typeof o==='object'?o:{};return {v:1,units:mergeUnits(Array.isArray(o.units)?o.units:[],[])}};
-  const cmp=(a,b)=>String(a).localeCompare(String(b),'zh-Hant',{numeric:true});
+  /* 排序用的比較。中文字照筆劃排，「第五」會跑到「第四」前面：數目字先換成 1、2、3 再比；臺、台算同一個字 */
+  const COL=new Intl.Collator('zh-Hant',{numeric:true}),CN='〇一二三四五六七八九',cnNum=s=>{const i=s.indexOf('十'),d=c=>CN.indexOf(c);return i<0?+[...s].map(d).join(''):(i?d(s[i-1]):1)*10+(i<s.length-1?d(s[i+1]):0)};
+  const srt=s=>String(s??'').normalize('NFKC').replace(/台/g,'臺').replace(/第([一二三四五六七八九十]{1,3})|([一二三四五六七八九十]{1,3})(?=[樓號隊區組])/g,(m,a,b)=>a?'第'+cnNum(a):String(cnNum(b)));
+  const cmp=(a,b)=>COL.compare(srt(a),srt(b));
   /* 單位清單（設定裡建的＋設備上用到的）與每個單位的設備數 */
   function units(cfgUnits,stations){const m=new Map();for(const u of mergeUnits(cfgUnits,stations.map(s=>s.unit)))m.set(unitKey(u),{...u,n:0});
     for(const s of stations){const e=m.get(unitKey(s.unit));if(e)e.n++}
@@ -1807,9 +1844,11 @@ const RADIO=(()=>{
   function renameUnit(cfgUnits,stations,from,to){const fk=unitKey(cleanUnit(from)),t=cleanUnit(to);if(!t.br&&!t.grp&&!t.post)return {err:'單位不能全部空白'};
     const changed=stations.filter(s=>unitKey(s.unit)===fk);for(const s of changed)s.unit={...t};
     return {units:mergeUnits(cfgUnits.map(u=>unitKey(cleanUnit(u))===fk?t:u),[]),changed}}
-  /* 每個岸巡隊裡照設備編號排（卡片標題就是編號；照安檢所名稱排會看起來是亂的），沒編號的排最後 */
-  function group(list){const m=new Map();
-    for(const s of list){const k=codeKey(s.unit.br)+'\u0001'+codeKey(s.unit.grp);if(!m.has(k))m.set(k,{br:s.unit.br,grp:s.unit.grp,list:[]});m.get(k).list.push(s)}
+  /* 照單位分組：每個隊一組，組裡照設備編號排，沒編號的排最後。
+   * 只有隊部、巡防區、中心的（底下沒有任何安檢所）併到分署那一組：名稱本來就是隊名，各自一組的話，一個標題底下只有一臺，標題還跟名稱重複。
+   * 車、船、站臺的名稱裡沒有隊名，不可以併，不然看不出是哪一隊的 */
+  function group(list){const m=new Map(),K=(br,grp)=>codeKey(br)+'\u0001'+codeKey(grp),keep=new Set(list.filter(s=>!s.unit.br||kindOf(s).place||s.unit.post&&!spot(s.unit.post)).map(s=>K(s.unit.br,s.unit.grp)));
+    for(const s of list){const {br,grp}=s.unit,g=keep.has(K(br,grp))?grp:'',k=K(br,g);if(!m.has(k))m.set(k,{br,grp:g,list:[]});m.get(k).list.push(s)}
     return [...m.values()].map(g=>({...g,label:[g.br,g.grp].filter(Boolean).join(' › ')||'未填單位',list:g.list.sort((a,b)=>!a.code-!b.code||cmp(a.code,b.code)||cmp(a.unit.post,b.unit.post))}))
       .sort((a,b)=>(!a.br&&!a.grp)-(!b.br&&!b.grp)||cmp(a.br,b.br)||cmp(a.grp,b.grp))}
   /* 搜尋：多個關鍵字要全部符合；全形半形、大小寫不分 */
@@ -1826,8 +1865,8 @@ const RADIO=(()=>{
       if(i===undefined){if(dupCode(list,s.code,s.id))dup++;at.set(s.id,list.length);list.push(s);changed.push(s);add++}
       else if((s.updated||'')>(list[i].updated||'')){list[i]=s;changed.push(s);upd++}else skip++}
     return {list,changed,add,upd,skip,dup}}
-  return {K,MODEL,TPLS,KIND,addKind,kindOf,stepsOf,stepAt,optsOf,known,BAT_TYPES,ANT_TYPES,F,num,parse,parseMHz,cleanFreq,blank,cleanStation,copyStation,codeKey,dupCode,dupSn,nextCode,
-    cleanUnit,unitKey,unitLabel,mergeUnits,cleanCfg,units,opts,renameUnit,group,search,ageText,mergeStations,rise,STEPS,stepBy,stepDone,progress,picks,cleanTags,retag,cableTip}})();
+  return {K,MODEL,TPLS,KIND,addKind,kindOf,stepsOf,stepAt,optsOf,known,BAT_TYPES,ANT_TYPES,F,num,parse,parseMHz,cleanFreq,blank,cleanStation,nextUnit,copyStation,codeKey,dupCode,dupSn,nextCode,
+    cleanUnit,unitKey,unitLabel,unitName,nameOf,names,cmp,mergeUnits,cleanCfg,units,opts,renameUnit,group,search,ageText,mergeStations,rise,STEPS,stepBy,stepDone,progress,picks,cleanTags,retag,cableTip}})();
 /* 配線與槽管（會勘平面圖上的饋線、電源線、接地線、網路線，以及裝這些線的室內線槽、戶外 PVC 管）：
  * 兩者放同一份清單 p.routes，用種類 k 分（K＝線、D＝槽管）。路線是平面上的折線（mm，跟 FLOOR 同座標），
  * 再加上平面圖畫不出來的垂直段（上頂樓）與頂樓／戶外延伸段（公尺）。這裡只算長度與材料，畫圖在畫面端。 */
@@ -1968,7 +2007,9 @@ const MARK=(()=>{
   function cells(m,W,H){const b=bb(m.p),w=b.x1-b.x0,h=b.y1-b.y0,g=Math.max(u(W,H)*22,Math.min(w,h)/8);return {x:b.x0,y:b.y0,w,h,nx:Math.max(1,Math.round(w/g)),ny:Math.max(1,Math.round(h/g))}}
   /* 備份裡的編輯紀錄：原圖要是圖片、標註重新檢查；不合格回 null（照片成品還在，只是不能再改標註） */
   function rec(r){if(!r||typeof r!=='object'||typeof r.src!=='string'||!/^data:image\/(png|jpe?g|webp|gif);base64,/.test(r.src)||!(r.W>0&&r.W<=20000&&r.H>0&&r.H<=20000))return null;const m=clean(r.m,r.W,r.H);return m.length?{v:1,src:r.src,W:r.W,H:r.H,m}:null}
-  return {COL,T,MAX,u,lw,fs,wrap,bb,box2,line2,dimText,thin,clean,label,dist,pick,handles,drag,move,big,cells,rec};
+  /* 照片順時針轉 90 度，標註跟著轉。H＝轉之前的高 */
+  const turn=(m,H)=>({...m,p:m.p.map(([x,y])=>[H-y,x])});
+  return {COL,T,MAX,u,lw,fs,wrap,bb,box2,line2,dimText,thin,clean,label,dist,pick,handles,drag,move,big,cells,rec,turn};
 })();
 /* ================= 案場複製（純邏輯） ================= */
 const PROJ={
@@ -1995,6 +2036,28 @@ const ALB={
   /* 同一次分享的檔名不可以重複，同名的會被當成同一個檔 */
   name(n,used){let r=n;for(let i=2;used.has(r);i++)r=n.replace(/(\.\w+)?$/,`_${i}$1`);used.add(r);return r}
 };
+/* ================= 連續拍照（純邏輯） ================= */
+const CAM=(()=>{
+  /* 手機現在逆時針轉了幾度（0、90、180、270）。x、y＝重力往螢幕右邊、上面各多少（公尺／秒²），old＝上一次的結果。
+   * 平放著拍地板、天花板時看不出來，照舊；剛過 45 度也先照舊，才不會一直跳來跳去 */
+  function tilt(x,y,old){if(!(Math.hypot(x,y)>=4))return old;const a=(Math.atan2(-x,-y)*180/Math.PI+360)%360;return Math.abs((a-old+540)%360-180)<55?old:Math.round(a/90)*90%360}
+  /* n×n 的灰階小圖順時針轉 90 度 */
+  const turn=(a,n)=>a.map((_,i)=>a[(n-1-i%n)*n+(i/n|0)]);
+  /* 兩張小圖有多像：扣掉亮度差的相關係數，1＝一樣 */
+  function like(a,b){const n=a.length,m=q=>q.reduce((s,v)=>s+v,0)/n,p=m(a),r=m(b);let x=0,y=0,z=0;for(let i=0;i<n;i++){const u=a[i]-p,v=b[i]-r;x+=u*v;y+=u*u;z+=v*v}return y&&z?x/Math.sqrt(y*z):0}
+  /* 原始照片要順時針轉幾度，才會和按快門時看到的畫面一樣：不同手機、不同版本給的方向不一定，所以用比的。
+   * ref＝畫面的小圖，P＝[照片的小圖, 直橫對調再裁的小圖]。都不像（全黑、拍壞了）回傳 -1 */
+  function fit(ref,P,n){let best=-1,top=.5;for(let k=0;k<4;k++){let q=P[k%2];for(let i=0;i<k;i++)q=turn(q,n);const s=like(ref,q)-(k?.12:0);if(s>top){top=s;best=k*90}}return best}
+  /* JPEG 檔註明「看的時候要順時針再轉幾度」：只改檔頭，不用把一千多萬像素的照片重畫一次，畫質不變、也不佔記憶體。看不懂的檔案回傳 null */
+  const DEG={1:0,6:90,3:180,8:270},CODE={0:1,90:6,180:3,270:8};
+  function mark(u,cw){if(u[0]!==0xFF||u[1]!==0xD8)return null;cw=(cw%360+360)%360;if(!cw)return u;
+    for(let i=2;i+4<u.length&&u[i]===0xFF&&u[i+1]!==0xDA;i+=2+(u[i+2]<<8|u[i+3])){if(u[i+1]!==0xE1||String.fromCharCode(...u.subarray(i+4,i+10))!=='Exif\0\0')continue;
+      const t=i+10,end=Math.min(u.length,i+2+(u[i+2]<<8|u[i+3])),le=u[t]===0x49,g2=o=>le?u[o]|u[o+1]<<8:u[o]<<8|u[o+1],g4=o=>le?g2(o)+g2(o+2)*65536:g2(o)*65536+g2(o+2),d=t+g4(t+4);if(d+2>end)return null;
+      for(let k=0,e=d+2;k<g2(d)&&e+12<=end;k++,e+=12)if(g2(e)===0x112){const c=DEG[g2(e+8)];if(c==null)return null;const o=u.slice(),v=CODE[(c+cw)%360];o[e+8]=le?v:0;o[e+9]=le?0:v;return o}
+      return null}
+    /* 沒有拍攝資訊的檔案：在最前面補一小段，只寫方向 */
+    const h=[0xFF,0xE1,0,34,69,120,105,102,0,0,0x4D,0x4D,0,42,0,0,0,8,0,1,1,0x12,0,3,0,0,0,1,0,CODE[cw],0,0,0,0,0,0],o=new Uint8Array(u.length+h.length);o.set(u.subarray(0,2));o.set(h,2);o.set(u.subarray(2),2+h.length);return o}
+  return {tilt,turn,like,fit,mark}})();
 /* ================= 會勘照片移到別臺（純邏輯） =================
  * 圖檔和標註是用照片 id 存的，不用搬；只要搬清單、分類、座標這三樣。兩臺的會勘案場存在同一份清單裡，一次存檔一起生效，不會搬到一半。
  * 都回傳兩邊新的 {photos,pt,pg}，不改傳進來的 */
@@ -2185,6 +2248,7 @@ const NOTES=(()=>{
 /* ================= 會勘報告（純邏輯） =================
  * build 把一臺固定臺整理成一串「區塊」，Word 與 PDF 都照這一份排版，兩種檔案的內容才不會對不起來。
  * 區塊：title／h（章節）／kv（欄位表）／table／p／list／plan（圖，k＝哪一張，沒寫就是 plan 平面圖；h＝最高幾公分）／photos（附件）。
+ * 好幾處合成一份時（radio/list.js）：title 的 pb＝從新的一頁開始、at＝第幾處；h、photos 的 lv:2＝低一層的標題；table 的 toc＝目錄，每一列對到第幾處（Word 點了會跳過去；PDF 的「@p 第幾處」換成頁碼）。
  * 核定頻率與設備備註（例如鑰匙放哪裡）不放進報告：報告會傳給廠商或別的單位，這兩項是內部資料。 */
 const REPORT=(()=>{
   const NA='未填',t=v=>v==null?'':String(v).replace(/\n{3,}/g,'\n\n').trim(),J=(...a)=>a.map(t).filter(Boolean).join(' ');
@@ -2217,7 +2281,7 @@ const REPORT=(()=>{
       B.push({t:'p',s:`長度是平面圖上的估算，施工前請現場複核。${ds.length?'線槽與管以圖上畫的長度計算，幾條線共用一段只算一次。':'圖上沒有畫線槽，線槽與管是用線的長度估的。'}`,small:1})}
   /* o：{plan:平面圖資料或 null, size:外框尺寸文字, photos:photos() 的結果} */
   function build(x,o){o=o||{};const B=[],ph=o.photos||[],H=heads(B);
-    B.push({t:'title',s:'無線電固定臺會勘報告'});
+    B.push({t:'title',s:RADIO.nameOf(x)+'\n無線電固定臺會勘報告'});
     H('基本資料');const w=(l,v,wide)=>[l,t(v)||NA,wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[],u=(v,s)=>v==null?'':v+s;
     B.push({t:'kv',rows:pairs([w('設備編號',x.code),w('設備型號',x.model),w('單位',RADIO.unitLabel(x.unit),1),w('設置地點',x.addr,1),w('座標',GEO.text(x.geo),1),w('會勘日期',x.sv.date),
       ...opt('主機序號',x.sn),...opt('面板型號',x.head),...opt('安裝日期',x.installed),...opt('電源供應器',J(x.psu.model,x.psu.sn&&`（序號 ${x.psu.sn}）`)),
@@ -2254,17 +2318,17 @@ const DOCX=(()=>{
   /* imgs：Map（照片 id 或圖的代號）→ {rid,w,h}；沒有的就印「讀不到」，不讓整份報告失敗 */
   function body(blocks,imgs){let id=0,num=0;const o=[],T={sz:22},ct=(s,al,h)=>para(run(s,{...T,b:h}),{sp:[0,0],jc:JC[al]||''});
     for(const b of blocks){
-      if(b.t==='title')o.push(para(run(b.s),{st:'Title'}));
-      else if(b.t==='h')o.push(para(run(b.s),{st:'Heading1'}));
+      if(b.t==='title')o.push(para(b.at==null?run(b.s):`<w:bookmarkStart w:id="${b.at}" w:name="p${b.at}"/>${run(b.s)}<w:bookmarkEnd w:id="${b.at}"/>`,{st:b.at==null?'Title':'Place',pb:b.pb}));
+      else if(b.t==='h')o.push(para(run(b.s),{st:'Heading'+(b.lv||1)}));
       else if(b.t==='p')o.push(para(run(b.s,b.small?{sz:20,c:'5D6B7A'}:{}),{sp:[60,120]}));
       else if(b.t==='list'){num++;for(const s of b.items)o.push(para(run(s),{num,sp:[40,40]}))}
       else if(b.t==='kv'){const w=cols([15,35,15,35]);o.push(table(w,b.rows.map(r=>row(r.length>2?r.map((s,i)=>cell(w[i],ct(s,'l',!(i%2)),{head:!(i%2)})):[cell(w[0],ct(r[0],'l',1),{head:1}),cell(w[1]+w[2]+w[3],ct(r[1],'l'),{span:3})]))))}
-      else if(b.t==='table'){const w=cols(b.w);o.push(table(w,[row(b.head.map((s,i)=>cell(w[i],ct(s,b.al[i],1),{head:1})),{head:1}),...b.rows.map(r=>row(r.map((s,i)=>cell(w[i],ct(s,b.al[i])))))]))}
+      else if(b.t==='table'){const w=cols(b.w);o.push(table(w,[row(b.head.map((s,i)=>cell(w[i],ct(s,b.al[i],1),{head:1})),{head:1}),...b.rows.map((r,j)=>row(r.map((s,i)=>cell(w[i],b.toc&&i===1?para(`<w:hyperlink w:anchor="p${j}">${run(s,{sz:22,c:'1F5C99'})}</w:hyperlink>`,{sp:[0,0]}):ct(s,b.al[i])))))]))}
       else if(b.t==='plan'){const im=imgs.get(b.k||'plan');o.push(para(im?pic(im,17,b.h||15,b.alt,++id):run('（平面圖產生失敗）'),{jc:'center',next:b.loose?0:1,sp:[60,60]}))}
       else if(b.t==='photos'){const w=cols([50,50]),one=p=>{const im=imgs.get(p.id);/* 有座標時多一行字，照片框矮一點，一頁才放得下 6 張 */
           return para(im?pic(im,8.1,b.items.some(q=>q.geo)?6.1:6.6,p.cap,++id):run('（這張照片讀不到）',T),{jc:'center',next:1,sp:[0,40]})+para(run(p.cap,T),p.geo?{jc:'center',next:1,sp:[0,20]}:{jc:'center',sp:[0,120]})+(p.geo?para(run(p.geo,{sz:18,c:'5D6B7A'}),{jc:'center',sp:[0,120]}):'')},rows=[];
         for(let i=0;i<b.items.length;i+=2)rows.push(row([0,1].map(j=>cell(w[j],b.items[i+j]?one(b.items[i+j]):para(''),{va:'top'}))));
-        o.push(para(run(b.s),{st:'Heading1',pb:1}),table(w,rows,1))}}
+        o.push(para(run(b.s),{st:'Heading'+(b.lv||1),pb:1}),table(w,rows,1))}}
     return {xml:o.join(''),lists:num}}
   /* 整包檔案（圖片以外）：o={blocks,imgs,media:[{rid,file,ext}],foot,title,now,app} → [{name,data}] */
   function parts(o){const {xml,lists}=body(o.blocks,o.imgs),F='<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="標楷體" w:cs="Times New Roman"/>',ext=[...new Set(o.media.map(m=>m.ext))];
@@ -2274,7 +2338,7 @@ const DOCX=(()=>{
       {name:'docProps/core.xml',data:`${HD}<cp:coreProperties xmlns:cp="${OP}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${X(o.title)}</dc:title><dc:creator>${X(o.app||'丈量大師')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${X(o.now)}</dcterms:created></cp:coreProperties>`},
       {name:'word/document.xml',data:`${HD}<w:document ${W} ${R} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${xml}${para('',{sp:[0,0]})}<w:sectPr><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`},
       {name:'word/_rels/document.xml.rels',data:RL(rel('rId1',OR+'/styles','styles.xml')+rel('rId2',OR+'/settings','settings.xml')+rel('rId3',OR+'/numbering','numbering.xml')+rel('rId4',OR+'/footer','footer1.xml')+o.media.map(m=>rel(m.rid,OR+'/image','media/'+m.file)).join(''))},
-      {name:'word/styles.xml',data:`${HD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr>${F}<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:eastAsia="zh-TW" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="0" w:after="160"/><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style></w:styles>`},
+      {name:'word/styles.xml',data:`${HD}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr>${F}<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:eastAsia="zh-TW" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="0" w:after="160"/><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="40"/><w:szCs w:val="40"/></w:rPr></w:style>${[1,2].map(n=>`<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="100"/><w:outlineLvl w:val="${n-1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>`).join('')}<w:style w:type="paragraph" w:customStyle="1" w:styleId="Place"><w:name w:val="Place"/><w:basedOn w:val="Title"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style></w:styles>`},
       {name:'word/settings.xml',data:`${HD}<w:settings ${W}><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><w:themeFontLang w:val="en-US" w:eastAsia="zh-TW"/></w:settings>`},
       /* 每個清單各自一個編號，第二個清單才會重新從 1 開始 */
       {name:'word/numbering.xml',data:`${HD}<w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="420" w:hanging="420"/></w:pPr></w:lvl></w:abstractNum>${Array.from({length:Math.max(1,lists)},(_,i)=>`<w:num w:numId="${i+1}"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`).join('')}</w:numbering>`},
@@ -2320,14 +2384,16 @@ if(RAPP)Object.assign(DEF_SETTINGS,{terms:'',home:'fixed'});
  * PG[view.name]＝{show() 畫整頁, dock() 底下的操作列（沒有就回空字串）, wake() 要不要讓螢幕保持亮著（可以不給）} */
 const ACT={},FLD=[],PG={};
 /* 「問題彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
- * load 開 App 時讀、out 要寫進手機的（存不進去就 undo）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home／brief／survey 首頁按鈕、卡片、會勘頁上的字，redo 會勘改了就更新 */
-const RX={load(){},out:()=>({puts:[],dels:[],undo(){}}),pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop:()=>({keys:[],done(){},undo(){}}),home:()=>'',brief:()=>'',survey:()=>'',redo(){}};
+ * load 開 App 時讀、out 要寫進手機的（存不進去就 undo）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home／brief／survey 首頁按鈕、卡片、會勘頁上的字，redo 會勘改了就更新；
+ * groups 清單怎麼分組、怎麼排（回傳 [{label, list}]），tools 清單上面的工具列，bak 設定頁備份那一區多的按鈕 */
+const RX={load(){},groups:(k,list)=>RADIO.group(list),tools:()=>'',bak:()=>'',out:()=>({puts:[],dels:[],undo(){}}),pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop:()=>({keys:[],done(){},undo(){}}),home:()=>'',brief:()=>'',survey:()=>'',redo(){}};
 
 /* ================= 工具 ================= */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const r1=n=>Math.round(n*10)/10;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const money=n=>'NT$ '+Math.round(n).toLocaleString('zh-TW');
 let unit='cm';
@@ -2337,7 +2403,10 @@ function parseLen(s){const n=parseFloat(String(s).replace(',','.'));if(!Number.i
 function withUnit(u,fn){const o=unit;unit=u;try{return fn()}finally{unit=o}}
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('on'),Math.max(2600,String(msg).length*110))}
-function busy(on,msg){$('#busyText').textContent=msg||'處理中…';$('#busy').classList.toggle('on',!!on)}
+/* stop＝中途可以取消的長工作：按了「取消」，下一次更新進度時丟出 stop 錯誤，由最外面那一層接住 */
+function busy(on,msg,stop){const b=$('#busyX');$('#busyText').textContent=msg||'處理中…';$('#busy').classList.toggle('on',!!on);if(!on){b.hidden=true;busy.off=false}else if(stop)b.hidden=false;
+  if(busy.off){busy.off=false;throw Object.assign(new Error('已取消'),{stop:true})}}
+$('#busyX').addEventListener('click',()=>{busy.off=true;$('#busyText').textContent='正在取消…'});
 function modal(html,onClick){const m=document.createElement('div');m.className='sheet';$('#toast').classList.remove('on');/* 上一則訊息還在的話，會剛好蓋住新視窗的標題或按鈕 */
   m.innerHTML=`<div class="sheet-box" role="dialog" aria-modal="true">${html}</div>`;
   m.addEventListener('click',e=>{if(e.target===m){m.remove();return}onClick&&onClick(e,m)});
@@ -2364,7 +2433,7 @@ function ask2(q,warn){const step=(html,cls,ok)=>new Promise(res=>{const m=modal(
     settle(m);m.addEventListener('click',e=>{if(e.target===m)res(false)});m.querySelector('[data-r="0"]').focus()});
   return step(`<p><b>${esc(q)}</b></p><p>${esc(warn)}</p>`,'danger','刪除').then(y=>y&&step(`<p><b>再確認一次：真的要刪除嗎？</b></p><p>${esc(q.replace(/？$/,''))}，刪掉就救不回來了。</p>`,'kill','確定刪除'))}
 /* 幾個選項挑一個；取消回 null */
-function choose(title,note,opts){return new Promise(res=>{const m=modal(`<p><b>${esc(title)}</b></p><p class="note">${esc(note)}</p><div class="stack">${opts.map(([v,t,c])=>`<button class="b ${c}" data-r="${esc(v)}">${esc(t)}</button>`).join('')}<button class="b ghost" data-r="">取消</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r||null)});
+function choose(title,note,opts){return new Promise(res=>{const m=modal(`<p><b>${esc(title)}</b></p><p class="note" style="white-space:pre-line">${esc(note)}</p><div class="stack">${opts.map(([v,t,c])=>`<button class="b ${c}" data-r="${esc(v)}">${esc(t)}</button>`).join('')}<button class="b ghost" data-r="">取消</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r||null)});
   m.addEventListener('click',e=>{if(e.target===m)res(null)})})}
 async function copyText(s){
   try{await navigator.clipboard.writeText(s);toast('已複製');return true}catch(e){}
@@ -2460,7 +2529,12 @@ const PHG='<i class="phg" aria-hidden="true">📍</i>';
 const phThumb=(o,act,lab)=>`<button class="ph" data-act="${act}" data-id="${o.id}" aria-label="${o.n?esc(o.cap):lab}：點進去標註或刪除"><img data-pid="${o.id}" alt="">${o.n?`<i class="phn">${o.n}</i>`:''}${o.geo?PHG:''}</button>`;
 const visProj=()=>projects.filter(p=>!isSvProj(p));
 const svProjOf=x=>projects.find(p=>p.radio===x.id)||null;
-function svEnsure(x){let p=svProjOf(x);if(!p){p=normProject({id:uid(),name:`${x.code||RADIO.kindOf(x).n} 會勘`,addr:x.addr,date:today(),radio:x.id});projects.unshift(p);save()}return p}
+function svEnsure(x){let p=svProjOf(x);if(!p){p=normProject({id:uid(),name:'',addr:x.addr,date:today(),radio:x.id});projects.unshift(p);save()}return p}
+/* 設備的名稱（地點、車牌、船名、站名）。stFull 用在沒有編號在旁邊的地方：同一個地點有兩臺時會加上編號，訊息、檔名才分得出來 */
+const stFull=x=>RADIO.names(radio.st).get(x.id)||RADIO.nameOf(x);
+/* 案場的名稱。會勘案場沒有自己的名稱，跟著設備走；v28 以前存的是「設備編號 會勘」，也當成沒取過。使用者自己改過的照他的 */
+const svAuto=(p,x)=>!p.name||p.name===`${x.code} 會勘`||Object.values(RADIO.KIND).some(k=>p.name===k.n+' 會勘'||k.pre&&p.name.startsWith(k.pre)&&/^\d+ 會勘$/.test(p.name.slice(k.pre.length)));
+const pName=p=>{const x=p.radio&&radio.st.find(q=>q.id===p.radio);return x&&svAuto(p,x)?stFull(x):p.name||''};
 /* 打開會勘平面圖（沒有就先建）；記住從「平面圖」分頁出去，返回時回到同一頁 */
 function svOpen(x,step){const sp=svEnsure(x);let fi=svPlanOf(sp);if(!fi){fi=newItem('floor');fi.loc='會勘平面圖';sp.items.push(fi);save()}
   stTab[x.id]='plan';go('item',sp.id,fi.id);if(step!==1){view.fstep=step;render()}return fi}
@@ -2708,7 +2782,7 @@ function addSheet(d,info){
   d.text(x0+pad,row(0),info.co.name||'（公司名稱）',s*1.35,'TITLE','start',0,true);
   d.text(x0+pad,row(1),[info.co.phone&&'電話 '+info.co.phone,info.co.taxid&&'統編 '+info.co.taxid].filter(Boolean).join('  '),s,'TITLE','start');
   d.text(x0+pad,row(2),info.co.addr||'',s,'TITLE','start');
-  d.text(c1+pad,row(0),'業主 '+(info.p.name||''),s,'TITLE','start');
+  d.text(c1+pad,row(0),'業主 '+pName(info.p),s,'TITLE','start');
   d.text(c1+pad,row(1),'電話 '+(info.p.phone||''),s,'TITLE','start');
   d.text(c1+pad,row(2),'地址 '+(info.p.addr||''),s,'TITLE','start');
   d.text(c2+pad,row(0),info.title,s*1.2,'TITLE','start',0,true);
@@ -3504,13 +3578,17 @@ let rQuery='';
 /* 清單上直接看得到會勘做到哪裡 */
 function stBrief(x){const g=RADIO.progress(x),sp=svProjOf(x),n=sp?sp.photos.length:0;return `${stUI[x.kind].sv} ${g.n}／${g.all}${RX.brief(x)}${n?`・照片 ${n}`:''}${stUI[x.kind].brief(x,sp)}`}
 const stOf=k=>radio.st.filter(x=>x.kind===k);
+/* 同一種設備，照首頁的順序排成一串：選單、匯出、彙整都用這個順序 */
+const stList=k=>RX.groups(k,stOf(k)).flatMap(g=>g.list);
 function stCardsHTML(){const k=homeKind(),{n:nm,q:qw}=RADIO.KIND[k],all=stOf(k);
   if(radio.err)return `<p class="empty" style="color:var(--danger)">讀不到${nm}資料。請關閉 App 再重新開啟；若一直這樣，先到「設定」備份，再聯絡維護者。</p>`;
   const list=RADIO.search(all,rQuery);
   if(!list.length)return all.length?`<p class="empty">找不到符合的${nm}。</p>`:`<p class="empty">還沒有${nm}。按「新增${nm}」建立第一${qw}。</p>`;
-  return RADIO.group(list).map(g=>`<h2>${esc(g.label)}</h2><div class="list" style="margin-top:0">${g.list.map(x=>{const d=RADIO.dupCode(radio.st,x.code,x.id);
-    return `<button class="card" data-act="openStation" data-id="${x.id}"><b>${esc(stUI[k].title(x))}</b><span class="big"><small>${esc(stUI[k].side(x))}</small></span>
-      <small>${d?'<span class="st" style="color:var(--danger);border-color:var(--danger)">編號重複</span>':''}${esc(stUI[k].sub(x))}</small><small>${stBrief(x)}</small></button>`}).join('')}</div>`).join('');
+  /* 大字是地點，編號放右邊 */
+  return RX.groups(k,list).map(g=>`${g.label?`<h2>${esc(g.label)}</h2>`:''}<div class="list"${g.label?' style="margin-top:0"':''}>${g.list.map(x=>{const d=RADIO.dupCode(radio.st,x.code,x.id),t=RADIO.nameOf(x),
+      /* 不照單位排的時候沒有標題，隊名寫在卡片上 */sub=[g.label?'':[x.unit.br,x.unit.grp].filter(v=>v&&!t.includes(v)).join(' › '),stUI[k].sub(x)].filter(Boolean).join('・');
+    return `<button class="card nm" data-act="openStation" data-id="${x.id}"><b>${esc(t)}</b>${x.code&&x.code!==t?`<span class="big"><small>${esc(x.code)}</small></span>`:''}
+      ${d||sub?`<small>${d?'<span class="st" style="color:var(--danger);border-color:var(--danger)">編號重複</span>':''}${esc(sub)}</small>`:''}<small>${stBrief(x)}</small></button>`}).join('')}</div>`).join('');
 }
 const siteBtn=t=>`<button class="b" data-act="rCopy">${t}</button>`;
 /* 丈量大師：搬到新 App 的步驟。搬家檔＝固定臺資料＋會勘照片＋平面圖 */
@@ -3535,9 +3613,10 @@ function renderRadio(){const K=homeKind(),{n:nm,q:qw}=RADIO.KIND[K],all=stOf(K);
   <div class="stack"><button class="b primary" data-act="newStation" ${radio.err?'disabled':''}>新增${nm}</button>
     ${K==='fixed'?`<button class="b" data-act="notes" ${radio.err?'disabled':''}>📋 貼文字匯入（可以一次好幾臺）</button>`:''}${RX.home()}</div>
   ${store.db?'':'<p class="note" style="color:var(--danger)">這個瀏覽器無法儲存資料，關閉頁面後內容會消失。</p>'}
-  ${all.length>3?`<input class="search" id="rq" type="search" placeholder="搜尋設備編號、單位、序號" value="${esc(rQuery)}" autocomplete="off">`:''}
+  ${all.length>3?`<input class="search" id="rq" type="search" placeholder="搜尋地點、設備編號、序號" value="${esc(rQuery)}" autocomplete="off">`:''}
+  ${RX.tools()}
   <div id="rlist">${stCardsHTML()}</div>
-  <button class="b" data-act="units" style="margin-top:14px">單位清單（分署 › 岸巡隊 › 安檢所）</button>
+  <button class="b" data-act="units" style="margin-top:14px">單位清單（分署 › 隊 › 安檢所）</button>
   ${backupDue()?`<div class="panel pad" style="margin-top:14px;border-color:var(--warn)"><b>⏰ ${settings.lastBackup?`已經 ${daysSince(settings.lastBackup)} 天沒備份`:'還沒備份過'}</b><p class="note" style="margin:6px 0 10px">資料只存在這支手機，換機、清除 Safari 或手機故障就會消失。</p><button class="b primary" data-act="backupAll">立即備份全部資料</button></div>`:''}
   <p class="note">共 ${all.length} ${qw}。資料只存在這支手機，不會上傳；記得定期到「設定」備份。</p></main>`;
 }
@@ -3556,8 +3635,10 @@ const SV_TIPS=`<ol class="note" style="padding-left:18px;margin:0;display:grid;g
 /* 單位輸入的下拉建議（分署 → 岸巡隊 → 安檢所 逐層篩選） */
 function unitDL(u){const L=RADIO.units(radio.cfg.units,radio.st),o=a=>a.map(v=>`<option value="${esc(v)}"></option>`).join('');
   return {br:o(RADIO.opts(L,'br',u)),grp:o(RADIO.opts(L,'grp',u)),post:o(RADIO.opts(L,'post',u))}}
-function unitFields(u,attr,corps='岸巡隊'){const d=unitDL(u),f=(k,lab,ph)=>`<label class="fld"><span>${lab}</span><input ${attr(k)} list="dl_${k}" value="${esc(u[k])}" placeholder="${ph}" autocomplete="off"><datalist id="dl_${k}">${d[k]}</datalist></label>`;
-  return f('br','分署','例：○○分署')+f('grp',corps,'例：第○岸巡隊')+f('post','安檢所','例：○○安檢所')}
+/* 三格的名稱。不是每一臺都在安檢所：在隊部、巡防區、中心的，第三格寫屋子裡的位置，或空白 */
+const UNITL={br:['分署','例：○○分署'],grp:['隊／巡防區／中心','例：第○岸巡隊'],post:['安檢所，或在哪個位置','例：○○安檢所，可空白']};
+function unitFields(u,attr){const d=unitDL(u);
+  return Object.entries(UNITL).map(([k,[lab,ph]])=>`<label class="fld${k==='post'?' full':''}"><span>${lab}</span><input ${attr(k)} list="dl_${k}" value="${esc(u[k])}" placeholder="${ph}" autocomplete="off"><datalist id="dl_${k}">${d[k]}</datalist></label>`).join('')}
 function refreshUnitDL(u){const d=unitDL(u);for(const k of ['br','grp','post']){const el=$('#dl_'+k);if(el)el.innerHTML=d[k]}}
 /* 固定臺一臺：三個分頁，照填寫順序由左到右（設備資料 → 會勘 → 平面圖）。
  * 每臺記住停在哪一頁（從平面圖、會勘案場返回時才會回到原來的地方） */
@@ -3576,13 +3657,15 @@ function svPick(x,q){const v=getP(x,q.p),t=v==null?'':String(v),L=RADIO.picks(st
   return `${sg?'<div class="svs">':''}<select class="svf${t?' on':''}" data-svs="${q.p}" aria-label="${esc(q.l)}"><option value="">${sg?`建議：${esc(sg)}`:`${esc(q.l)}？`}</option>${[...G].map(([g,h])=>g?`<optgroup label="${esc(g)}">${h}</optgroup>`:h).join('')}<option value="__own" ${own?'selected':''}>✏️ 自己打…</option></select>${sg?`<button class="b" data-act="svHint" data-k="${q.p}" aria-label="${esc(q.l)}：就照建議">✓ 確認</button></div>`:''}
     ${own?ty==='t'?`<textarea data-rs="${q.p}" aria-label="${esc(q.l)}" placeholder="自己打">${esc(t)}</textarea>`:`<input data-rs="${q.p}" ${ty==='n'?'inputmode="decimal"':''} value="${esc(t)}" aria-label="${esc(q.l)}" placeholder="自己打" autocomplete="off">`:''}`}
 const stPhotos=L=>L.map(o=>phThumb(o,'stPhoto')).join('');
+/* 照片最後面「加照片」的格子。能連續拍照的手機分成兩格：拍照、從相簿選；不能的就一格，由手機自己問。k＝哪一項、a＝選檔案那個欄位的屬性 */
+const addPh=(k,a,t)=>`${canCam()?`<button class="addph" data-cam="${esc(k)}">📷<br>拍照</button>`:''}<label class="addph">${canCam()?'🖼<br>相簿':'＋ '+t}<input type="file" class="vh" ${a} accept="image/*" multiple></label>`;
 const stPh=(sp,k)=>sp?phOrder(sp).filter(o=>o.k===k):[];
 /* 饋線欄位下面的提示：用哪種線、往上多高（自己打字時也會跟著變） */
 function svNote(x,q){if(q.k!=='feed')return stUI[x.kind].note(x,q);const r=RADIO.rise(x.sv),c=RADIO.cableTip(x.fdr);return `${c?`<p class="note" style="margin:0">💡 ${esc(c)}。</p>`:''}${r!=null?`<p class="note" style="margin:0">饋線往上約 <b>${r} m</b>（樓層數 × 樓高），畫饋線時會自動帶入。</p>`:''}`}
 function svRow(x,q,i){const sp=svProjOf(x),fi=svPlanOf(sp),ids=stPh(sp,q.k),done=RADIO.stepDone(x,q);
   const on=planReady(fi)&&((q.obj&&(fi.p.objs||[]).some(o=>o.k===q.obj))||(q.line&&(fi.p.routes||[]).some(r=>r.k===q.line)));
   return `<div class="svr${done?' ok':''}" data-svr="${q.k}"><div class="svr-h"><span class="svr-n" aria-label="${done?'已填':'還沒填'}">${done?'✓':i+1}</span><b>${esc(q.n)}</b>${on?'<span class="svr-on">圖上有</span>':''}
-      <label class="svr-cam">📷 ${ids.length?ids.length+' 張':'拍照'}<input type="file" class="vh" data-stph="${q.k}" accept="image/*" multiple aria-label="${esc(q.n)}：拍照或選相簿"></label></div>
+      <label class="svr-cam" data-cam="${q.k}">📷 ${ids.length?ids.length+' 張':'拍照'}<input type="file" class="vh" data-stph="${q.k}" accept="image/*" multiple aria-label="${esc(q.n)}：拍照或選相簿"></label></div>
     ${stUI[x.kind].ready(x)?`${q.f.filter(o=>!o.half).map(o=>svPick(x,o)).join('')}${q.f.some(o=>o.half)?`<div class="two">${q.f.filter(o=>o.half).map(o=>`<div class="stack">${svPick(x,o)}</div>`).join('')}</div>`:''}
     <div class="stack" data-svn>${svNote(x,q)}</div>`:''}
     ${ids.length?`<div class="svr-ph">${stPhotos(ids)}</div>`:''}</div>`}
@@ -3602,17 +3685,17 @@ function stGeoHTML(x){const row=(k,nm,neg)=>{const v=x.geo[k],a=v==null?['','','
 function stSurveyHTML(x,sp){const rest=stPh(sp,''),U=stUI[x.kind];
   const [h1,h2]=U.head(x);
   return `<button class="svunit" data-act="stTab" data-v="info"><span>${esc(h1)}<small ${U.geo?'id="svgeo"':''}>${esc(h2)}</small></span>›</button>
-    <div class="svq"><label class="b">📷 一次加多張照片<input type="file" class="vh" data-stph="*" accept="image/*" multiple aria-label="一次加多張照片，再打勾分類"></label>${U.top(x)}${sp&&sp.photos.length?`<button class="b wide" data-act="sort">☑️ 整理照片${rest.length?`（${rest.length} 張還沒分類）`:''}</button>`:''}</div>
+    <div class="svq">${canCam()?'<button class="b" data-cam="*">📷 連續拍照</button>':''}<label class="b">${canCam()?'🖼 從相簿選':'📷 一次加多張照片'}<input type="file" class="vh" data-stph="*" accept="image/*" multiple aria-label="一次加多張照片，再打勾分類"></label>${U.top(x)}${sp&&sp.photos.length?`<button class="b wide" data-act="sort">☑️ 整理照片${rest.length?`（${rest.length} 張還沒分類）`:''}</button>`:''}</div>
     ${U.lead(x)}
     <div class="panel" id="svrows">${svRowsHTML(x)}</div>
     ${RX.survey(x)}
     <h2>其他現場照片</h2>
-    <div class="photos">${stPhotos(rest)}<label class="addph" for="stPhotoIn">＋ 現場照片</label></div>
-    <input type="file" id="stPhotoIn" data-stph="" class="vh" accept="image/*" multiple>
+    <div class="photos">${stPhotos(rest)}${addPh('','id="stPhotoIn" data-stph=""','現場照片')}</div>
     <p class="note">放錯了：點那張照片，改「放在」哪一項或哪一臺。點進去也可以畫尺寸線、寫字、打馬賽克、刪除。</p>
     <details class="panel" style="margin-bottom:10px" data-sec="phtip"${isOpen('phtip',false)?' open':''}><summary>拍照和相簿的小提醒</summary><div class="pad stack" style="border-top:1px solid var(--line)">
-      <p class="note" style="margin:0"><b>想讓照片自動進相簿</b>：先用 iPhone 的「相機」拍，再按上面的「📷 一次加多張照片」選進來。${U.geo?`有 📍 的是讀到座標的照片，${GEO_HELP}。`:''}</p>
-      <p class="note" style="margin:0"><b>在 App 裡直接拍</b>：iPhone 不會自動放進相簿，拍完請按畫面底下的「存到相簿」，再選「儲存影像」。可以拍完好幾張再一起存。${U.geo?'座標會用手機定位。':''}</p></div></details>
+      ${canCam()?'<p class="note" style="margin:0"><b>連續拍照</b>：按一次快門存一張，全部拍完再按「完成」。拍的時候可以直接選是哪一項，也可以先不分，拍完再打勾分類。</p>':''}<p class="note" style="margin:0"><b>在 App 裡拍的</b>：iPhone 不會自動放進相簿，拍完請按畫面底下的「存到相簿」，再選「儲存影像」。可以拍完好幾張再一起存。${U.geo?'座標會用手機定位。':''}</p>
+      <p class="note" style="margin:0"><b>想要畫質最好，或要用夜拍、閃光燈</b>：先用 iPhone 的「相機」拍（會自動進相簿），再從相簿選進來。${U.geo?`有 📍 的是讀到座標的照片，${GEO_HELP}。`:''}</p>
+      <p class="note" style="margin:0"><b>照片是歪的</b>：點那張照片，按「↻」轉正；好幾張就到「整理照片」打勾一起轉。</p></div></details>
     <div class="panel form"><label class="fld"><span>${U.sv}日期</span><input type="date" data-rs="sv.date" value="${esc(x.sv.date)}"></label>
       <label class="fld"><span>${U.sv}人員（不印在報告）</span><input data-rs="sv.who" value="${esc(x.sv.who)}" autocomplete="off"></label>
       <label class="fld full"><span>${U.sv}備註</span><textarea data-rs="sv.note" placeholder="${U.ph}">${esc(x.sv.note)}</textarea></label></div>
@@ -3638,7 +3721,7 @@ function stPlanHTML(x,sp){const fi=svPlanOf(sp),U=stUI[x.kind],FMT='掃描檔可
       <div class="two">${imp('匯入掃描檔')}<button class="b danger" data-act="stPlanDel">🗑 刪除平面圖</button></div></div>
     <p class="note">匯入會先給你看預覽，按確定才換掉這張圖。${FMT}。</p>
     ${bm.length?`<div class="panel pad" style="margin-top:10px"><b>配線材料（含一成餘裕）</b><div class="tbl"><table style="min-width:0"><tbody>${bm.map(b=>`<tr><td>${esc(b.name)}${b.spec?`<br><small style="color:var(--muted)">${esc(b.spec)}</small>`:''}</td><td class="n"><b>${b.n}</b> ${esc(b.unit)}</td><td><small style="color:var(--muted)">${esc(b.note)}</small></td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:6px 0 0">${bomNote(rs)}</p></div>`:''}`}
-/* 資料頁共用的欄位（每一種設備都一樣）：T 文字、N 數字、Dt 日期、Sel 下拉；unit＝選單位（清單裡有就用選的，第一次還沒有任何單位、或選「自己打」才出現三個格子），own＝正在自己打 */
+/* 資料頁共用的欄位（每一種設備都一樣）：T 文字、N 數字、Dt 日期、Sel 下拉；unit＝選單位（清單裡有就用選的，第一次還沒有任何單位、或選「自己打」才出現三個格子） */
 function stForm(x){
   const T=(k,lab,ph='',cls='fld',extra='')=>`<label class="${cls}"><span>${lab}</span><input data-rs="${k}" value="${esc(getP(x,k))}" placeholder="${esc(ph)}" autocomplete="off" ${extra}></label>`;
   const N=(k,lab,u)=>{const v=getP(x,k);return `<label class="fld"><span>${lab}</span><div class="suf"><input data-rs="${k}" inputmode="decimal" value="${v==null?'':esc(v)}" autocomplete="off"><i>${u}</i></div></label>`};
@@ -3646,21 +3729,20 @@ function stForm(x){
   const Sel=(k,lab,opts)=>{const v=getP(x,k),all=v&&!opts.includes(v)?[v,...opts]:opts;
     return `<label class="fld"><span>${lab}</span><select data-rs="${k}"><option value="">（未填）</option>${all.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`};
   const UL=RADIO.units(radio.cfg.units,radio.st),k0=RADIO.unitKey(x.unit),own=view.uown||!UL.length||(!!RADIO.unitLabel(x.unit)&&!UL.some(u=>RADIO.unitKey(u)===k0));
-  return {T,N,Dt,Sel,own,unit:`${UL.length?`<label class="fld full"><span>單位</span><select data-su><option value="">選擇單位…</option>${UL.map((u,i)=>`<option value="${i}" ${!own&&RADIO.unitKey(u)===k0?'selected':''}>${esc(RADIO.unitLabel(u))}</option>`).join('')}<option value="own" ${own?'selected':''}>✏️ 自己打…</option></select></label>`:''}
-      ${own?unitFields(x.unit,k=>`data-rs="unit.${k}"`,stUI[x.kind].corps):''}`}}
-function stInfoHTML(x){const {T,N,Dt,Sel,own,unit:us}=stForm(x),age=RADIO.ageText(x.bat.installed,today());
+  return {T,N,Dt,Sel,unit:`${UL.length?`<label class="fld full"><span>單位</span><select data-su><option value="">選擇單位…</option>${UL.map((u,i)=>`<option value="${i}" ${!own&&RADIO.unitKey(u)===k0?'selected':''}>${esc(RADIO.unitLabel(u))}</option>`).join('')}<option value="own" ${own?'selected':''}>✏️ 自己打…</option></select></label>`:''}
+      ${own?unitFields(x.unit,k=>`data-rs="unit.${k}"`):''}`}}
+function stInfoHTML(x){const {T,N,Dt,Sel,unit:us}=stForm(x),age=RADIO.ageText(x.bat.installed,today());
   /* 重畫時（改電瓶日期、加頻率）保留使用者展開的區塊（isOpen 記在 secOpen，每臺分開記），否則剛填的欄位會被收起來；
    * 沒動過的區塊則是有資料才展開 */
   const filled=(...os)=>os.some(o=>Object.values(o).some(v=>v!=null&&v!==''));
   const op=(pn,has)=>`data-sec="${pn}:${x.id}"${isOpen(pn+':'+x.id,has)?' open':''}`;
-  const mdl=T('model','設備型號','','fld full'),inst=Dt('installed','安裝日期');
   return `<div class="panel form">
       ${us}
-      ${T('code','設備編號','例：APX6500-001','fld','enterkeyhint="done"')}
-      ${/* 型號比半格寬（會被切成「APX 650」），自己一整列；其他的兩兩一列 */own?mdl+T('sn','主機序號')+T('head','操作面板型號'):T('sn','主機序號')+mdl+T('head','操作面板型號')+inst}
+      ${T('code','設備編號','例：APX6500-001','fld','enterkeyhint="done"')}${T('sn','主機序號')}
+      ${/* 型號比半格寬（會被切成「APX 650」），自己一整列 */T('model','設備型號','','fld full')}
+      ${T('head','操作面板型號')}${Dt('installed','安裝日期')}
       ${T('addr','設置地點／地址','','fld full')}
       ${stGeoHTML(x)}
-      ${own?inst:''}
       <label class="fld full"><span>備註</span><textarea data-rs="note" placeholder="例：設在二樓機房、鑰匙由值班臺保管">${esc(x.note)}</textarea></label>
     </div>
     <details class="panel" style="margin-top:10px" ${op('pwr',filled(x.psu,x.bat))}><summary>電源供應器與備用電瓶</summary><div class="form" style="border-top:1px solid var(--line)">
@@ -3690,15 +3772,15 @@ function stManage(x){const {n:nm,q:qw}=RADIO.kindOf(x),dt=v=>v?new Date(v).toLoc
     <button class="b danger" data-act="stDel">刪除這${qw}${nm}</button>
     <p class="note">建立：${dt(x.created)}　最後修改：${dt(x.updated)}</p>`}
 /* 各種設備自己的畫面（固定臺在這裡，其他種類由 radio/*.js 加進來）。
- * title／side／sub(x)＝清單卡片的三段文字；sv＝第二頁的名稱；rep＝報告的名稱；brief＝卡片進度後面接的字；tabs＝分頁；page(x, 分頁, 會勘案場)＝那一頁的內容；
+ * sub(x)＝清單卡片上名稱下面那一行（沒有就不列；名稱是 RADIO.nameOf）；sv＝第二頁的名稱；rep＝報告的名稱；brief＝卡片進度後面接的字；tabs＝分頁；page(x, 分頁, 會勘案場)＝那一頁的內容；
  * hint(x, 欄位)＝還沒選時的建議值；grp(x, 欄位, 選項)＝選單裡歸在哪一組（空字串＝不分組）；note(x, 列)＝那一列下面的提示；top＝清單上方多一顆按鈕；next＝做完清單接著去哪；ph＝備註的例子；tips＝規劃重點；
  * ready(x)＝清單上的位置可以選了沒（有的種類要先選別的才知道有哪些位置）；還不行時每一項只放照片，不可以把整頁擋住：到現場常常先拍照、回來才補資料；
  * picked(x, 欄位)＝選完之後要不要自己處理重畫；report(x, 會勘案場)＝報告的內容；geo＝照片要不要記座標；head(x)＝會勘頁最上面兩行；lead(x)＝清單前面多放的東西；
  * dev＝平面圖上要放的設備（照放的順序）；room＝新房間的名稱；fill(平面圖, 設備)＝建好長方形房間後先照建議擺好；plan(x, 平面圖項目)＝平面圖下面多放的東西；copy＝複製時的說明與要重新填的；
  * peers(x)＝選單裡「別臺打過的」從哪些設備找；nud＝{step(dx,dy) 移一格, live() 按住時只重畫圖, end() 放開}＝方向鍵（data-nud） */
 const stUI={},BIGK=new Set();/* BIGK＝會勘平面圖上名稱要放大的圖塊：各種類的 dev 都算 */
-const addUI=(k,d)=>{for(const v of d.dev||[])BIGK.add(v);stUI[k]={title:x=>x.code||'未編號',need:()=>stUI[k].dev,side:x=>x.unit.post||'未填安檢所',sub:x=>x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',grp:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',ready:()=>true,picked:()=>false,geo:true,
-  head:x=>[RADIO.unitLabel(x.unit)||'還沒填單位，點這裡填',geoLine(x)],lead:()=>'',peers:x=>stOf(x.kind),nud:null,room:'值班室',fill:null,plan:()=>'',copy:['單位、型號、會勘紀錄、平面圖與配線都會複製；主機序號、座標、安裝日期留空，要重新填。','主機序號、座標與安裝日期'],...d}};
+const addUI=(k,d)=>{for(const v of d.dev||[])BIGK.add(v);stUI[k]={need:()=>stUI[k].dev,sub:x=>x.model===RADIO.MODEL?'':x.model,sv:'會勘',rep:'會勘報告',brief:()=>'',hint:()=>'',grp:()=>'',note:()=>'',top:()=>'',ph:'',tips:()=>'',ready:()=>true,picked:()=>false,geo:true,
+  head:x=>[RADIO.unitLabel(x.unit)||'還沒填單位，點這裡填',geoLine(x)],lead:()=>'',peers:x=>stOf(x.kind),nud:null,room:'值班室',fill:null,plan:()=>'',copy:['分署和隊、型號、會勘紀錄、平面圖與配線都會複製；安檢所、主機序號、座標、安裝日期留空，要重新填。','安檢所、主機序號、座標與安裝日期'],...d}};
 const nextTab=(x,t)=>{const T=stUI[x.kind].tabs;return T[T.findIndex(q=>q[0]===t)+1][0]};
 /* 放設備的順序：從主機開始，照線路走到頂樓天線 */
 addUI('fixed',{dev:['rhost','rpanel','rout','rbat','rgnd','rriser','rant'],brief:(x,sp)=>planReady(svPlanOf(sp))?'・有平面圖':'',tabs:[['info','設備資料'],['sv','會勘'],['plan','平面圖']],
@@ -3712,7 +3794,7 @@ const svTabName=x=>stUI[x.kind].tabs.find(q=>q[0]==='sv')[1];
 /* 底下固定的操作列：各種類自己的；會勘頁沒有的話，放「還沒存到相簿」 */
 const dockOf=x=>{const U=stUI[x.kind],t=stTabOf(x);return U.dock&&U.dock(x,t)||(t==='sv'?camDock():'')};
 function renderStation(x){const U=stUI[x.kind],t=stTabOf(x),sp=svProjOf(x),g=RADIO.progress(x);
-  app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.kindOf(x).n}</button><div class="title">${esc(U.title(x))}</div><label class="barbtn barcam">📷<span>加照片</span><input type="file" class="vh" data-stph="*" accept="image/*" multiple aria-label="一次加多張照片，再打勾分到各個位置"></label>`)
+  app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.kindOf(x).n}</button><div class="title nm">${esc(stFull(x))}</div><label class="barbtn barcam" data-cam="*">📷<span>加照片</span><input type="file" class="vh" data-stph="*" accept="image/*" multiple aria-label="一次加多張照片，再打勾分到各個位置"></label>`)
   +`<main>
     <div class="tabs${U.tabs.length>3?' many':''}" role="tablist">${U.tabs.map(([v,l])=>`<button role="tab" aria-selected="${t===v}" class="${t===v?'on':''}" data-act="stTab" data-v="${v}">${l}${v==='sv'&&U.tabs.length<=3?` <span id="svprog">${g.n}/${g.all}</span>`:''}</button>`).join('')}</div>
     ${U.page(x,t,sp)}
@@ -3732,13 +3814,13 @@ function renderSort(x){const sp=svProjOf(x),S=soState(sp),all=sp?phOrder(sp):[],
     <div class="soh"><select data-so="f" aria-label="要看哪些照片">${[['',`還沒分類（${cnt('')}）`],[SO_ALL,`全部（${all.length}）`],...has.map(q=>[q.k,`${q.n}（${cnt(q.k)}）`])].map(([v,t])=>`<option value="${v}" ${v===S.f?'selected':''}>${esc(t)}</option>`).join('')}</select>
       <button class="chip" data-act="soAll" ${L.length?'':'disabled'}>全選</button><button class="chip" data-act="soBig" aria-pressed="${sortBig}">${sortBig?'縮小':'放大'}</button></div>
     ${all.length&&!L.length?`<div class="panel pad stack" style="margin-bottom:10px"><b>${S.f?'這一項沒有照片了':'✓ 照片都分好了'}</b><p class="note" style="margin:0">${has.filter(q=>cnt(q.k)).map(q=>`${esc(q.s)} ${cnt(q.k)} 張`).join('、')}</p><button class="b primary" data-act="openStation" data-id="${x.id}">回${svTabName(x)}清單</button></div>`:''}
-    <div class="photos tick${sortBig?' big':''}">${L.map(o=>`<button class="ph${S.ids.has(o.id)?' sel':''}" data-act="soPick" data-id="${o.id}" aria-pressed="${S.ids.has(o.id)}" aria-label="${esc(o.nm)} 的照片"><img data-pid="${o.id}" alt="">${S.f===SO_ALL&&o.k?`<i class="phk">${esc(soName(o.k))}</i>`:''}${o.geo?PHG:''}</button>`).join('')}<label class="addph">＋ 加照片<input type="file" class="vh" data-stph="${S.f===SO_ALL?'':S.f}" accept="image/*" multiple></label></div>
+    <div class="photos tick${sortBig?' big':''}">${L.map(o=>`<button class="ph${S.ids.has(o.id)?' sel':''}" data-act="soPick" data-id="${o.id}" aria-pressed="${S.ids.has(o.id)}" aria-label="${esc(o.nm)} 的照片"><img data-pid="${o.id}" alt="">${S.f===SO_ALL&&o.k?`<i class="phk">${esc(soName(o.k))}</i>`:''}${o.geo?PHG:''}</button>`).join('')}${addPh(S.f===SO_ALL?'':S.f,`data-stph="${S.f===SO_ALL?'':S.f}"`,'加照片')}</div>
     ${S.f||!L.length?'':'<p class="note">不屬於任何一項的不用移，報告會放在「其他」。</p>'}
   </main>${soDock(x)}`;
   loadIds(L.map(o=>o.id))}
 /* 下面的操作列：選了要移到哪一項就直接移，移錯按「復原」 */
 function soDock(x){const sp=svProjOf(x),S=soState(sp),n=S.ids.size,left=sp?S.f===SO_ALL?sp.photos.length:stPh(sp,S.f).length:0;if(!left&&!S.undo)return '';const T=RADIO.cleanTags(sp.pt,sp.photos),cnt=k=>Object.values(T).filter(v=>v===k).length;
-  return `<div class="dock"><div><div class="dock-s"><span>${n?`已勾 ${n} 張`:S.undo?esc(S.undo.msg):'點照片打勾，再選要移到哪一項'}</span>${n?'<button class="chip" data-act="soNone">取消勾選</button>':S.undo?'<button class="chip" data-act="soUndo">復原</button>':''}</div>
+  return `<div class="dock"><div><div class="dock-s"><span>${n?`已勾 ${n} 張`:S.undo?esc(S.undo.msg):'點照片打勾，再選要移到哪一項'}</span>${n?'<i><button class="chip" data-act="soRot">↻ 轉正</button><button class="chip" data-act="soNone">取消勾選</button></i>':S.undo?'<button class="chip" data-act="soUndo">復原</button>':''}</div>
     ${left?`<div class="dock-m"><select data-so="to" aria-label="移到哪一項" ${n?'':'disabled'}><option value="__">${n?`把這 ${n} 張移到…`:'還沒勾照片'}</option>${RADIO.stepsOf(x).filter(q=>q.k!==S.f).map(q=>`<option value="${q.k}">${esc(q.n)}${cnt(q.k)?`（已有 ${cnt(q.k)} 張）`:''}</option>`).join('')}${S.f===''?'':'<option value="">其他（不分類）</option>'}${stPeers(x).length?'<option value="__st">↗ 移到別臺…</option>':''}<option value="__del">🗑 刪除這 ${n} 張</option></select>${n&&canAlb()?'<button class="b" data-act="soAlbum">📥 存到相簿</button>':''}</div>`:''}</div></div>`}
 function soDockSet(){const x=curSt(),el=$('.dock');if(x&&el)el.outerHTML=soDock(x)}
 function soTags(sp,t){if(Object.keys(t).length)sp.pt=t;else delete sp.pt;save()}
@@ -3748,7 +3830,7 @@ async function soMove(x,to){const sp=svProjOf(x),S=view.so;if(!sp||!S)return;con
     if(!await dropPhotos(sp,ids))return toast('刪除失敗，照片都還在：請關閉 App 重開後再試');S.ids.clear();S.undo=null;soRender();return toast(`已刪除 ${n} 張照片`)}
   const old=RADIO.cleanTags(sp.pt,sp.photos);
   if(to==='__st'){soDockSet();const g=await pickSt(x,n,ids.every(id=>old[id]===old[ids[0]])?old[ids[0]]:'');if(!g||view.so!==S)return;
-    S.undo={ids,to:g.x.id,old:stMove(x,g.x,ids,g.k),msg:`已把 ${n} 張移到 ${stName(g.x)}「${soName(g.k)}」`};S.ids.clear();return soRender()}
+    S.undo={ids,to:g.x.id,old:stMove(x,g.x,ids,g.k),msg:`已把 ${n} 張移到「${stFull(g.x)}」的${soName(g.k)}`};S.ids.clear();return soRender()}
   soTags(sp,RADIO.retag(old,sp.photos,ids,to));S.undo={ids,old,msg:`已把 ${n} 張移到「${soName(to)}」`};S.ids.clear();soRender()}
 /* 復原：只把剛才那幾張放回原來的項目，並且重新勾起來，可以馬上改移到別項 */
 function soUndo(x){const sp=svProjOf(x),S=view.so,u=S&&S.undo;if(!sp||!u)return;
@@ -3787,14 +3869,15 @@ async function toAlbum(ids,raw,one){const L=[],used=new Set();let sum=0;
 const albDone=(n,left)=>toast(`已送出 ${n} 張，選「儲存影像」的就在相簿裡了${left?`。還有 ${left} 張，請再按一次「存到相簿」`:''}`);
 async function camSave(){const L=await toAlbum(camIds(),true);if(!L.length)return;soRender();albDone(L.length,camIds().length)}
 /* ---------- 照片移到別臺 ---------- */
-const stName=x=>x.code||stUI[x.kind].side(x);
+/* 選單上的一臺：地點，後面接編號 */
+const stLab=x=>{const n=RADIO.nameOf(x);return x.code&&x.code!==n?`${n}　${x.code}`:n};
 /* 除了這一臺，還有哪些可以移過去（藏起來的種類不列） */
-const stPeers=x=>kindsOn().map(k=>[RADIO.KIND[k].n,RADIO.group(stOf(k)).flatMap(g=>g.list).filter(q=>q!==x)]).filter(q=>q[1].length);
+const stPeers=x=>kindsOn().map(k=>[RADIO.KIND[k].n,stList(k).filter(q=>q!==x)]).filter(q=>q[1].length);
 /* 「放在哪一項」的選項；v＝現在選的 */
 const phOpts=(x,v)=>[...RADIO.stepsOf(x).map(q=>[q.k,q.n]),['','其他（不分類）']].map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${esc(n)}</option>`).join('');
 /* 選哪一臺、放在哪一項；取消回 null。k＝原本在哪一項，那一臺有同樣的項目就先選好 */
 function pickSt(x,n,k){return new Promise(res=>{let y=null;const m=modal(`<p><b>把${n>1?`這 ${n} 張照片`:'這張照片'}移到別臺</b></p>
-    <div class="stack"><select data-ps="st" aria-label="移到哪一臺"><option value="">選哪一臺…</option>${stPeers(x).map(([g,L])=>`<optgroup label="${esc(g)}">${L.map(q=>`<option value="${q.id}">${esc(stName(q))}　${esc(stUI[q.kind].side(q))}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div class="stack"><select data-ps="st" aria-label="移到哪一臺"><option value="">選哪一臺…</option>${stPeers(x).map(([g,L])=>`<optgroup label="${esc(g)}">${L.map(q=>`<option value="${q.id}">${esc(stLab(q))}</option>`).join('')}</optgroup>`).join('')}</select>
       <select data-ps="k" aria-label="放在哪一項" disabled><option>放在哪一項</option></select></div>
     <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1" disabled>移過去</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;const v=mm.querySelector('[data-ps="k"]').value;mm.remove();res(b.dataset.r==='1'&&y?{x:y,k:v}:null)});
   const [a,c,ok]=['[data-ps="st"]','[data-ps="k"]','[data-r="1"]'].map(q=>m.querySelector(q));m.addEventListener('click',e=>{if(e.target===m)res(null)});
@@ -3814,10 +3897,10 @@ function renderNotes(x){view.nd=view.nd||today();view.np=view.np||{};
       <details data-sec="nthelp"${isOpen('nthelp',false)?' open':''}><summary class="note" style="cursor:pointer;margin:0">看得懂哪些項目？</summary><p class="note" style="margin:6px 0 0">主機（機櫃、機箱）、面板、天線、饋線、電源（插座）、電瓶、接地（接地箱）、日期、人員、地址、備註。饋線那一行會自動分出線材和長度。其他項目會整行放進會勘備註，不會不見。</p></details></div>
     <div id="ntOut"></div></main><div class="dock" id="ntDock"></div>`;noteShow()}
 function noteShow(){const FX=stOf('fixed'),r=view.nt=NOTES.plan(noteDraft,FX,RADIO.units(radio.cfg.units,radio.st),view.pid||'',view.np),B=r.blocks,has=!!noteDraft.trim(),btn=$('#ntBtn'),dk=$('#ntDock');
-  const M=NOTES.make(B,FX,{now:'',id:()=>'new',date:view.nd}),made=M.list.slice(),all=RADIO.group(FX).flatMap(g=>g.list),lab=x=>`${x.code||'未編號'}　${x.unit.post||'未填安檢所'}`;
+  const M=NOTES.make(B,FX,{now:'',id:()=>'new',date:view.nd}),made=M.list.slice(),all=stList('fixed');
   btn.textContent=has?'清除文字':'📋 貼上剛才複製的文字';btn.dataset.act=has?'ntClear':'ntPaste';btn.className=has?'b':'b primary';
   $('#ntOut').innerHTML=B.map((b,i)=>{const old=radio.st.find(x=>x.id===b.to),nw=old||b.to==='new'?made.shift():null,by=id=>B.some(q=>q!==b&&q.to===id),near=all.filter(x=>b.ids.includes(x.id)),R=NOTES.rows(old,b.set);
-      const o=(v,t,off)=>`<option value="${esc(v)}" ${v===b.to?'selected':''} ${off?'disabled':''}>${esc(t)}</option>`,sx=x=>o(x.id,lab(x)+(by(x.id)?'（別段已經選了）':''),by(x.id));
+      const o=(v,t,off)=>`<option value="${esc(v)}" ${v===b.to?'selected':''} ${off?'disabled':''}>${esc(t)}</option>`,sx=x=>o(x.id,stLab(x)+(by(x.id)?'（別段已經選了）':''),by(x.id));
       if(nw&&(!old||RADIO.unitKey(old.unit)!==RADIO.unitKey(nw.unit)))R.unshift({l:'單位',v:RADIO.unitLabel(nw.unit)||'沒寫，匯入後再填'});if(nw&&!old)R.unshift({l:'編號',v:nw.code});
       return `<div class="panel pad ntb${b.to==='skip'?' off':b.to?'':' ask'}" data-ntb="${i}"><b>${esc(b.name||'沒寫單位名')}</b>
         <select data-nt="${i}" aria-label="${esc(b.name||'這一段')}要放到哪一臺">${b.to?'':o('',b.ids.length>1?`有 ${b.ids.length} 臺很像，請選一臺`:'請選要放到哪一臺')}${near.map(sx).join('')}${o('new','＋ 新增一臺')}${all.filter(x=>!near.includes(x)).map(sx).join('')}${o('skip','✕ 這一段不要匯入')}</select>
@@ -3841,16 +3924,16 @@ function renderUnits(){
   +`<main>
     <p class="note">建好單位，新增設備時就能直接選。改名會連同用到它的設備一起改。</p>
     <h2>新增單位</h2>
-    <div class="panel form">${unitFields({br:'',grp:'',post:''},k=>`id="u_${k}"`)}<div class="fld" style="justify-content:end"><button class="b primary" data-act="unitAdd">加入</button></div></div>
+    <div class="panel form">${unitFields({br:'',grp:'',post:''},k=>`id="u_${k}"`)}<div class="fld full"><button class="b primary" data-act="unitAdd">加入</button></div></div>
     <h2>現有單位（${L.length}）</h2>
-    <div class="panel">${L.length?L.map(u=>`<div class="urow"><span class="nm"><b>${esc(u.post||u.grp||u.br)}</b><small>${esc(RADIO.unitLabel(u))}・${u.n} 臺</small></span>
+    <div class="panel">${L.length?L.map(u=>`<div class="urow"><span class="nm"><b>${esc(RADIO.unitName(u))}</b><small>${esc(RADIO.unitLabel(u))}・${u.n} 臺</small></span>
       <button class="chip" data-act="unitRen" data-k="${esc(RADIO.unitKey(u))}">改名</button><button class="chip" data-act="unitDel" data-k="${esc(RADIO.unitKey(u))}" ${u.n?'disabled':''}>刪除</button></div>`).join('')
       :'<p class="empty">還沒有單位。</p>'}</div>
   </main>`;
 }
 function unitByKey(k){return RADIO.units(radio.cfg.units,radio.st).find(u=>RADIO.unitKey(u)===k)}
 function renameUnitSheet(u){return new Promise(res=>{
-  const m=modal(`<p>單位改名（${u.n} 臺設備會一起改）</p><div class="stack">${['br','grp','post'].map((k,i)=>`<label class="fld"><span>${['分署','岸巡隊','安檢所'][i]}</span><input id="rn_${k}" value="${esc(u[k])}" autocomplete="off"></label>`).join('')}</div>
+  const m=modal(`<p>單位改名（${u.n} 臺設備會一起改）</p><div class="stack">${Object.entries(UNITL).map(([k,[lab]])=>`<label class="fld"><span>${lab}</span><input id="rn_${k}" value="${esc(u[k])}" autocomplete="off"></label>`).join('')}</div>
     <div class="sheet-row" style="margin-top:12px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">儲存</button></div>`,
     (e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;const to=b.dataset.r==='1'?{br:$('#rn_br').value,grp:$('#rn_grp').value,post:$('#rn_post').value}:null;mm.remove();res(to)});
   m.addEventListener('click',e=>{if(e.target===m)res(null)});
@@ -3869,12 +3952,12 @@ function renderProject(p){
   const photos=phOrder(p).map(o=>phThumb(o,'photo','照片')).join('');
   const tel=p.phone?`<a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">撥號</a>`:'';
   const nav=p.addr?`<a href="https://maps.apple.com/?q=${encodeURIComponent(p.addr)}" target="_blank" rel="noopener">導航</a>`:'';
-  const sv=isSvProj(p)?p.radio:'';
-  app.innerHTML=bar(`${sv?`<button class="back" data-act="openStation" data-id="${sv}">‹ ${RADIO.kindOf(radio.st.find(x=>x.id===sv)).n}</button>`:'<button class="back" data-act="home">‹ 案場</button>'}<div class="title">${esc(p.name||'未命名案場')}</div>`)
+  const sv=isSvProj(p)?p.radio:'',nm=pName(p);
+  app.innerHTML=bar(`${sv?`<button class="back" data-act="openStation" data-id="${sv}">‹ ${RADIO.kindOf(radio.st.find(x=>x.id===sv)).n}</button>`:'<button class="back" data-act="home">‹ 案場</button>'}<div class="title${sv?' nm':''}">${esc(nm||'未命名案場')}</div>`)
   +`<main>
     <h2>客戶資料</h2>
     <div class="panel form">
-      <label class="fld"><span>業主</span><input data-pf="name" value="${esc(p.name)}" placeholder="例：王先生" autocomplete="off"></label>
+      <label class="fld"><span>業主</span><input data-pf="name" value="${esc(sv&&nm!==p.name?'':p.name)}" placeholder="${esc(sv?nm:'例：王先生')}" autocomplete="off"></label>
       <label class="fld"><span>進度</span><select data-pf="status">${STATUS.map(s=>`<option ${s===p.status?'selected':''}>${s}</option>`).join('')}</select></label>
       <label class="fld"><span>電話</span><div class="row"><input data-pf="phone" type="tel" value="${esc(p.phone)}" autocomplete="off">${tel}</div></label>
       <label class="fld"><span>丈量日期</span><input data-pf="date" type="date" value="${esc(p.date)}"></label>
@@ -3894,9 +3977,8 @@ function renderProject(p){
       <p class="note" style="margin:0">iPhone 鍵盤的麥克風可以直接語音輸入。沒寫單位時以 ${unit} 計算。</p>
     </div></div>`:''}
     <h2>現場照片</h2>
-    <div class="photos">${photos}<label class="addph" for="photoIn">＋ 拍照 / 相簿</label></div>
+    <div class="photos">${photos}${addPh('','id="photoIn"','拍照 / 相簿')}</div>
     ${p.photos.length?'<p class="note">點照片可以畫尺寸線、箭頭、文字、馬賽克，也可以刪除。</p>':''}
-    <input type="file" id="photoIn" class="vh" accept="image/*" multiple>
     <h2>報價</h2>
     <div class="panel form">
       <label class="fld"><span>其他費用（拆舊、運費等）</span><div class="suf"><input inputmode="numeric" data-pf="extra" value="${+p.extra||0}"><i>元</i></div></label>
@@ -3946,7 +4028,7 @@ function wkMetric(it){const p=it.p,q=WORK.qty(p),a=WORK.amount(p);
 function wkQtyField(p){const auto=WORK.auto(p);
   return `<label class="fld"><span>數量${auto?'（依尺寸自動算）':''}</span><div class="suf"><input inputmode="decimal" data-wk="n" value="${auto?fmtQ(WORK.qty(p)).replace(/,/g,''):(+p.n||'')}"${auto?' readonly':''} placeholder="0" autocomplete="off"><i>${esc(p.unit)}</i></div></label>`}
 function renderWork(p,it){const idx=p.items.indexOf(it),w=it.p,D=WORK.DIMS[w.unit]||[],cats=WORK.CATS.includes(w.cat)?WORK.CATS:[w.cat,...WORK.CATS];
-  app.innerHTML=bar(`<button class="back" data-act="toProject">‹ ${esc(p.name||'案場')}</button><div class="title">#${idx+1} ${esc(w.name||'工項')}</div>`)
+  app.innerHTML=bar(`<button class="back" data-act="toProject">‹ ${esc(pName(p)||'案場')}</button><div class="title">#${idx+1} ${esc(w.name||'工項')}</div>`)
   +`<main>
     <div class="metric" id="metric">${wkMetric(it)}</div>
     <h2>工項內容</h2>
@@ -3977,7 +4059,7 @@ function renderItem(p,it){
   const idx=p.items.indexOf(it),t=TYPES[it.type],is3d=view.tab==='3d',isC=it.type==='canopy',isR=it.type==='room',tool=view.tool||'';
   const aiPhotos=AI&&AIimg&&p.photos.length?`<p class="note" style="margin:0">點選要給 AI 看的現場照片（最多 ${Math.min(3,AIimg.maxCount)} 張）</p>
       <div class="photos">${p.photos.map(id=>`<button class="ph${aiSel.has(id)?' sel':''}" data-act="aiPick" data-id="${id}" aria-pressed="${aiSel.has(id)}"><img data-pid="${id}" alt=""></button>`).join('')}</div>`:'';
-  app.innerHTML=bar(`<button class="back" data-act="toProject">‹ ${esc(p.name||'案場')}</button><div class="title">#${idx+1} ${t.n}</div>`)
+  app.innerHTML=bar(`<button class="back" data-act="toProject">‹ ${esc(pName(p)||'案場')}</button><div class="title">#${idx+1} ${t.n}</div>`)
   +`<main>
     <div class="tabs" role="tablist"><button class="${is3d?'':'on'}" data-act="tab" data-t="plan" role="tab" aria-selected="${!is3d}">平面圖</button><button class="${is3d?'on':''}" data-act="tab" data-t="3d" role="tab" aria-selected="${is3d}">3D</button></div>
     ${is3d?`<div class="v3" id="v3"></div><div class="views"><button data-act="cam" data-v="iso">立體</button><button data-act="cam" data-v="front">正面</button><button data-act="cam" data-v="side">側面</button><button data-act="cam" data-v="top">俯視</button></div><p class="note">單指旋轉，雙指縮放。</p>`
@@ -4156,7 +4238,7 @@ function nudStep(dx,dy){const it=curItem(),s=view.fsel;if(!it||it.type!=='floor'
 const NUD={t:0,at:0,on:false};
 const NUDF={step:(x,y)=>nudStep(x*fnud,y*fnud),live(){view.fdrag=true;fRefresh(true)},end(){view.fdrag=false;fRefresh();fPanel()}};
 /* 平面圖用上面那組；設備頁的圖由那一種設備自己處理 */
-const nudOf=()=>{const x=view.name==='station'&&curSt();return x?stUI[x.kind].nud:NUDF};
+const nudOf=()=>{const x=view.name==='station'&&curSt();return x?stUI[x.kind].nud:PG[view.name]?PG[view.name].nud:NUDF};
 function nudStop(){if(!NUD.on)return;NUD.on=false;clearTimeout(NUD.t);NUD.at=Date.now();NUD.f.end()}
 function nudHold(dx,dy){nudStop();const f=NUD.f=nudOf();if(!f)return;NUD.on=true;let n=0;const go=()=>{if(!NUD.on)return;NUD.at=Date.now();if(!f.step(dx,dy))return nudStop();f.live();NUD.t=setTimeout(go,n++?90:420)};go()}
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('[data-nud]');if(!b||e.button>0)return;e.preventDefault();
@@ -4488,7 +4570,7 @@ function renderFloor(p,it){const idx=p.items.indexOf(it),st=view.fstep==null?1:v
       ${AI?'<button class="b" data-act="aiCheck" id="aiBtn">AI 檢查這個格局</button>':''}</div><div class="ai-out" id="aiOut"></div></div>
     ${galleryHTML(it)}`;
   /* 會勘平面圖：返回直接回固定臺（中間不再經過業主／報價那一頁），也不放住宅格局方案 */
-  app.innerHTML=bar(x?`<button class="back" data-act="openStation" data-id="${p.radio}">‹ ${esc(stUI[x.kind].title(x))}</button><div class="title">平面圖</div>`:`<button class="back" data-act="toProject">‹ ${esc(p.name||'案場')}</button><div class="title">#${idx+1} ${esc(it.loc||'整層平面配置')}</div>`)
+  app.innerHTML=bar(x?`<button class="back" data-act="openStation" data-id="${p.radio}">‹ ${esc(RADIO.nameOf(x))}</button><div class="title">平面圖</div>`:`<button class="back" data-act="toProject">‹ ${esc(pName(p)||'案場')}</button><div class="title">#${idx+1} ${esc(it.loc||'整層平面配置')}</div>`)
   +`<main class="fpm">
     <div class="fp-steps${sv?' s3':''}" role="tablist">${(sv?[steps[1],steps[3],steps[0]]:steps).map(([n,ic,l,sl])=>`<button class="${st===n?'on':''}" data-act="fStep" data-n="${n}" role="tab" aria-selected="${st===n}" aria-label="${l}">${ic} <span class="l">${l}</span><span class="s">${sl}</span></button>`).join('')}</div>
     ${st===0?floorStep0(it.p,it):st===1?(sv?svStep1(it.p,it):floorStep1(it.p,it)):st===2?floorStep2(it.p,it):floorStep3(it.p,it)}
@@ -4874,7 +4956,7 @@ function renderSettings(){
     </div>
     <h2>備份與匯入</h2>
     <div class="stack">
-      <button class="b primary" data-act="backupAll">備份全部資料（含照片）</button>
+      <button class="b primary" data-act="backupAll">備份全部資料（含照片）</button>${RX.bak()}
       <label class="b" for="importIn" style="cursor:pointer">匯入備份檔</label>
       <input type="file" id="importIn" class="vh" accept=".json,application/json">
     </div>
@@ -4889,11 +4971,10 @@ function onField(e){const t=e.target;
   for(const f of FLD)if(f(e,t))return;
   if(e.type==='change'){
     if(t.id==='photoIn'){addPhotos(Array.from(t.files||[]));t.value='';return}
-    /* 一次加好幾張、又沒有指定是哪一項：加完直接到「整理照片」打勾。從別的分頁加的，分完一律回到清單那一頁，才看得到照片放在哪裡 */
-    if(t.dataset.stph!==undefined){const x=curSt(),fs=Array.from(t.files||[]),k=t.dataset.stph,all=k==='*',on=document.activeElement;t.value='';if(!x||!fs.length)return;
+    if(t.dataset.stph!==undefined){const x=curSt(),fs=Array.from(t.files||[]),k=t.dataset.stph,on=document.activeElement;t.value='';if(!x||!fs.length)return;
       /* 正在打字的欄位先收尾：編號、日期離開欄位才會存，等一下就換頁了 */
       if(on&&on!==t&&on.matches('input,textarea'))on.blur();
-      addPhotos(fs,svEnsure(x),all?'':k).then(a=>{if(curSt()===x&&view.name==='station'&&a.length&&(all||!k&&a.length>1)){stTab[x.id]='sv';go('sort',x.id)}});return}
+      stAdd(x,fs,k);return}
     if(t.dataset.so){const x=curSt(),S=view.so;if(!x||!S)return;if(t.dataset.so==='to')return void soMove(x,t.value);S.f=t.value;S.ids.clear();S.undo=null;render();return scrollTo(0,0)}
     if(t.dataset.nt){const b=view.nt&&view.nt.blocks[+t.dataset.nt];if(b){view.np[b.key]=t.value;noteShow()}return}
     if(t.id==='ntDate'){view.nd=t.value;return noteShow()}
@@ -4917,10 +4998,10 @@ function onField(e){const t=e.target;
     if(r.err){if(fin){toast(r.err);t.value=cur0==null?'':cur0}return}
     if(k==='code'){if(!fin)return;if(!r.v){t.value=x.code;return toast('設備編號不能空白')}
       const d=RADIO.dupCode(radio.st,r.v,x.id);if(d){t.value=x.code;return toast(`設備編號「${r.v}」已經有了（${RADIO.unitLabel(d.unit)||'未填單位'}），請換一個`)}
-      x.code=r.v;t.value=r.v;const ti=$('.title');if(ti)ti.textContent=r.v;rTouch(x);return}
+      x.code=r.v;t.value=r.v;$('.title').textContent=stFull(x);rTouch(x);return}
     if(RADIO.F[k][0]==='n'&&!fin&&r.v===cur0)return;
-    setPath(x,k,r.v);rTouch(x);
-    if(fin&&k==='sn'){const d=RADIO.dupSn(radio.st,r.v,x.id);if(d)toast(`提醒：主機序號和「${d.code||'未編號'}」相同，請確認沒有打錯`)}
+    setPath(x,k,r.v);rTouch(x);const ti=$('.title.nm');if(ti)ti.textContent=stFull(x);
+    if(fin&&k==='sn'){const d=RADIO.dupSn(radio.st,r.v,x.id);if(d)toast(`提醒：主機序號和「${stFull(d)}」相同，請確認沒有打錯`)}
     /* 設備用到的單位會自動出現在單位清單（RADIO.units 會合併），這裡不寫進清單：
      * 逐格填「分署 → 岸巡隊 → 安檢所」時每離開一格就存，會留下一堆只填一半的單位 */
     if(k.startsWith('unit.'))refreshUnitDL(x.unit);
@@ -4976,7 +5057,7 @@ function onField(e){const t=e.target;
   if(t.dataset.pf){const p=cur();if(!p)return;const k=t.dataset.pf;
     if(k==='extra'){const n=parseFloat(t.value);p.extra=Number.isFinite(n)?n:0;const q=$('#qtot');if(q&&hasPrices(p))q.innerHTML=quoteLine(quoteTotals(p))}
     else p[k]=t.value;
-    if(k==='name'){const ti=$('.title');if(ti)ti.textContent=t.value||'未命名案場'}save();return}
+    if(k==='name'){const ti=$('.title');if(ti)ti.textContent=pName(p)||'未命名案場'}save();return}
   const it=curItem();if(!it)return;
   if(t.dataset.if){const k=t.dataset.if;
     if(k==='qty'){const n=parseInt(t.value,10);if(!(n>0))return;it.qty=Math.min(n,999)}else it[k]=t.value;
@@ -5052,16 +5133,17 @@ app.addEventListener('click',async e=>{
     case 'rClear':{const n=radio.st.length;if(!await ask2(`刪除丈量大師裡的 ${n} 臺無線電資料？`,'固定臺、會勘照片、平面圖都會從丈量大師刪除，無法復原。請先確認新的「無線電大師」裡都看得到、照片也打得開。'))return;
       busy(true,'正在刪除…');try{for(const x of radio.st.slice())if(!await stDrop(x)){toast(DELFAIL);return go('list')}
         await store.del(RADIO.K.cfg);radio.cfg=RADIO.cleanCfg(null);settings.radioOn=false;settings.home='proj';delete settings.rMoved;saveSettings();toast(`已刪除 ${n} 臺，丈量大師現在只剩門窗案場`);return go('list')}finally{busy(false)}}
-    case 'stBackup':{const x=curSt(),sp=x&&svProjOf(x);return x&&backup(sp?[sp]:[],'one',[x])}
+    case 'stBackup':{const x=curSt(),sp=x&&svProjOf(x);return x&&backup(sp?[sp]:[],'some',[x])}
     case 'svHint':{const x=curSt(),k=b.dataset.k,q=x&&RADIO.stepAt(x,k),v=q&&stUI[x.kind].hint(x,q.f.find(f=>f.p===k));return v?svSet(x,k,v):undefined}
     case 'newStation':{if(radio.err)return;const K=homeKind(),all=stOf(K),last=all.slice().sort((a,c)=>(c.created||'').localeCompare(a.created||''))[0],x=RADIO.blank(uid(),rNow(),K);
-      /* 編號自動給下一號、會勘日期先填今天；單位與會勘人員沿用上一臺（同一個安檢所常一次建好幾臺），都可以改 */
-      x.code=RADIO.nextCode(all,RADIO.KIND[K].pre);x.sv.date=today();if(last){x.unit={...last.unit};x.sv.who=last.sv.who}radio.st.push(x);rTouch(x);return go('station',x.id)}
+      /* 編號自動給下一號、會勘日期先填今天；分署、隊與會勘人員沿用上一臺，都可以改 */
+      x.code=RADIO.nextCode(all,RADIO.KIND[K].pre);x.sv.date=today();if(last){x.unit=RADIO.nextUnit(last);x.sv.who=last.sv.who}radio.st.push(x);rTouch(x);return goNew(x)}
     /* 從清單點進來一律先看「設備資料」；從平面圖、會勘案場返回才回到原本那一頁 */
     case 'openStation':if(view.name==='list')delete stTab[b.dataset.id];return go('station',b.dataset.id);
     case 'stPhoto':{const x=curSt();return peOpen(x&&svProjOf(x),b.dataset.id)}
     case 'sort':{const x=curSt();return x&&go('sort',x.id)}
     case 'soPick':{const S=view.so,id=b.dataset.id;if(!S)return;const on=!S.ids.delete(id);if(on)S.ids.add(id);b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);return soDockSet()}
+    case 'soRot':{const x=curSt(),sp=x&&svProjOf(x),S=view.so;if(!sp||!S||!S.ids.size)return;if(await rotPhotos(sp,sp.photos.filter(id=>S.ids.has(id)))&&view.so===S)soRender();return}
     case 'soAll':case 'soNone':{const S=view.so;if(!S)return;for(const el of app.querySelectorAll('.tick .ph')){const on=a==='soAll';if(on)S.ids.add(el.dataset.id);else S.ids.delete(el.dataset.id);el.classList.toggle('sel',on);el.setAttribute('aria-pressed',on)}return soDockSet()}
     case 'soBig':sortBig=!sortBig;return soRender();
     case 'soUndo':{const x=curSt();return x&&soUndo(x)}
@@ -5081,7 +5163,7 @@ app.addEventListener('click',async e=>{
     case 'stTab':{const x=curSt();if(!x)return;stTab[x.id]=b.dataset.v;svOwn='';view.uown=false;render();return scrollTo(0,0)}
     case 'svPlan':{const x=curSt();if(!x)return;const ok=planReady(svPlanOf(svProjOf(x)));if(!ok){secOpen.dxfin=false;secOpen.svhelp=false}return void svOpen(x,ok?1:0)}
     case 'stPlanDel':{const x=curSt(),sp=x&&svProjOf(x),fi=svPlanOf(sp);if(!fi)return;
-      if(!await ask2(`刪除「${x.code||'未編號'}」的平面圖？`,'圖上的牆、門窗、設備和線都會刪除，無法復原。會勘紀錄、照片、已經加進報價的材料都會留著。'))return;
+      if(!await ask2(`刪除「${stFull(x)}」的平面圖？`,'圖上的牆、門窗、設備和線都會刪除，無法復原。會勘紀錄、照片、已經加進報價的材料都會留著。'))return;
       if(!await dropItem(sp,fi))return toast(DELFAIL);
       render();scrollTo(0,0);return planGone(sp)}
     /* 長方形房間：等同「繞一圈丈量」填四面牆，尺寸存在同一份丈量資料，之後可以回頭改 */
@@ -5094,7 +5176,7 @@ app.addEventListener('click',async e=>{
       const ins=document.querySelectorAll('[data-rq][data-k="mhz"]');if(ins.length)ins[ins.length-1].focus();return}
     case 'rfDel':{const x=curSt();if(!x)return;x.freqs.splice(+b.dataset.i,1);rTouch(x);const at=scrollY;render();scrollTo(0,at);return}
     case 'stDel':{const x=curSt();if(!x)return;
-      if(!await ask2(`刪除「${stUI[x.kind].title(x)}」？`,`這${RADIO.kindOf(x).q}的基本資料、照片、平面圖${RAPP?'、記下來的問題':''}都會一起刪除，無法復原。建議先到「設定」備份。`))return;
+      if(!await ask2(`刪除「${stFull(x)}」？`,`這${RADIO.kindOf(x).q}的基本資料、照片、平面圖${RAPP?'、記下來的問題':''}都會一起刪除，無法復原。建議先到「設定」備份。`))return;
       if(!await stDrop(x))return toast(DELFAIL);
       /* 刪掉最後一臺時單位不要跟著從清單消失（之後換新設備還會用到） */
       if(x.unit.br||x.unit.grp||x.unit.post){const n0=radio.cfg.units.length;radio.cfg.units=RADIO.mergeUnits(radio.cfg.units,[x.unit]);if(radio.cfg.units.length!==n0)rCfgTouch()}
@@ -5315,7 +5397,7 @@ function peUI(){const E=pe,d=peDoc();if(!E)return;const q=s=>E.el.querySelector(
   q('.pe-info').innerHTML=m?`<span><b>已選：${MARK.T[m.t]}</b><small>拖曳可移動${MARK.handles(m).length?'，拉圓點可調整':''}</small></span><i>${m.t==='dim'||m.t==='text'?`<button data-e="edit">${m.t==='dim'?'改尺寸':'改文字'}</button>`:''}<button class="red" data-e="mdel">刪除標註</button><button data-e="desel">✓</button></i>`
     :`<span><b>照片 ${o.n||E.i+1}/${n}</b><small>${esc(E.err||PE_HINT[E.tool]||o.nm||(n>1?'左右滑動可換照片':d&&d.m.length?'點標註可移動、修改':'選工具，直接在照片上畫'))}</small></span><i>${n>1?`<button data-e="prev" aria-label="上一張" ${E.i?'':'disabled'}>‹</button><button data-e="next" aria-label="下一張" ${E.i<n-1?'':'disabled'}>›</button>`:''}<button class="red" data-e="pdel">刪除照片</button></i>`;
   peGeo();const c=m?m.c:E.c,z=m?m.z:E.z;
-  q('.pe-col').innerHTML=!m&&!E.tool?`${x?`<label class="pe-put">放在<select data-pk="1" aria-label="這張照片放在哪一項">${phOpts(x,o.k||'')}${stPeers(x).length?'<option value="__st">↗ 移到別臺…</option>':''}</select></label>`:''}<button class="pe-alb" data-e="share" ${E.img?'':'disabled'}>${canAlb()?'📥 存到相簿':'分享'}</button>`
+  q('.pe-col').innerHTML=!m&&!E.tool?`${x?`<label class="pe-put">放在<select data-pk="1" aria-label="這張照片放在哪一項">${phOpts(x,o.k||'')}${stPeers(x).length?'<option value="__st">↗ 移到別臺…</option>':''}</select></label>`:''}<button class="pe-alb" data-e="rot" aria-label="順時針轉 90 度" ${E.img?'':'disabled'}>↻${x?'':' 轉正'}</button><button class="pe-alb" data-e="share" ${E.img?'':'disabled'}>${canAlb()?'📥 存到相簿':'分享'}</button>`
     :MARK.COL.map(([t,h],i)=>`<button data-e="col" data-v="${i}" class="${i===c?'on':''}" style="--c:${h}" aria-label="${t}色" aria-pressed="${i===c}"></button>`).join('')+`<select data-pz="1" aria-label="粗細與字的大小">${['小','中','大'].map((t,i)=>`<option value="${i+1}" ${z===i+1?'selected':''}>${t}</option>`).join('')}</select>`;
   q('.pe-tools').innerHTML=[['','看圖'],...Object.entries(MARK.T)].map(([k,t])=>`<button data-e="tool" data-v="${k}" class="${k===E.tool?'on':''}" aria-pressed="${k===E.tool}"><i>${PE_ICON[k]}</i>${t}</button>`).join('')}
 /* 改了就換一份新的清單：復原只要記舊清單的參照 */
@@ -5380,7 +5462,7 @@ async function pePut(k){const E=pe,id=E.ids[E.i],p=E.p,x=radio.st.find(q=>q.id==
   peUI();/* 選單先回到原本那一項 */const g=await pickSt(x,1,(p.pt||{})[id]||'');if(!g||pe!==E||E.ids[E.i]!==id)return;
   /* 剛畫的標註跟著照片走：先存好再移，不然移走之後就沒有地方按完成 */
   const d=E.docs.get(id);if(d&&peDirty(d)&&!await peSave([[id,d]]))return;
-  stMove(x,g.x,[id],g.k);toast(`已移到 ${stName(g.x)}「${soName(g.k)}」`);if(pe===E)peGone(id)}
+  stMove(x,g.x,[id],g.k);toast(`已移到「${stFull(g.x)}」的${soName(g.k)}`);if(pe===E)peGone(id)}
 /* 這張已經不在這個案場（刪掉或移走）：看下一張，沒有了就關掉 */
 function peGone(id){const E=pe;E.docs.delete(id);E.ids=E.ids.filter(q=>q!==id);if(!E.ids.length)return peClose();return peLoad(Math.min(E.i,E.ids.length-1))}
 async function peClick(e){const b=e.target.closest('[data-e]'),E=pe;if(!b||!E)return;const a=b.dataset.e,v=b.dataset.v,d=peDoc();
@@ -5403,9 +5485,109 @@ async function peClick(e){const b=e.target.closest('[data-e]'),E=pe;if(!b||!E)re
     case 'share':{if(!E.img||!d)return;const id=E.ids[E.i];
       try{const o=d.m.length?dataURLtoBlob(peBake(E.img,d)):null;if(!canAlb())return void await saveFile(fname(E.p,`照片${phNo(E.p,id)}`,'jpg'),o||dataURLtoBlob(E.src));
         if((await toAlbum([id],true,o)).length)albDone(1,0)}catch(err){toast('分享失敗：'+(err&&err.message||err))}return}
+    case 'rot':{const id=E.ids[E.i];if(!E.img||!d)return;/* 剛畫的標註先存好，才會跟著一起轉 */if(peDirty(d)&&!await peSave([[id,d]])||pe!==E)return;if(await rotPhotos(E.p,[id])&&pe===E){E.docs.delete(id);await peLoad(E.i)}return}
     case 'pdel':{const id=E.ids[E.i];if(!await ask2('刪除這張照片？','照片和上面的標註會一起刪除，無法復原。')||pe!==E)return;
       if(!await dropPhotos(E.p,[id]))return toast(DELFAIL);toast('已刪除照片');return peGone(id)}
   }}
+/* ================= 連續拍照 =================
+ * iPhone 的網頁用內建相機一次只能拍一張，拍完就跳回來，所以自己開一個相機畫面：按一次快門存一張，按「完成」才離開。
+ * 每一張馬上存進手機，中途切出去或被系統關掉，拍好的都在。
+ * 畫質：先留下按快門那一刻的畫面，再請手機拍一張正式的（iPhone 要 iOS 18.4 以後）；正式的失敗、太慢或拍壞了，就用畫面那一張，不會漏拍。
+ * 開不了相機（沒有允許、在 Claude 裡、在電腦上）就照舊：用內建相機一張一張拍，或選檔案 */
+let cam=null;
+const canCam=()=>!window.claude&&navigator.maxTouchPoints>0&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+/* 頁面上的「📷」（data-cam＝哪一項，* ＝先不分）。別的頁面自己的在 PG[…].cam */
+app.addEventListener('click',e=>{const b=canCam()&&e.target.closest('[data-cam]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();
+  /* 正在打字的欄位先收尾：編號、日期離開欄位才會存 */const a=document.activeElement;if(a&&a!==e.target&&a.matches('input,textarea'))a.blur();camGo(b.dataset.cam)},true);
+async function camGo(k){const P=PG[view.name],x=curSt(),p=cur(),o=P&&P.cam?P.cam():x?{name:stFull(x),x,p:()=>svEnsure(x),done(ids){soRender();stAdded(x,ids,k)},add:async(fs,v)=>stAdded(x,await addPhotos(fs,svEnsure(x),v),k)}:{name:pName(p)||'現場照片',p:()=>p,done:soRender,add:fs=>addPhotos(fs,p)};
+  /* iPhone 用動作感測器要先問，問的理由講在前面；問過就不再出現這一張說明 */
+  if(CAM_ASK&&IOS&&settings.tilt==null){if(await choose('連續拍照','按一次快門拍一張，全部拍完再按「完成」。\niPhone 會先問兩件事，都請按「允許」：\n1. 動作與方向：手機橫著拿，照片會自動轉正\n2. 相機',[['1','知道了，開始拍照','primary']])==null)return;settings.tilt=true;saveSettings()}
+  return camOpen({...o,k:k==='*'?'':k})}
+async function camOpen(o){if(cam)return;const el=document.createElement('div'),C=cam={...o,el,ids:[],wait:0,slow:0,q:Promise.resolve(),seq:0,tilt:0,hand:0,auto:false,z:1,y0:scrollY};
+  el.className='cam'+(o.x?'':' nop');el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','連續拍照');el.tabIndex=-1;
+  el.innerHTML=`<div class="cam-top"><b>${esc(o.name)}</b><label class="cam-b">🖼 相簿<input type="file" class="vh" data-cm="file" accept="image/*" multiple aria-label="改從相簿選照片"></label></div>
+    <div class="cam-st"><video playsinline muted autoplay></video><img class="cam-pic" alt="剛拍的照片" hidden><div class="cam-msg" role="status"></div><div class="cam-opt"></div></div>
+    ${o.x?`<div class="cam-put"><button data-cm="go" data-v="-1" aria-label="上一項">‹</button><select data-cm="k" aria-label="拍的照片放在哪一項">${camSteps(o.x).map(([v,t])=>`<option value="${v}">${esc(v?'放在：'+t:t)}</option>`).join('')}</select><button data-cm="go" data-v="1" aria-label="下一項">›</button></div>`:''}
+    <div class="cam-btm"><button class="cam-th" data-cm="look" aria-label="看剛拍的照片"></button><button class="cam-go" data-cm="shot" aria-label="拍照"></button><button class="cam-ok" data-cm="end">完成</button></div>`;
+  document.body.appendChild(el);app.inert=true;el.focus({preventScroll:true});document.documentElement.classList.add('pe-open');wakeView();C.v=el.querySelector('video');C.v.muted=true;
+  el.addEventListener('click',camClick);el.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('.sheet'))el.querySelector('.cam-ok').click()});el.addEventListener('change',e=>{const t=e.target,F=t.dataset.cm==='file'&&Array.from(t.files||[]);if(t.dataset.cm==='k'){C.k=t.value;camUI()}else if(F&&F.length)camEnd(F)});
+  /* 方向感測先問完再開相機：兩個詢問同時跳，iPhone 可能只顯示一個 */
+  camUI();if(!CAM_ASK||!IOS||settings.tilt)await camTilt(C);if(cam===C)await camStart(C)}
+/* 開始看手機怎麼拿。iPhone 要先允許（問過就記住結果），一直沒有回答也不擋著相機；別的手機不會問，沒有拒絕就是可以用 */
+const CAM_ASK=!!(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission);
+async function camTilt(C){let r='granted';if(CAM_ASK){try{r=await Promise.race([DeviceMotionEvent.requestPermission(),sleep(3e4)])}catch(e){r=''}if(IOS&&(r==='granted'||r==='denied')){settings.tilt=r==='granted';saveSettings()}}
+  const y=IOS?r==='granted':r!=='denied';if(y&&cam===C)addEventListener('devicemotion',camMotion);return y}
+/* 可以放的項目；最後一個是先不分，拍完再到「整理照片」分 */
+const camSteps=x=>[...RADIO.stepsOf(x).map(q=>[q.k,q.n]),['','先不分是哪一項']];
+async function camStart(C,id=''){camStop(C);C.err=null;C.dev=id;camUI();const v={width:{ideal:1920},height:{ideal:1440}},n=++C.seq,/* 又重開了一次，或已經離開：這一次的不要了 */gone=()=>cam!==C||C.seq!==n;
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{...v,deviceId:{exact:id}}:{...v,facingMode:{ideal:'environment'}}});if(gone())return s.getTracks().forEach(t=>t.stop());
+    C.st=s;C.tr=s.getVideoTracks()[0];C.v.srcObject=s;await C.v.play().catch(()=>{});if(gone())return;
+    C.cap=C.tr.getCapabilities?C.tr.getCapabilities():{};try{C.ic=window.ImageCapture&&ImageCapture.prototype.takePhoto?new ImageCapture(C.tr):null}catch(e){}
+    C.tr.onended=C.tr.onmute=()=>camAlive(C);C.on=true;C.light=false;
+    /* 允許以後才看得到鏡頭名稱：有超廣角的手機，機房、車上這種窄的地方可以用 0.5× */
+    if(C.wide==null){C.wide='';try{const u=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='videoinput'&&/ultra.?wide|超廣角/i.test(d.label)&&!/front|前置/i.test(d.label));if(u&&u.deviceId!==C.tr.getSettings().deviceId)C.wide=u.deviceId}catch(e){}if(gone())return}}
+  catch(err){if(gone())return;if(id){toast('這個鏡頭打不開，換回原來的');C.z=1;return camStart(C)}camStop(C);const e=err&&err.name;
+    C.err=e==='NotAllowedError'||e==='SecurityError'?['沒有允許使用相機','按「再試一次」，iPhone 問的時候選「允許」。沒有再問的話：到「設定 → App → Safari → 相機」（舊版是「設定 → Safari → 相機」）選「允許」，把這個 App 關掉重開。']:e==='NotFoundError'||e==='OverconstrainedError'?['找不到相機','']:['相機打不開',e==='NotReadableError'||e==='AbortError'?'可能是別的 App 正在用相機，關掉它再試一次。':String(err&&err.message||err)]}
+  camUI()}
+function camStop(C){if(C.st)for(const t of C.st.getTracks()){t.onended=t.onmute=null;t.stop()}C.st=C.tr=C.ic=null;C.on=false;C.v.srcObject=null}
+/* 切出去再回來、來電話，iPhone 會把相機停掉：畫面沒有在動就重新打開 */
+function camAlive(C){const ok=()=>cam===C&&!C.end&&C.on&&document.visibilityState==='visible';if(!ok())return;clearTimeout(C.chk);const v=C.v,t=v.currentTime,F=!!v.requestVideoFrameCallback;let f=0;if(F)v.requestVideoFrameCallback(()=>f=1);
+  /* 正在拍正式的那一張時，畫面本來就會停一下 */C.chk=setTimeout(()=>{if(ok())C.busy?camAlive(C):(C.tr.readyState==='ended'||v.paused||(F?!f:v.currentTime===t))&&camStart(C,C.dev).then(()=>C.z===2&&camZoom(C,2))},1200)}
+document.addEventListener('visibilitychange',()=>{if(cam)camAlive(cam)});addEventListener('resize',()=>camUI());
+/* 手機怎麼拿：畫面鎖住不轉的時候，只能靠重力判斷。iPhone 給的正負號和規格相反 */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+function camMotion(e){const C=cam,g=e.accelerationIncludingGravity,s=IOS?1:-1;if(!C||!g||g.x==null)return;const t=CAM.tilt(g.x*s,g.y*s,C.tilt);if(C.auto&&t===C.tilt)return;C.auto=true;C.tilt=t;camUI()}
+/* 畫面自己已經跟著轉幾度；照片還要順時針轉幾度才是正的 */
+const camAng=()=>(((window.orientation??(screen.orientation&&screen.orientation.angle))||0)+360)%360,camCW=C=>C.auto?(camAng()-C.tilt+360)%360:innerWidth>innerHeight?0:C.hand;
+const camHas=C=>[...(C.wide?[[.5,'0.5×']]:[]),[1,'1×'],...(C.cap&&C.cap.zoom&&C.cap.zoom.max>=2?[[2,'2×']]:[])];
+function camUI(){const C=cam;if(!C)return;const q=k=>C.el.querySelector(k),id=C.ids[C.ids.length-1],pic=C.see!=null,cw=camCW(C),L=camHas(C),n=C.ids.length+C.wait;
+  C.el.classList.toggle('see',pic);C.el.style.setProperty('--cr',`${(360-cw)%360}deg`);q('.cam-pic').hidden=!pic;q('.cam-go').disabled=!C.on||pic||C.wait>2||!!C.end;q('.cam-go').classList.toggle('wait',C.wait>0);
+  const th=q('.cam-th');th.disabled=!id;if(C.th!==id){C.th=id;th.innerHTML=id?`<img src="${esc(photoCache.get(id)||'')}" alt=""><i></i>`:''}if(id)th.lastChild.textContent=n;q('.cam-ok').disabled=!!C.end;q('.cam-ok').textContent=C.end?'存檔中…':pic?'繼續拍':'完成';
+  const s=q('[data-cm="k"]');if(s&&s.value!==C.k)s.value=C.k;
+  q('.cam-msg').innerHTML=C.err?`<b>${esc(C.err[0])}</b>${C.err[1]?`<p>${esc(C.err[1])}</p>`:''}<button data-cm="again">再試一次</button><label class="cam-b">📷 用手機內建的相機拍（一次一張）<input type="file" class="vh" data-cm="file" accept="image/*" capture="environment"></label>`:C.on||C.end?'':'<p>正在打開相機…</p>';
+  q('.cam-opt').innerHTML=pic?`${n>1?`<button data-cm="see" data-v="-1" aria-label="上一張" ${C.see?'':'disabled'}>‹</button><span>${C.see+1}/${C.ids.length}</span><button data-cm="see" data-v="1" aria-label="下一張" ${C.see<C.ids.length-1?'':'disabled'}>›</button>`:''}<button class="red" data-cm="del">🗑 刪掉這張</button>`
+    :C.on?`${L.length>1?L.map(([z,t])=>`<button data-cm="z" data-v="${z}" class="${z===C.z?'on':''}" aria-pressed="${z===C.z}">${t}</button>`).join(''):''}${C.cap&&C.cap.torch?`<button data-cm="light" class="${C.light?'on':''}" aria-pressed="${!!C.light}">🔦 燈</button>`:''}${C.auto?cw?'<span>橫著拍，會自動轉正</span>':'':innerWidth>innerHeight?'':`<button data-cm="hand" class="${C.hand?'on':''}" aria-pressed="${!!C.hand}">📱 ${C.hand?'橫拿（頭朝左）':'直拿'}</button>${settings.tilt===false?'<button data-cm="tilt">自動轉正</button>':''}`}`:''}
+async function camZoom(C,z){try{await C.tr.applyConstraints({advanced:[{zoom:z}]});C.z=z}catch(e){C.z=1}camUI()}
+async function camClick(e){const C=cam,b=e.target.closest('[data-cm]');if(!C||!b||C.end||b.matches('input,select'))return;const v=+b.dataset.v;
+  switch(b.dataset.cm){
+    case 'shot':return camShot();
+    case 'end':if(C.see!=null){C.see=null;return camUI()}return camEnd();
+    case 'again':return camStart(C);
+    case 'go':{const S=camSteps(C.x).map(q=>q[0]);C.k=S[(S.indexOf(C.k)+v+S.length)%S.length];return camUI()}
+    case 'hand':C.hand=C.hand?0:270;return camUI();
+    case 'tilt':if(!await camTilt(C))toast('iPhone 沒有再問：把 App 關掉重開，再按一次「自動轉正」');return camUI();
+    case 'light':try{await C.tr.applyConstraints({advanced:[{torch:!C.light}]});C.light=!C.light}catch(err){toast('這支手機不能在這裡開燈')}return camUI();
+    case 'z':if(v===C.z)return;if(v===.5){C.z=v;return camStart(C,C.wide)}if(C.dev){C.z=1;await camStart(C)}return camHas(C).some(q=>q[0]===2)?camZoom(C,v):camUI();
+    case 'look':return camSee(C.ids.length-1);
+    case 'see':return camSee(C.see+v);
+    case 'del':{const id=C.ids[C.see];if(!await ask2('刪除這張照片？','刪掉就救不回來了，要重拍一張。')||cam!==C)return;if(!await dropPhotos(C.p(),[id]))return toast(DELFAIL);C.ids=C.ids.filter(q=>q!==id);if(!C.ids.length){C.see=null;return camUI()}return camSee(Math.min(C.see,C.ids.length-1))}
+  }}
+/* 看剛拍的有沒有糊掉：讀存好的那一張，不是縮圖 */
+async function camSee(i){const C=cam,id=C.ids[i];if(!id)return;const d=await store.get('photo:'+id);if(cam!==C||C.end||!d)return;C.see=i;C.el.querySelector('.cam-pic').src=d;camUI()}
+/* ---------- 按快門 ---------- */
+function camShot(){const C=cam,v=C.v,W=v.videoWidth,H=v.videoHeight;if(!C.on||C.see!=null||C.wait>2||!W||v.readyState<2)return;
+  const s=Math.min(1,2048/Math.max(W,H)),cv=document.createElement('canvas');cv.width=Math.round(W*s);cv.height=Math.round(H*s);cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+  const S={cv,cw:camCW(C),k:C.k,job:C.ic&&!C.busy&&C.slow<2?camPhoto(C):null},st=C.el.querySelector('.cam-st');C.wait++;st.classList.remove('snap');void st.offsetWidth;st.classList.add('snap');camUI();
+  C.q=C.q.then(()=>camPut(C,S)).catch(err=>toast('這張沒有存進去：'+(err&&err.message||err))).then(()=>{C.wait--;if(cam===C)camUI()})}
+/* 請手機拍一張正式的。連續兩次失敗或太慢，這一次就不再試，免得每一張都要等 */
+async function camPhoto(C){C.busy=true;try{const b=await Promise.race([C.ic.takePhoto(),sleep(4000)]);if(b&&b.size){C.slow=0;return b}}catch(e){}finally{C.busy=false}C.slow++;return null}
+async function camPut(C,{cv,cw,k,job}){const b=await job,p=C.p();let r=null;if(b)try{r=await camFull(b,cv,cw)}catch(e){}
+  const [d,t,f]=r||[shrink(cv,2048,.88,cw),shrink(cv,640,.8,cw)];cv.width=cv.height=0;
+  /* 設備先寫進去：照片記的是這臺的 id，不可以照片存了、設備卻不見 */if(!C.ids.length&&isSvProj(p)){svTouch(p);await rFlush()}
+  const id=await phPut(p,d,t,{k,cam:canAlb()});if(!id)throw new Error('手機空間不足，請先備份並刪除舊照片');C.ids.push(id);if(f)camKeep(id,f)}
+/* 正式的那一張：和按快門時的畫面比對，像才用、方向也照畫面。回傳 [存進 App 的, 縮圖, 存到相簿的原始檔] */
+async function camFull(b,cv,cw){const A=cv.width/cv.height,u=new Uint8Array(await b.arrayBuffer());return withImg(b,im=>{const k=CAM.fit(camGray(cv,A),[camGray(im,A),camGray(im,1/A)],24);if(k<0||Math.max(imW(im),imH(im))<Math.max(cv.width,cv.height))return null;
+    const r=(k+cw)%360,m=CAM.mark(u,r);return [shrink(im,2048,.8,r),shrink(im,640,.8,r),m&&new File([m],'image.jpg',{type:'image/jpeg'})]})}
+/* 24×24 的灰階小圖，比方向用。A＝只取中間長寬比是 A 的那一塊：正式的照片常比畫面看到的多。先縮到 240 再平均，大圖直接縮會有雜點 */
+function camGray(im,A){const W=imW(im),H=imH(im),w=Math.min(W,H*A),h=w/A,c=document.createElement('canvas');c.width=c.height=240;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,(W-w)/2,(H-h)/2,w,h,0,0,240,240);const d=x.getImageData(0,0,240,240).data,o=Array(576).fill(0);
+  for(let i=0;i<57600;i++)o[(i/2400|0)*24+(i%240/10|0)]+=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;return o}
+/* 原始檔在記憶體裡，最多留 48 MB；更早拍的，存到相簿時改用存在 App 裡的（長邊 2048） */
+function camKeep(id,f){camF.set(id,f);let s=0;for(const [k,b] of [...camF].reverse())if((s+=b.size)>48e6)camF.delete(k)}
+/* files＝改從相簿選（或用內建相機拍）的 */
+async function camEnd(files){const C=cam;if(!C||C.end)return;C.end=true;C.see=null;camUI();/* 剛按的那一張還在拍，先等它好再關鏡頭 */await C.q;clearTimeout(C.chk);camStop(C);
+  removeEventListener('devicemotion',camMotion);cam=null;C.el.remove();app.inert=false;document.documentElement.classList.remove('pe-open');wakeView();scrollTo(0,C.y0);
+  const n=C.ids.length;if(n){const p=C.p();svTouch(p);save();if(!files)toast(`已加入 ${n} 張照片`);await C.done(C.ids);if(svGeo(p)&&!geoOff)geoShots(C.ids)}
+  if(files)await C.add(files,C.k)}
 /* ================= 案場複製 ================= */
 /* 照片一張一張複製（不共用檔案，否則刪一邊會連另一邊的照片一起不見）；中途寫不進去就把已複製的清掉，不留半套 */
 async function copyPhotos(ids){const map=new Map();let n=0;
@@ -5418,17 +5600,21 @@ async function copyProject(p){const ids=PROJ.photoIds(p);let ph=false;
     const q=normProject(PROJ.copy(p,{uid,photos:map,name:PROJ.copyName(p.name,projects.map(x=>x.name)),date:today(),status:STATUS[0]}));projects.unshift(q);save();go('project',q.id);
     toast(`已複製成「${q.name}」`)}
   finally{busy(false)}}
+/* 打開剛新增、剛複製的這一臺。固定臺的名稱就是地點：直接把單位三格打開，看得到沿用了哪個隊、還要填哪裡 */
+function goNew(x){go('station',x.id);if(!RADIO.kindOf(x).place&&!x.unit.post&&RADIO.unitLabel(x.unit)){view.uown=true;render()}}
 /* 複製固定臺：設備資料＋它的會勘案場（平面圖、配線、工項，照片可選）。會勘案場先寫好才建設備，中途失敗不會留下空殼 */
 async function copyStationUI(x){const sp=svProjOf(x),ids=sp?PROJ.photoIds(sp):[],code=RADIO.nextCode(radio.st,RADIO.kindOf(x).pre),o=ids.length?[['1',`連照片一起複製（${ids.length} 張）`,'primary'],['0','不要照片，只複製資料','']]:[['0','複製','primary']];
-  const U=stUI[x.kind],r=await choose(`複製「${U.title(x)}」成新的一${RADIO.kindOf(x).q}：${code}`,U.copy[0],o);if(r==null)return;
+  const U=stUI[x.kind],r=await choose(`複製「${stFull(x)}」成新的一${RADIO.kindOf(x).q}：${code}`,U.copy[0],o);if(r==null)return;
   try{const map=r==='1'?await copyPhotos(ids):null;if(r==='1'&&!map)return toast('複製失敗：手機空間可能不足，沒有新增任何東西');
-    const n=RADIO.copyStation(x,uid(),code,rNow());if(sp){const q=normProject(PROJ.copy(sp,{uid,photos:map,name:`${code} 會勘`,date:today()}));q.radio=n.id;projects.unshift(q);save()}
-    radio.st.push(n);rTouch(n);go('station',n.id);toast(`已複製成 ${code}，請填${U.copy[1]}`)}
+    const n=RADIO.copyStation(x,uid(),code,rNow());if(sp){const q=normProject(PROJ.copy(sp,{uid,photos:map,name:'',date:today()}));q.radio=n.id;projects.unshift(q);save()}
+    radio.st.push(n);rTouch(n);goNew(n);toast(`已複製成 ${code}，請填${U.copy[1]}`)}
   finally{busy(false)}}
 /* ================= 照片與標誌 ================= */
 /* 縮到長邊 max 以內、轉成 JPEG。手機記憶體不夠時畫布會交出空的圖，要當成失敗，不能存進去 */
-function shrink(img,max,q){const W=img.naturalWidth,H=img.naturalHeight,s=Math.min(1,max/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*s));c.height=Math.max(1,Math.round(H*s));
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+const imW=im=>im.naturalWidth||im.width,imH=im=>im.naturalHeight||im.height;
+/* cw＝順時針轉幾度（0、90、180、270）；img 也可以是畫布 */
+function shrink(img,max,q,cw=0){const W=imW(img),H=imH(img),s=Math.min(1,max/Math.max(W,H)),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(H*s)),c=document.createElement('canvas');[c.width,c.height]=cw%180?[h,w]:[w,h];
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.setTransform(...{0:[1,0,0,1,0,0],90:[0,1,-1,0,h,0],180:[-1,0,0,-1,w,h],270:[0,-1,1,0,0,w]}[cw]);x.drawImage(img,0,0,w,h);
   const d=c.toDataURL('image/jpeg',q);c.width=c.height=0;if(!d.startsWith('data:image/'))throw new Error('手機記憶體不足，請關掉其他 App 再試');return d}
 const thumbOf=(img,d)=>Math.max(img.naturalWidth,img.naturalHeight)<=900?d:shrink(img,640,.8);
 async function withImg(file,fn){const u=URL.createObjectURL(file);try{return fn(await loadImg(u))}finally{URL.revokeObjectURL(u)}}
@@ -5439,6 +5625,10 @@ async function stDrop(x){radio.dirty.delete(x.id);const pb=RX.drop(x.id),[ki,ks]
   if(!ki||!ks||!await store.batchRetry([],[RADIO.K.st+x.id,...ki,...ks,...pb.keys])){pb.undo();return false}pb.done();
   const sp=svProjOf(x);radio.st=radio.st.filter(y=>y.id!==x.id);if(sp){await delProjData(sp);flush()}return true}
 async function delProjData(p){for(const id of PROJ.photoIds(p))if(!phUsed(p,id))await delPhoto(id);projects=projects.filter(x=>x.id!==p.id)}
+/* 一張照片存進去：和案場清單放同一個交易，一次加幾十張時，中途切出去或被系統關掉，處理好的都還在，也不會留下沒有案場的照片。
+ * d 照片、t 縮圖；k 分類、g 座標、cam 在 App 裡拍的（還沒存到相簿）。回傳照片 id，存不進去是空字串 */
+async function phPut(p,d,t,{k='',g=null,cam=false}){const id=uid();p.photos.push(id);if(k)(p.pt=p.pt||{})[id]=k;if(g)(p.pg=p.pg||{})[id]=g;if(cam)settings.cam=[...camIds(),id];
+  if(!await store.batchRetry([['photo:'+id,d],['projects',projects],...(cam?[['settings',settings]]:[])])){forget(p,[id]);return ''}cachePhoto(id,t);return id}
 /* tag：會勘照片分類（主機、天線…），一般案場不用。會勘照片另外記座標（p.pg） */
 /* 這個會勘案場的照片要不要記座標：要的話回傳那一臺設備（車裝臺會到處跑，不記） */
 const svGeo=p=>{const x=isSvProj(p)&&radio.st.find(q=>q.id===p.radio);return x&&stUI[x.kind].geo?x:null};
@@ -5446,17 +5636,28 @@ async function addPhotos(files,p=cur(),tag=''){const add=[];if(!p||!files.length
   if(n>1)wake(true);/* 幾十張要處理一陣子，螢幕暗掉就會停住 */
   try{if(isSvProj(p)){svTouch(p);await rFlush()}/* 設備先寫進去：照片記的是這臺的 id，不可以照片存了、設備卻不見；修改時間也要更新，另一支手機匯入時才知道這邊比較新 */
     for(;i<n;i++){const f=files[i];if(n>1)busy(true,`正在處理照片…（${i+1}/${n}）`);
-      try{const ex=x||isCam(f)?await photoExif(f):{},g=x&&ex.geo,cam=ex.shot&&canAlb(),id=uid(),[d,t]=await withImg(f,im=>{const w=im.naturalWidth,h=im.naturalHeight,d=shrink(im,2048,.8);if(Math.max(w,h)<1000)small=`${w}×${h}`;return [d,thumbOf(im,d)]});
-        /* 每一張都和案場清單放同一個交易存：一次加幾十張，中途切出去或被系統關掉，處理好的都還在，也不會留下沒有案場的照片 */
-        p.photos.push(id);if(tag)(p.pt=p.pt||{})[id]=tag;if(g)(p.pg=p.pg||{})[id]=g;if(cam)settings.cam=[...camIds(),id];
-        if(!await store.batchRetry([['photo:'+id,d],['projects',projects],...(cam?[['settings',settings]]:[])])){forget(p,[id]);M.push(`手機空間不足，有 ${n-i} 張沒有存進去：請先備份並刪除舊照片`);break}
-        add.push(id);cachePhoto(id,t);if(cam)camF.set(id,f);if(g){got++;fill=geoFill(x,g)||fill}else if(x&&ex.shot&&!geoOff)shot.push(id)}
+      try{const ex=x||isCam(f)?await photoExif(f):{},g=x&&ex.geo,cam=ex.shot&&canAlb(),[d,t]=await withImg(f,im=>{const w=im.naturalWidth,h=im.naturalHeight,d=shrink(im,2048,.8);if(Math.max(w,h)<1000)small=`${w}×${h}`;return [d,thumbOf(im,d)]});
+        const id=await phPut(p,d,t,{k:tag,g,cam});if(!id){M.push(`手機空間不足，有 ${n-i} 張沒有存進去：請先備份並刪除舊照片`);break}
+        add.push(id);if(cam)camF.set(id,f);if(g){got++;fill=geoFill(x,g)||fill}else if(x&&ex.shot&&!geoOff)shot.push(id)}
       catch(err){fail++}}
     const at=scrollY;render();scrollTo(0,at);const none=x?i-fail-got-shot.length:0;
     if(fail)M.push(`${fail} 張照片無法讀取`);if(got)M.push(`已讀到${n>1?` ${got} 張的`:''}座標${fill?'，並填到設備資料':''}`);if(none)M.push(`${n>1?none+' 張':'這張照片'}沒有座標`);
     if(small)M.push(`有照片只有 ${small}，放大會糊：從相簿選照片時，大小請選「實際大小」`);if(M.length)toast(M.join('；'))}
   finally{busy(false);wakeView()}
   if(shot.length)geoShots(shot);return add}
+/* 會勘照片加進去。k＝哪一項、'*'＝先不分 */
+async function stAdd(x,fs,k){stAdded(x,await addPhotos(fs,svEnsure(x),k==='*'?'':k),k)}
+/* 一次加好幾張、又沒有指定是哪一項：直接到「整理照片」打勾。從別的分頁加的，分完一律回到清單那一頁，才看得到照片放在哪裡 */
+function stAdded(x,ids,k){const sp=svProjOf(x);if(curSt()!==x||view.name!=='station'||!ids.length||k&&k!=='*'||!k&&ids.length<2)return;stTab[x.id]='sv';
+  /* 連續拍照時已經分好的，不用再整理 */if(ids.some(id=>!(sp.pt||{})[id]))go('sort',x.id);else if(k)go('station',x.id)}
+/* ---------- 照片轉正 ---------- */
+/* 照片、原圖和標註一起順時針轉 90 度，一張一張存。回傳轉好幾張 */
+async function rotPhotos(p,ids){let n=0;
+  try{for(const id of ids){busy(true,ids.length>1?`正在轉照片…（${n+1}/${ids.length}）`:'正在轉照片…');const r=await peSrc(id);if(!r)continue;const im=await loadImg(r.src),W=imW(im),H=imH(im),src=shrink(im,Math.max(W,H),.9,90),m=MARK.clean(r.m,W,H).map(q=>MARK.turn(q,H)),
+        out=m.length?peBake(await loadImg(src),{W:H,H:W,m}):src;if(!await store.batchRetry([['photo:'+id,out],...(m.length?[['pe:'+id,{v:1,src,W:H,H:W,m}]]:[])]))throw new Error('手機空間可能不足');
+      photoCache.delete(id);/* 剛拍的原始檔還是歪的，存到相簿改用轉好的這一張 */camF.delete(id);n++}}
+  catch(err){toast(`${n?`只轉好 ${n} 張，其他的`:''}沒有轉成功：${err&&err.message||err}`)}
+  finally{busy(false)}if(n)svTouch(p);return n}
 /* ---------- 照片座標 ---------- */
 /* 從原始檔讀座標：一次 1 MB、前後重疊 64 KB（EXIF 一段最長 64 KB，才不會剛好切斷）。JPEG 的 EXIF 一定在最前面；HEIC（檔頭有 ftyp）可能放在後面，要往下找。
  * shot＝在網頁裡直接開相機拍的：iPhone 會重新壓縮成 image.jpg，座標和拍攝日期都不見（只能用手機定位補），也不會進相簿 */
@@ -5504,7 +5705,7 @@ async function saveFile(name,blob){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return true;
 }
 const safeName=s=>String(s||'').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40);
-const fname=(p,suf,ext)=>`${safeName(p.name||'案場')}_${p.date||today()}_${safeName(suf)}.${ext}`;
+const fname=(p,suf,ext)=>`${safeName(pName(p)||'案場')}_${p.date||today()}_${safeName(suf)}.${ext}`;
 
 /* ---------- PDF：A4 150dpi，圖框 + 標題欄 ---------- */
 const PW=1240,PH=1754,INK='#1B2430',MUTED='#5D6B7A',TB=1496;
@@ -5526,7 +5727,7 @@ function sheet(x,p,title,n,N){
   x.font=CF(500,19);x.fillStyle=MUTED;let yy=TB+96;
   for(const s of [c.phone&&'電話 '+c.phone,c.addr,[c.taxid&&'統編 '+c.taxid,c.line&&'LINE '+c.line].filter(Boolean).join('　')].filter(Boolean)){x.fillText(fit(x,s,490-tx),tx,yy);yy+=28}
   const lab=(l,v,X,Y,w)=>{x.fillStyle=MUTED;x.font=CF(500,18);x.fillText(l,X,Y);x.fillStyle=INK;x.font=CF(600,22);x.fillText(fit(x,v||'—',w),X+74,Y)};
-  lab('業主',p.name,516,TB+50,262);lab('電話',p.phone,516,TB+90,262);
+  lab('業主',pName(p),516,TB+50,262);lab('電話',p.phone,516,TB+90,262);
   x.fillStyle=MUTED;x.font=CF(500,18);x.fillText('工程地址',516,TB+130);x.fillStyle=INK;x.font=CF(600,21);
   lines(x,p.addr||'—',330).slice(0,2).forEach((l,i)=>x.fillText(l,516,TB+160+i*28));
   x.fillStyle=INK;x.font=CF(700,26);x.fillText(fit(x,title,310),876,TB+52);
@@ -5695,7 +5896,9 @@ async function repDocx(title,bl,figs,ph,foot){const imgs=new Map(),media=[],file
 /* PDF：先排版（每頁一串畫圖動作），知道總頁數後再一頁一頁畫，畫完就放掉，記憶體裡永遠只有一頁。
  * 文字、表格、平面圖畫成 300 DPI；照片不畫進頁面，直接把照片檔放進 PDF（over），放大看才不會糊 */
 async function repPDF(title,bl,figs,ph,foot){
-  const M=110,CW=PW-M*2,TOP=110,BOT=PH-140,LH=31,PAD=9,F=CF(500,21),FB=CF(700,21),mx=document.createElement('canvas').getContext('2d'),pages=[[]];let y=TOP,bad=0;
+  const M=110,CW=PW-M*2,TOP=110,BOT=PH-140,LH=31,PAD=9,F=CF(500,21),FB=CF(700,21),mx=document.createElement('canvas').getContext('2d'),pages=[[]],at=[];let y=TOP,bad=0;
+  /* 目錄的頁碼排完版才知道，畫的時候才換上去 */
+  const pg=l=>/^@p\d+$/.test(l)?String(at[+l.slice(2)]||''):l;
   const put=f=>pages[pages.length-1].push(f),brk=()=>{pages.push([]);y=TOP},need=h=>{if(y+h>BOT&&y>TOP)brk()},wrap=(s,font,w)=>{mx.font=font;return lines(mx,s,w)};
   const txt=(s,tx,ty,font,c,al)=>put(g=>{g.font=font;g.fillStyle=c||INK;g.textAlign=al||'left';g.fillText(s,tx,ty);g.textAlign='left'});
   const widths=a=>a.map(v=>CW*v/100);
@@ -5703,7 +5906,7 @@ async function repPDF(title,bl,figs,ph,foot){
   const cells=(ws,vals,al,hd)=>{let cx=M;return vals.map((s,i)=>{const w=ws[i],h=hd[i],c={x:cx,w,h,al:al[i],L:wrap(s,h?FB:F,w-24)};cx+=w;return c})};
   const draw=(cs,a,b)=>{const y0=y,h=(b-a)*LH+PAD*2;for(const c of cs){const L=c.L.slice(a,b),off=a||b<Math.max(...cs.map(q=>q.L.length))?0:(b-L.length)*LH/2;
       put(g=>{if(c.h){g.fillStyle='#EEF1F4';g.fillRect(c.x,y0,c.w,h)}g.strokeStyle='#8A94A0';g.lineWidth=1.5;g.strokeRect(c.x,y0,c.w,h);g.fillStyle=INK;g.font=c.h?FB:F;g.textAlign=c.al==='r'?'right':c.al==='c'?'center':'left';
-        const tx=c.al==='r'?c.x+c.w-12:c.al==='c'?c.x+c.w/2:c.x+12;L.forEach((l,i)=>g.fillText(l,tx,y0+PAD+off+i*LH+23));g.textAlign='left'})}y+=h};
+        const tx=c.al==='r'?c.x+c.w-12:c.al==='c'?c.x+c.w/2:c.x+12;L.forEach((l,i)=>g.fillText(pg(l),tx,y0+PAD+off+i*LH+23));g.textAlign='left'})}y+=h};
   const rowOut=(cs,head,first)=>{const n=Math.max(...cs.map(c=>c.L.length)),hh=head?Math.max(...head.map(c=>c.L.length))*LH+PAD*2:0,next=()=>{brk();if(head)draw(head,0,Math.max(...head.map(c=>c.L.length)))};
     for(let a=0;a<n;){const room=Math.floor((BOT-y-PAD*2)/LH);if(n-a<=room){draw(cs,a,n);return}if(room<2||a===0&&!first&&n*LH+PAD*2+hh<=BOT-TOP){next();continue}draw(cs,a,a+room);a+=room;next()}};
   const no=n=>Array(n).fill(false),yes=n=>Array(n).fill(true),fig=b=>{const f=figs[b.k||'plan'];if(!f)return null;const [w,h]=f.size(CW*2,b.h?Math.round(b.h*118):1560);return {f,w,h}};/* 1754 px＝29.7 cm，圖用兩倍解析度 */
@@ -5711,7 +5914,7 @@ async function repPDF(title,bl,figs,ph,foot){
   const hRow=cs=>Math.max(...cs.map(c=>c.L.length))*LH+PAD*2,tbl=b=>{const w=widths(b.w),hd=cells(w,b.head,b.al,yes(b.head.length)),h=hRow(hd),r=b.rows.length?hRow(cells(w,b.rows[0],b.al,no(b.w.length))):0;return {w,hd,h:h+(74+h+r>BOT-TOP?LH*2+PAD*2:r)}};
   const heading=(s,keep)=>{need(74+keep);y+=y>TOP?26:0;txt(s,M,y+30,CF(700,29));y+=48};
   bl.forEach((b,i)=>{const nx=bl[i+1];
-    if(b.t==='title'){txt(b.s,PW/2,y+40,CF(700,42),INK,'center');y+=66}
+    if(b.t==='title'){if(b.pb)brk();if(b.at!=null)at[b.at]=pages.length;for(const l of b.s.split('\n').flatMap(s=>wrap(s,CF(700,42),CW))){txt(l,PW/2,y+40,CF(700,42),INK,'center');y+=54}y+=nx&&nx.t==='table'?28:12}
     else if(b.t==='h'){const q=nx&&nx.t==='plan'&&fig(nx);heading(b.s,q?q.h/2+16:nx&&nx.t==='table'?tbl(nx).h:120)}
     else if(b.t==='p'){if(i&&bl[i-1].t==='table')y+=10;const f=b.small?CF(500,19):CF(500,22),h=b.small?28:33;for(const l of wrap(b.s,f,CW)){need(h);txt(l,M,y+h-9,f,b.small?MUTED:INK);y+=h}y+=8}
     else if(b.t==='list'){if(i&&bl[i-1].t==='table')y+=10;b.items.forEach((s,k)=>{wrap(s,CF(500,22),CW-40).forEach((l,j)=>{need(33);if(!j)txt(`${k+1}.`,M,y+24,CF(500,22));txt(l,M+40,y+24,CF(500,22));y+=33})});y+=8}
@@ -5727,12 +5930,14 @@ async function repPDF(title,bl,figs,ph,foot){
     g.fillStyle=MUTED;g.font=CF(500,19);g.textAlign='center';g.fillText(`${foot}　第 ${i+1} 頁，共 ${pages.length} 頁`,PW/2,PH-70);
     if(i)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',0.88),'JPEG',0,0,595.28,841.89);c.width=c.height=0;for(const [u,X,Y,w,h,id] of over)doc.addImage(u,'JPEG',X*K,Y*K,w*K,h*K,id)}
   return {blob:doc.output('blob'),bad}}
-async function stReport(){const x=curSt();if(!x)return;const U=stUI[x.kind],sp=svProjOf(x),ph=sp?phOrder(sp):[],R=U.report(x,sp),nm=U.title(x);
+/* 一臺的報告：k＝docx／pdf，ph＝要放的照片。回傳 {name 檔名, blob, bad 幾張照片讀不到} */
+async function stFile(x,k,ph){const U=stUI[x.kind],R=U.report(x,svProjOf(x)),nm=stFull(x);
+  return {name:`${safeName(nm)}_${x.sv.date||today()}_${U.rep}.${k}`,...await (k==='pdf'?repPDF:repDocx)(`${nm} ${U.rep}`,R.blocks(ph),R.figs,ph,`${nm}　${U.sv}日期 ${x.sv.date||'未填'}`)}}
+const noPDF=k=>k==='pdf'&&(!window.jspdf||!window.jspdf.jsPDF)&&(toast('PDF 元件沒有載入：請連上網路後重新開啟，或改匯出 Word'),true);
+async function stReport(){const x=curSt();if(!x)return;const U=stUI[x.kind],sp=svProjOf(x),ph=sp?phOrder(sp):[],R=U.report(x,sp);
   const k=await choose(`匯出${U.rep}`,`${R.miss.length?`還沒填：${R.miss.join('、')}。可以先匯出，沒填的會印「未填」${R.less}。`:'該填的都填好了。'}兩種檔案內容一樣，照片 ${ph.length} 張。`,[['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）','']]);if(!k)return;
-  if(k==='pdf'&&(!window.jspdf||!window.jspdf.jsPDF))return toast('PDF 元件沒有載入：請連上網路後重新開啟，或改匯出 Word');
-  busy(true,'正在產生報告…');
-  try{const r=await (k==='pdf'?repPDF:repDocx)(`${nm} ${U.rep}`,R.blocks(ph),R.figs,ph,`${nm}　${U.sv}日期 ${x.sv.date||'未填'}`);
-    busy(false);await saveFile(`${safeName(nm)||RADIO.kindOf(x).n}_${x.sv.date||today()}_${U.rep}.${k}`,r.blob);if(r.bad)toast(`${r.bad} 張照片讀不到，報告裡已註明`)}
+  if(noPDF(k))return;busy(true,'正在產生報告…');
+  try{const r=await stFile(x,k,ph);busy(false);await saveFile(r.name,r.blob);if(r.bad)toast(`${r.bad} 張照片讀不到，報告裡已註明`)}
   catch(err){toast('匯出失敗：'+(err&&err.message||err))}
   finally{busy(false)}}
 /* ---------- 提案圖 PNG：A4 橫式 150 DPI，固定比例尺（圖上量得出尺寸），給 PowerPoint／Keynote 直接貼 ---------- */
@@ -5769,7 +5974,7 @@ async function proposalPage(p,it){
   x.fillStyle=INK;x.font=CF(700,26);x.fillText(fit(x,co.name||'（到設定填公司名稱）',630-tx),tx,TY+56);
   x.fillStyle=MUTED;x.font=CF(500,18);x.fillText(fit(x,[co.phone&&'電話 '+co.phone,co.line&&'LINE '+co.line].filter(Boolean).join('　')||' ',630-tx),tx,TY+90);
   x.fillStyle=MUTED;x.font=CF(500,17);x.fillText('業主／案名',656,TY+32);x.fillText('工程地址',656,TY+90);
-  x.fillStyle=INK;x.font=CF(600,22);x.fillText(fit(x,p.name||'—',510),656,TY+62);x.font=CF(500,19);x.fillText(fit(x,p.addr||'—',510),656,TY+117);
+  x.fillStyle=INK;x.font=CF(600,22);x.fillText(fit(x,pName(p)||'—',510),656,TY+62);x.font=CF(500,19);x.fillText(fit(x,p.addr||'—',510),656,TY+117);
   x.fillStyle=INK;x.font=CF(700,24);x.fillText(fit(x,'平面配置提案圖',500),1196,TY+44);
   x.fillStyle=MUTED;x.font=CF(500,17);x.fillText(`圖號 A-${100+idx}　比例 1:${S}　單位 ${unit}`,1196,TY+78);x.fillText(`日期 ${p.date||today()}　繪製 ${co.staff||'—'}`,1196,TY+106);
   return c}
@@ -5798,7 +6003,7 @@ function exportCSV(){
     if(it.type==='room'){const e=ROOM.elec(x.objs);return [i+1,it.loc,'室內平面圖',fmtLen(x.RW),fmtLen(x.RD),it.qty,'','','',
       `${specText(it)} 負載${(e.totVA/1000).toFixed(2)}kVA 主開關${e.circuits.length?e.mainNfb+'A':'—'}`,'',m.m2.toFixed(2),amt,it.note]}
     return [i+1,it.loc,TYPES[it.type].n,fmtLen(x.W),fmtLen(x.H),it.qty,x.series||'',x.glass||'',x.color,specText(it),m.cai.toFixed(1),'',amt,it.note]});
-  const meta=[['業主',p.name],['電話',p.phone],['地址',p.addr],['日期',p.date],[]];
+  const meta=[['業主',pName(p)],['電話',p.phone],['地址',p.addr],['日期',p.date],[]];
   const csv='\uFEFF'+[...meta,head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
   saveFile(fname(p,'清單','csv'),new Blob([csv],{type:'text/csv'}));
 }
@@ -5834,7 +6039,7 @@ function bakeDAE(T,root){const v=new T.Vector3(),nm=new T.Matrix3();
     return {name:x.name,parts:[...B.values()],children:(x.children||[]).map(bake)}};
   return bake(root)}
 /* 匯出用的群組樹：整層平面依「結構／門窗／空間（含家具）」分層，房名當群組名；其他項目分成本體與周邊示意牆面 */
-function daeTree(T,it,p){const title=`${p.name||'案場'} ${it.loc||TYPES[it.type].n}`.trim();
+function daeTree(T,it,p){const title=`${pName(p)||'案場'} ${it.loc||TYPES[it.type].n}`.trim();
   if(it.type!=='floor'){const {g,mats}=build3D(T,it);g.updateMatrixWorld(true);const ms=[];g.traverse(o=>{if(o.isMesh)ms.push(o)});
     if(it.type==='room'){const objs=(it.p.objs||[]).map(o=>({name:o.label||objCat(o).n,meshes:ms.filter(m=>m.userData.id===o.id)}));
       return {g,tree:{name:title,children:[{name:'牆面與地板',meshes:ms.filter(m=>!m.userData.id)},{name:'家具設備',children:objs}]}}}
@@ -5858,13 +6063,13 @@ async function exportDAE(){const p=cur(),it=curItem();if(!p||!it)return;busy(tru
   finally{busy(false)}}
 
 /* ---------- 備份 / 匯入 ---------- */
-/* mode：空白＝單一案場、all＝全部（含設定與設備）、move＝丈量大師的搬家檔（只有無線電）、one＝無線電大師的單一臺 */
+/* mode：空白＝單一案場、all＝全部（含設定與設備）、move＝丈量大師的搬家檔（只有無線電）、some＝無線電大師挑出來的一臺或幾臺 */
 async function backup(list,mode='',st=radio.st){const all=mode==='all',rad=!!mode;
   if(!list.length&&!(rad&&st.length))return toast('沒有可備份的資料');busy(true,'正在打包備份…');
   try{/* 分批串流：照片逐張讀出、逐張轉成 Blob 片段，避免整包照片同時留在記憶體（低記憶體手機防 OOM）
      * v3：多一段 radio。舊版 App 匯入時只認 app 與 projects，會略過這段，不會出錯 */
-    const {cam,...set}=settings,{co,logo,wp}=set,/* 還沒存到相簿的是這支手機自己的事，不放進備份 */
-      head={app:DBN,v:3,at:new Date().toISOString(),projects:list,settings:all?set:mode==='move'?{co,logo,wp}:undefined,radio:rad?{v:1,stations:st,cfg:mode==='one'?{units:st.map(x=>x.unit)}:radio.cfg,...RX.pack(st)}:undefined};
+    const {cam,tilt,...set}=settings,{co,logo,wp}=set,/* 還沒存到相簿的、動作感測有沒有允許，是這支手機自己的事，不放進備份 */
+      head={app:DBN,v:3,at:new Date().toISOString(),projects:list,settings:all?set:mode==='move'?{co,logo,wp}:undefined,radio:rad?{v:1,stations:st,cfg:mode==='some'?{units:st.map(x=>x.unit)}:radio.cfg,...RX.pack(st)}:undefined};
     const parts=[JSON.stringify(head).slice(0,-1)+',"photos":{'];let first=true,i=0;const ids=list.flatMap(p=>[...p.photos,...p.items.flatMap(x=>(x.renders||[]).map(r=>r.id))]);
     for(const id of ids){const d=await store.get('photo:'+id);if(!d)continue;
       parts.push(new Blob([(first?'':',')+JSON.stringify(id)+':'+JSON.stringify(d)]));first=false;
@@ -5873,7 +6078,7 @@ async function backup(list,mode='',st=radio.st){const all=mode==='all',rad=!!mod
     parts.push('},"edits":{');first=true;for(const p of list)for(const id of p.photos){const r=await store.get('pe:'+id);if(r){parts.push(new Blob([(first?'':',')+JSON.stringify(id)+':'+JSON.stringify(r)]));first=false}}
     parts.push('}}');
     const blob=new Blob(parts,{type:'application/json'});busy(false);
-    if(!await saveFile(all?`${APPN}_全部備份_${today()}.json`:mode==='move'?`無線電搬家檔_${today()}.json`:mode==='one'?`${safeName(stUI[st[0].kind].title(st[0]))}_備份_${today()}.json`:fname(list[0],'備份','json'),blob))return;
+    if(!await saveFile(all?`${APPN}_全部備份_${today()}.json`:mode==='move'?`無線電搬家檔_${today()}.json`:mode==='some'?`${st.length>1?`${APPN}_${st.length}處`:safeName(stFull(st[0]))}_備份_${today()}.json`:fname(list[0],'備份','json'),blob))return;
     if(all)settings.lastBackup=today();else if(mode==='move')settings.rMoved=today();else return;
     saveSettings();if(view.name==='list'){const at=scrollY;render();scrollTo(0,at)}}
   catch(err){toast('備份失敗：'+(err&&err.message||err))}
@@ -5899,7 +6104,7 @@ async function importBackup(file){if(!file)return;const got=new Set();
       else{const r=got.has(id)&&MARK.rec(v);if(r&&!await store.setRetry('pe:'+id,r))full()}});
     for(const np of RI?RI.take:prj){const i=projects.findIndex(x=>x.id===np.id);if(i>=0){projects[i]=np;rep++}else{projects.unshift(np);add++}}
     if(RI)projects=projects.filter(p=>!RI.drop.includes(p.id));
-    if(data.settings&&!settings.co.name){const {co,logo,wp}=data.settings;settings=mergeSettings(RAPP&&data.app!==DBN?{...settings,co,logo,wp}:{...data.settings,cam:settings.cam});await refreshLogo();saveSettings()}
+    if(data.settings&&!settings.co.name){const {co,logo,wp}=data.settings;/* 這支手機自己排好的順序不要被換掉 */settings=mergeSettings(RAPP&&data.app!==DBN?{...settings,co,logo,wp}:{...data.settings,cam:settings.cam,tilt:settings.tilt,...(settings.sort?{sort:settings.sort,ord:settings.ord}:{})});await refreshLogo();saveSettings()}
     /* 設備：逐臺清洗後合併（同一臺以修改時間較新的為準），設備與單位在同一個交易寫入 */
     let rmsg='';if(data.radio&&typeof data.radio==='object'){
       const mg=RI?RI.mg:RADIO.mergeStations(radio.st,inc),units=RADIO.mergeUnits(radio.cfg.units,RADIO.cleanCfg(data.radio.cfg).units);
@@ -6058,7 +6263,7 @@ const canPWA=('serviceWorker' in navigator)&&(location.protocol==='https:'||loca
 function daysSince(d){const t=Date.parse(d);return Number.isFinite(t)?Math.floor((Date.now()-t)/864e5):9999}
 function backupDue(){return (projects.length>0||radio.st.length>0)&&(!settings.lastBackup||daysSince(settings.lastBackup)>=7)}
 let wakeLock=null;
-const wakeView=(n=view.name)=>wake(n==='project'||n==='item'||!!PG[n]&&!!PG[n].wake&&PG[n].wake());
+const wakeView=(n=view.name)=>wake(!!cam||n==='project'||n==='item'||!!PG[n]&&!!PG[n].wake&&PG[n].wake());
 async function wake(on){
   try{if(on&&settings.wake!==false&&('wakeLock' in navigator)&&document.visibilityState==='visible'){
       if(!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}}

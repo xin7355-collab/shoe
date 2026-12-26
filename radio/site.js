@@ -223,7 +223,7 @@ const SITE=(()=>{
   const PROOF='以上是初步估算；電源迴路、開關與線徑須由合格電匠／電機技師依用戶用電設備裝置規則確認。';
   /* o：{plan 機房平面圖, size 外框尺寸文字, photos, far(天線)＝對方站臺, km(天線)＝對方距離} */
   function report(x,o={}){const {t,NA,pairs,span:nums}=REPORT,B=[],H=REPORT.heads(B),s=x.site,ph=o.photos||[],T=tower(s),far=o.far||(a=>a.far),km=o.km||(()=>null),w=(l,v,wide)=>[l,t(v)||NA,wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[];
-    B.push({t:'title',s:'無線電站臺規劃報告'});H('基本資料');
+    B.push({t:'title',s:RADIO.nameOf(x)+'\n無線電站臺規劃報告'});H('基本資料');
     B.push({t:'kv',rows:pairs([w('站名',s.name),w('編號',x.code),w('單位',RADIO.unitLabel(x.unit),1),w('設置地點',x.addr,1),w('座標',GEO.text(x.geo),1),w('日期',x.sv.date),w('基地臺型號',x.model),...opt('安裝日期',x.installed)])});
     H('現場狀況與作法');B.push({t:'table',head:['項次','項目','狀況與作法','照片'],w:[8,20,58,14],al:'cllc',rows:STEPS.map((q,i)=>[String(i+1),q.n,[...q.f.map((f,j)=>{const v=t(s.q[f.p.slice(7)]);return j?v&&`${f.l}：${v}`:v||NA}),brief(x,q.k,far)].filter(Boolean).join('\n'),nums(ph.filter(p=>p.k===q.k).map(p=>p.n))||'—'])});
     if(t(x.sv.note)){H('備註');B.push({t:'p',s:t(x.sv.note)})}
@@ -245,7 +245,7 @@ const SITE=(()=>{
     if(ph.length)B.push({t:'photos',s:'附件　現場照片',items:ph});return B}
   /* ---------- 登記 ---------- */
   const ID=/^[A-Za-z0-9_-]{1,40}$/,own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k)?o[k]:null;
-  RADIO.addKind('site',{n:'站臺',q:'座',pre:'SITE-',hide:'siteOn',steps:STEPS,place:x=>x.site.name||x.unit.post,
+  RADIO.addKind('site',{n:'站臺',q:'座',pre:'SITE-',hide:'siteOn',steps:STEPS,place:x=>x.site.name||RADIO.unitName(x.unit),
     F:{'site.name':['s',40],'site.tx':['n',0,60],'site.duty':['n',1,100],'site.hrs':['n',.5,72],'site.tw.k':['s',10],'site.tw.h':['n',1,300],'site.tw.base':['n',0,500],'site.tw.run':['n',0,300],'site.tw.sep':['n',.5,30],...Object.fromEntries(STEPS.flatMap(q=>q.f).map(f=>[f.p,['s',80]]))},
     init(x){x.model=MODEL;x.site={name:'',tx:null,duty:null,hrs:null,rk:[],bt:null,bk:'',md:{},an:[],tw:{k:'self',h:null,base:null,run:null,sep:null},q:Object.fromEntries(STEPS.flatMap(q=>q.f).map(f=>[f.p.slice(7),'']))}},
     /* 匯入的不可信：認不得的設備當成「其他」、疊在一起的移到空位，id 不可以重複 */
@@ -381,7 +381,7 @@ OBJ_SHAPE.gin=({Rr,Ln,tag,hw,hd})=>{Rr(-hw,-hd,hw,hd,'SASH','white',1.4);for(con
 /* ---------- 畫面：共用 ---------- */
 /* 對方站臺：選清單裡的，就用那一座現在的名稱和座標；自己打的只有文字 */
 const siteOf=id=>id&&radio.st.find(q=>q.id===id&&q.kind==='site');
-const siteFar=()=>a=>{const y=siteOf(a.fid);return y?stUI.site.title(y):a.far};
+const siteFar=()=>a=>{const y=siteOf(a.fid);return y?RADIO.nameOf(y):a.far};
 const siteKm=x=>a=>{const y=siteOf(a.fid);return y?SITE.aim(x.geo,y.geo):null};
 /* 復原：機櫃和鐵塔各記各的，最多 30 步。只記圖上的東西，會勘選好的內容不會被退掉 */
 const siteUn={},SPART={rack:['rk','bt'],tower:['tw','an']};let siteNud='';
@@ -408,13 +408,13 @@ const siteEnd=(next,lab)=>`<div class="stack" style="margin:14px 0 30px"><button
     <button class="b" data-act="stReport">📄 匯出規劃報告（Word／PDF）</button></div>`;
 const siteBack=(x,t)=>siteHas(x,t)?'<button class="b" data-act="siteUndo">↩ 復原剛才清掉的</button>':'';
 /* ---------- 資料 ---------- */
-function siteInfoHTML(x){const {T,Dt,own,unit:us}=stForm(x),inst=Dt('installed','安裝日期');return `<div class="panel form">
+function siteInfoHTML(x){const {T,Dt,unit:us}=stForm(x);return `<div class="panel form">
       ${T('site.name','站名','例：甲山站','fld full')}
       ${us}
-      ${T('code','編號','例：SITE-001','fld','enterkeyhint="done"')}${T('model','基地臺型號')}${own?inst:''}
+      ${T('code','編號','例：SITE-001','fld','enterkeyhint="done"')}${T('model','基地臺型號')}
       ${T('addr','設置地點／地址','','fld full')}
       ${stGeoHTML(x)}
-      ${own?'':inst}
+      ${Dt('installed','安裝日期')}
       <label class="fld full"><span>備註</span><textarea data-rs="note" placeholder="例：鑰匙由誰保管、上山要申請">${esc(x.note)}</textarea></label>
     </div>
     <button class="b primary" data-act="stTab" data-v="sv" style="margin:14px 0 4px">📋 下一步：現場會勘</button>
@@ -476,7 +476,7 @@ function towerEdit(x,a){const c=SITE.AN[a.k],km=siteKm(x)(a),y=siteOf(a.fid),own
     side=a.k==='omni'&&x.site.an.filter(q=>q.k==='omni'&&q.h>=x.site.tw.h).length>1,note=side?'兩支射頻天線並排，左右至少隔 1 m。哪一支發射、哪一支只收，照廠商的接線圖。':a.k==='odr'?'用一條戶外網路線，資料和電一起走（PoE），最長 100 m。':km?`照兩邊的座標：${SITE.dirText(km.dir)}，${SITE.m1(km.km)} km${a.dir===km.dir?'':'　<button class="chip" data-act="aimIt">照座標對準</button>'}`:y?'兩邊都填了座標，就會自動算出方向和距離。':'';
   return `<div class="panel form" data-own="${a.id}" style="margin-top:10px">${kIn('an','名稱',a.n)}${kIn('ah','離塔腳',SITE.m1(a.h),'m')}
       ${c.dir?kIn('ad','朝哪個方向（真北 0）',a.dir,'度','未定'):''}${kIn('al',a.k==='mw'?'直徑':'長度',SITE.m1(a.len),'m')}
-      ${c.dir?`<label class="fld full"><span>對方站臺</span>${kSel('af','對方站臺',[['','（未定）'],...O.map(q=>[q.id,stUI.site.title(q)]),['__own','✏️ 自己打…']],y?a.fid:own?'__own':'')}</label>${own?kIn('at','對方站臺名稱',a.far,'','例：乙水站','fld full'):''}`:''}
+      ${c.dir?`<label class="fld full"><span>對方站臺</span>${kSel('af','對方站臺',[['','（未定）'],...O.map(q=>[q.id,stFull(q)]),['__own','✏️ 自己打…']],y?a.fid:own?'__own':'')}</label>${own?kIn('at','對方站臺名稱',a.far,'','例：乙水站','fld full'):''}`:''}
       ${kIn('am','型號',x.site.md[SITE.mdKey(a,1)],'','','fld full')}
       ${note?`<p class="note full" style="margin:0">${note}</p>`:''}</div>`}
 function towerHTML(x){const t=x.site.tw,a=anSel(x);if(!t.h)return towerNewHTML(x);
@@ -515,7 +515,7 @@ const SITE_TIPS=`<ol class="note" style="padding-left:18px;margin:0;display:grid
   <li><b>接地系統</b>：每條饋線在靠近天線、塔腳、進機房前都要接地，進機房的地方裝避雷器；鐵塔、機櫃、電池架、避雷針接到同一個接地系統。</li>
   <li><b>鐵塔</b>：離地 60 m 以上要裝航空障礙燈和標誌，機場附近較矮的也可能要。新設鐵塔要不要申請執照，先問當地的建管單位。</li></ol>
   <p class="note" style="margin:8px 0 0">※ 以上是一般的設計建議，請照設備原廠手冊施工。鐵塔、樓板的承重由結構技師確認；電源迴路須由合格電匠／電機技師依用戶用電設備裝置規則確認。</p>`;
-addUI('site',{sv:'會勘',rep:'規劃報告',room:'機房',dev:['gr1','gr2','gbat','gin','rgnd','panel','ac2'],need:x=>stUI.site.dev.filter(k=>k!=='gbat'||SITE.dims(x.site).bt),title:x=>x.site.name||x.code||'未編號',side:x=>x.site.name?x.code:x.unit.post,
+addUI('site',{sv:'會勘',rep:'規劃報告',room:'機房',dev:['gr1','gr2','gbat','gin','rgnd','panel','ac2'],need:x=>stUI.site.dev.filter(k=>k!=='gbat'||SITE.dims(x.site).bt),
   sub:x=>{const A=x.site.rk.flatMap(r=>r.L),n=A.filter(o=>o.k==='gtr').length,c=A.reduce((a,o)=>a+(o.k==='g6'?o.ch:0),0);return [c?`GTR 8000 ${c} 頻道`:n?`GTR 8000 ${n} 臺`:x.model,x.site.tw.h?`鐵塔 ${SITE.m1(x.site.tw.h)} m`:''].filter(Boolean).join('・')},
   brief:(x,sp)=>[x.site.rk.length&&'機櫃圖',x.site.tw.h&&'鐵塔圖',planReady(svPlanOf(sp))&&'機房圖'].filter(Boolean).map(s=>'・'+s).join(''),
   tabs:[['info','資料'],['sv','會勘'],['rack','機櫃'],['tower','鐵塔'],['plan','機房'],['list','清單']],next:'🗄 下一步：排機櫃',ph:'例：上山的路、鑰匙、發電機油量',
@@ -540,15 +540,15 @@ addUI('site',{sv:'會勘',rep:'規劃報告',room:'機房',dev:['gr1','gr2','gba
   report(x,sp){const f=svPlanOf(sp),p=planReady(f)?f.p:null,s=x.site,figs={};if(s.rk.length)figs.rack=repFig(bRack(s,{full:1}));if(s.tw.h)figs.tower=repFig(bTower(x));if(p)figs.plan=repFig(bFloor({p},{big:true}));
     return {miss:SITE.missing(x,!!p),less:'，還沒畫的圖不會印',figs,blocks:ph=>SITE.report(x,{plan:p,size:p?`${fmtLen(p.FW)} × ${fmtLen(p.FD)} ${unit}`:'',photos:ph,far:siteFar(x),km:siteKm(x)})}},
   tips:()=>SITE_TIPS});
-const siteTitle=x=>[stUI.site.title(x),stTabOf(x)==='rack'?'機櫃配置圖':'鐵塔天線配置圖'].join('　'),siteOut=x=>stTabOf(x)==='rack'?bRack(x.site,{title:siteTitle(x),full:1}):bTower(x,{title:siteTitle(x)});
+const siteTitle=x=>[RADIO.nameOf(x),stTabOf(x)==='rack'?'機櫃配置圖':'鐵塔天線配置圖'].join('　'),siteOut=x=>stTabOf(x)==='rack'?bRack(x.site,{title:siteTitle(x),full:1}):bTower(x,{title:siteTitle(x)});
 Object.assign(ACT,{
   siteTap(b,e){const x=curSt(),t=stTabOf(x),id=kHit(e),k=t==='rack'?'ks':'ka';if(id&&id!==view[k]&&siteDock(x,t)){view[k]=id;kRedraw(x)}},
   siteUndo(){const x=curSt(),t=stTabOf(x),L=siteUn[x.id+t];if(!L||!L.length)return;const v=JSON.parse(L.pop());SPART[t].forEach((k,i)=>{x.site[k]=v[i]});rTouch(x);kRedraw(x)},
   /* 從舊排法換過來的，「同時發射幾臺」要重算，不然會停在 2 */
   rackNew(){const x=curSt();let y=null;siteDo(x,'rack',()=>{Object.assign(x.site,SITE.starter(view.rn||SITE.CH,uid));x.site.tx=null;y=SITE.inherit(x.site,stOf('site').filter(q=>q!==x).sort((a,b)=>(b.updated||'').localeCompare(a.updated||'')))});
-    view.ks='';kRedraw(x);scrollTo(0,0);toast(y?`排好了，型號從「${stUI.site.title(y)}」帶過來`:'排好了，點圖上的設備就可以移動、填型號')},
+    view.ks='';kRedraw(x);scrollTo(0,0);toast(y?`排好了，型號從「${stFull(y)}」帶過來`:'排好了，點圖上的設備就可以移動、填型號')},
   rackRedo(){const x=curSt();siteDo(x,'rack',()=>{x.site.rk=[];x.site.bt=null});kRedraw(x);scrollTo(0,0)},
-  listCopy(){return copyText(`${stUI.site.title(curSt())}　設備清單\n${SITE.listText(curSt())}`)},
+  listCopy(){return copyText(`${RADIO.nameOf(curSt())}　設備清單\n${SITE.listText(curSt())}`)},
   rackSwap(){const x=curSt(),f=rkSel(x);if(!f)return;let m='';siteDo(x,'rack',()=>{m=SITE.other(x.site,f.o.id)});if(m)return toast(m);view.ks=f.o.id;kRedraw(x);siteShow(f.o.id)},
   siteDel(){const x=curSt(),t=stTabOf(x),s=x.site;let n='';if(t==='rack'){const f=rkSel(x);if(!f)return;const L=SITE.sorted(f.rk),i=L.indexOf(f.o);n=f.o.n;siteDo(x,t,()=>{f.rk.L=f.rk.L.filter(q=>q!==f.o)});view.ks=(L[i+1]||L[i-1]||{}).id}
     else{const a=anSel(x);if(!a)return;n=a.n;siteDo(x,t,()=>{s.an=s.an.filter(q=>q!==a)})}kRedraw(x);toast(`已拿掉「${n}」，按「復原」可以放回來`)},

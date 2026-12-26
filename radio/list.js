@@ -1,0 +1,119 @@
+/* 清單排序、自己排順序、勾選匯出（報告、備份）。由 tools/build-radio.js 接進無線電大師，要等每一種設備和問題彙整都登記好 */
+/*@@PURE-START*/
+const LST=(()=>{
+  /* 排序方式。代號存在設定裡，只能新增、不可以改名；認不得的當成「照單位」 */
+  const MODE=[['','照單位'],['name','照地點名稱'],['code','照設備編號'],['new','最近改過的在前'],['date','會勘日期新的在前'],['todo','還沒做完的在前'],['prob','問題多的在前'],['own','自己排']];
+  /* 設定可能是別支手機來的、壞的：讀的時候才檢查，看不懂就當成沒有 */
+  const at=(o,k)=>o&&typeof o==='object'&&Object.hasOwn(o,k)?o[k]:null,ID=/^[A-Za-z0-9_-]{1,40}$/;
+  const mode=(s,k)=>{const v=at(s.sort,k);return MODE.some(m=>m[0]===v)?v:''};
+  const own=(s,k)=>{const v=at(s.ord,k);return Array.isArray(v)?[...new Set(v.filter(id=>typeof id==='string'&&ID.test(id)))].slice(0,5000):[]};
+  /* 排成一串。ids＝自己排的順序（新增的還沒排，放最後）、open(x)＝還有幾個問題。分不出先後的照「照單位」的順序 */
+  function sort(list,m,{ids=[],open=()=>0}={}){const L=RADIO.group(list).flatMap(g=>g.list),pos=new Map(ids.map((id,i)=>[id,i])),up=(a,b)=>a-b,dn=(a,b)=>a<b?1:a>b?-1:0;
+    const R={name:[x=>RADIO.nameOf(x),RADIO.cmp],code:[x=>x.code,(a,b)=>!a-!b||RADIO.cmp(a,b)],new:[x=>x.updated||'',dn],date:[x=>x.sv.date||'',dn],prob:[x=>open(x),dn],own:[x=>pos.get(x.id)??1e9,up],
+      todo:[x=>{const g=RADIO.progress(x);return g.all?g.n/g.all:1},up]}[m];
+    if(!R)return L;const K=new Map(L.map(x=>[x.id,R[0](x)]));return L.sort((a,b)=>R[1](K.get(a.id),K.get(b.id)))}
+  /* 清單的分組：照單位才有標題，其他排法是一長串 */
+  const groups=(list,m,o)=>m?[{label:'',list:sort(list,m,o)}]:RADIO.group(list);
+  /* 把 id 移到第 to 個（0 起算，超出範圍就到頭為止），不改傳進來的 */
+  function move(ids,id,to){const i=ids.indexOf(id);if(i<0)return ids;const o=ids.filter(q=>q!==id);o.splice(Math.max(0,Math.min(o.length,to)),0,id);return o}
+  /* ---------- 好幾處合成一份 ----------
+   * 一份放太多，iPhone 的記憶體不夠，做好了也傳不出去，所以照估計的大小分冊。PDF 的文字頁是圖，比 Word 大很多 */
+  const size=(ph,pdf)=>ph*.45+(pdf?2:.4);
+  function split(L,mb,max=40){const o=[];let s=0;for(const q of L){const m=mb(q);if(!o.length||s+m>max){o.push([]);s=0}o[o.length-1].push(q);s+=m}return o}
+  /* R：[{x, blocks, figs, n 幾張照片}]。第一頁是目錄，每一處從新的一頁開始，章節、照片號碼各自從 1 編 */
+  function join(R,title,pdf){const B=[{t:'title',s:title},{t:'table',toc:1,head:['項次','地點','設備編號','會勘日期','照片',...(pdf?['頁次']:[])],w:pdf?[8,36,20,16,10,10]:[8,42,22,17,11],al:'clcccc',
+      rows:R.map((r,i)=>[String(i+1),RADIO.nameOf(r.x),r.x.code||'—',r.x.sv.date||'未填',r.n?String(r.n):'—',...(pdf?['@p'+i]:[])])}];
+    /* 圖的代號前面加上第幾處，不然每一處都會拿到同一張平面圖 */
+    R.forEach((r,i)=>{for(const b of r.blocks)B.push(b.t==='title'?{...b,pb:1,at:i}:b.t==='plan'?{...b,k:`${i}.${b.k||'plan'}`}:b.t==='h'||b.t==='photos'?{...b,lv:2}:b)});
+    return {blocks:B,figs:Object.fromEntries(R.flatMap((r,i)=>Object.entries(r.figs).map(([k,f])=>[`${i}.${k}`,f])))}}
+  /* 合成一份的名稱：全部同一種設備就寫那一種的報告名稱 */
+  const title=X=>{const K=[...new Set(X.map(x=>x.kind))];return K.length===1?`無線電${RADIO.KIND[K[0]].n}`:'無線電設備'};
+  return {MODE,mode,own,sort,groups,move,size,split,join,title}})();
+/*@@PURE-END*/
+/* ================= 排序 ================= */
+const lsM=k=>LST.mode(settings,k),lsO=k=>({ids:LST.own(settings,k),open:pbOpenN});
+function lsSet(k,m){/* 第一次「自己排」：從現在看到的順序開始排 */if(m==='own'&&!LST.own(settings,k).length)odSave(k,stList(k).map(x=>x.id));settings.sort={...settings.sort,[k]:m};saveSettings()}
+Object.assign(RX,{groups:(k,list)=>LST.groups(list,lsM(k),lsO(k)),
+  tools(){const k=homeKind(),n=stOf(k).length,m=lsM(k);return n&&!radio.err?`<div class="${n>1?'two':'stack'}" style="margin-top:14px">${n>1?`<select data-ls="sort" aria-label="清單怎麼排">${kOpt(LST.MODE.map(([v,t])=>[v,'排序：'+t]),m)}</select>`:''}<button class="b" data-act="outGo">☑ 勾選匯出</button></div>${m==='own'&&n>1?'<button class="b" data-act="odGo" style="margin-top:10px">↕ 調整順序</button>':''}`:''},
+  bak:()=>radio.st.length?'<button class="b" data-act="outGo">只備份幾臺（勾選）</button>':''});
+/* ---------- 自己排 ----------
+ * 點一臺，再用底下的按鈕移。按住上、下會一直走；要移很遠就直接選「第幾個」 */
+const odIds=()=>LST.sort(stOf(view.pid),'own',lsO(view.pid)).map(x=>x.id);
+function odSave(k,ids){settings.ord={...settings.ord,[k]:ids};saveSettings()}
+const odNow=()=>{const L=odIds();return {L,i:Math.max(0,L.indexOf(view.od))}};
+function odDock(){const {L,i}=odNow();if(!L.length)return '';const x=radio.st.find(q=>q.id===L[i]),end=(a,t,off)=>`<button type="button" class="t" data-act="${a}" ${off?'disabled':''}>${t}</button>`;
+  return `<div class="dock"><div class="kd"><div class="kd-s od"><b>${esc(RADIO.nameOf(x))}</b><select data-ls="at" aria-label="移到第幾個">${kOpt(L.map((id,n)=>[String(n),`第 ${n+1} 個`]),String(i))}</select></div>
+    <div class="kd-n k4">${end('odTop','最上面',!i)}${kArrows(KARR.slice(1,3))}${end('odEnd','最下面',i===L.length-1)}</div></div></div>`}
+/* 只搬那一列、重寫號碼：按住的時候不可以整頁重畫，不然 iPhone 會漏掉下一下 */
+function odDraw(){const {L,i}=odNow(),box=$('#odl');if(!box)return;for(const [n,id] of L.entries()){let el=box.children[n];if(el.dataset.id!==id){el=box.querySelector(`[data-id="${id}"]`);box.insertBefore(el,box.children[n])}el.firstElementChild.textContent=n+1;el.classList.toggle('on',n===i);el.setAttribute('aria-pressed',n===i)}
+  const el=box.children[i],r=el.getBoundingClientRect(),top=$('.bar').getBoundingClientRect().bottom,bot=$('.dock').getBoundingClientRect().top;if(r.top<top+60||r.bottom>bot-60)scrollBy(0,(r.top+r.bottom-top-bot)/2)}
+function odTo(n){const {L,i}=odNow(),to=Math.min(L.length-1,Math.max(0,n));if(to===i)return false;view.od=L[i];odSave(view.pid,LST.move(L,L[i],to));return true}
+PG.ord={dock:odDock,show(){const k=view.pid,X=LST.sort(stOf(k),'own',lsO(k));if(X.length<2)return go('list');if(!view.od)view.od=X[0].id;
+    app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.KIND[k].n}</button><div class="title">調整順序</div>`)
+    +`<main><p class="note" style="margin-top:0">點一${RADIO.KIND[k].q}，再用下面的按鈕移。</p><div class="panel" id="odl">${X.map(x=>`<button class="pbr odr" data-act="odPick" data-id="${x.id}"><i class="idx"></i><span>${esc(RADIO.nameOf(x))}${x.code&&x.code!==RADIO.nameOf(x)?`<small>${esc(x.code)}</small>`:''}</span></button>`).join('')}</div></main>${odDock()}`;odDraw()},
+  nud:{step(dx,dy){if(odTo(odNow().i+dy))return true;toast(dy<0?'已經在最上面了':'已經在最下面了');return false},live(){odDraw()},end(){odDraw();kDock(odDock())}}};
+/* ================= 勾選匯出 ================= */
+/* 看得到的：照種類、照首頁的順序。[{label, X}]；只有一長串（不照單位排）時沒有標題 */
+function outGroups(){const K=kindsOn().filter(k=>stOf(k).length);if(!K.includes(view.ok))view.ok='';
+  return (view.ok?[view.ok]:K).flatMap(k=>RX.groups(k,stOf(k)).map(g=>({label:[!view.ok&&K.length>1&&RADIO.KIND[k].n,g.label].filter(Boolean).join('　'),X:g.list})))}
+const outX=()=>outGroups().flatMap(g=>g.X).filter(x=>view.oi.has(x.id));
+const outPh=x=>{const sp=svProjOf(x);return sp?sp.photos.length:0};
+function outDock(){const X=view.oi?outX():[],n=X.length,ph=X.reduce((a,x)=>a+outPh(x),0),off=n?'':'disabled';
+  return `<div class="dock"><div><div class="dock-s"><span>${n?`已勾 ${n} 處${ph?`・照片 ${ph} 張`:''}`:'點一下打勾，再選要匯出什麼'}</span></div><div class="two"><button class="b" data-act="outBak" ${off}>匯出備份</button><button class="b primary" data-act="outRep" ${off}>匯出報告</button></div></div></div>`}
+const outRow=x=>{const y=view.oi.has(x.id),t=RADIO.nameOf(x);return `<button class="pbr our${y?' on':''}" data-act="outPick" data-id="${x.id}" aria-pressed="${y}"><i class="tk"></i><span>${esc(t)}<small>${x.code&&x.code!==t?esc(x.code)+'・':''}${stBrief(x)}</small></span></button>`};
+PG.out={dock:outDock,show(){const K=kindsOn().filter(k=>stOf(k).length);if(!K.length)return go('list');if(!view.oi){view.oi=new Set();view.ok=K.includes(homeKind())&&K.length>1?homeKind():''}
+    const G=outGroups(),A=G.flatMap(g=>g.X);for(const id of [...view.oi])if(!A.some(x=>x.id===id))view.oi.delete(id);
+    app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.KIND[homeKind()].n}</button><div class="title">勾選匯出</div>`)
+    +`<main><div class="soh ouh">${K.length>1?`<select data-ls="kind" aria-label="要看哪一種設備">${kOpt([['','全部種類'],...K.map(k=>[k,`${RADIO.KIND[k].n}（${stOf(k).length}）`])],view.ok)}</select>`:`<b>共 ${A.length} 處</b>`}<button class="chip" data-act="outAll">全選</button><button class="chip" data-act="outNone">全不選</button></div>
+      ${G.map((g,i)=>`${g.label?`<div class="ouk"><h2>${esc(g.label)}</h2>${G.length>1?`<button class="chip" data-act="outGrp" data-i="${i}">選這組</button>`:''}</div>`:''}<div class="panel"${g.label?'':' style="margin-bottom:10px"'}>${g.X.map(outRow).join('')}</div>`).join('')}
+      <p class="note">備份檔只有勾選的這幾處，傳到另一支手機按「匯入備份檔」就會合併進去。怕手機壞掉或要換手機，請到「設定」按「備份全部資料」。</p></main>${outDock()}`}};
+/* 打勾只換那幾列的樣子和底下的字，不重畫整頁：清單很長時會跳 */
+function outMark(){for(const el of app.querySelectorAll('.our')){const y=view.oi.has(el.dataset.id);el.classList.toggle('on',y);el.setAttribute('aria-pressed',y)}const d=$('.dock');if(d)d.outerHTML=outDock()}
+/* ---------- 選匯出什麼 ----------
+ * 記住這次選的，下一次先帶出來（App 重開就回到預設） */
+const OUTO={w:'sv',f:'docx',one:'1',ph:'1'};
+function outAsk(X){return new Promise(res=>{const o=OUTO,ph=X.reduce((a,x)=>a+outPh(x),0),S=ISS.sum(X,pbList),pn=S.open.length+S.ok.length,left=X.filter(x=>{const g=RADIO.progress(x);return g.n<g.all}).length,sel=(k,lab,L)=>`<label class="fld"><span>${lab}</span><select data-oo="${k}">${kOpt(L,o[k])}</select></label>`;if(!pn)o.w='sv';
+  const m=modal(`<p><b>匯出 ${X.length} 處的報告</b></p><div class="stack">${sel('w','內容',[['sv','每一處的報告'],...(pn?[['pb',`問題彙整（${S.open.length} 件待處理）`]]:[])])}${sel('f','檔案',[['docx','Word（可以再修改）'],['pdf','PDF（適合傳送、列印）']])}
+      ${X.length>1?sel('one','幾個檔案',[['1','合成一個檔案，第一頁是目錄'],['0','每一處各一個檔案']]):''}${ph?sel('ph','照片',[['1',`放進去（${ph} 張）`],['0','不放照片，檔案比較小']]):''}<p class="note" style="margin:0" id="outn"></p></div>
+    <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">開始匯出</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r==='1'?{...o}:null)});
+  const note=()=>{const sv=o.w==='sv',one=X.length>1&&o.one==='1',k=sv&&one?LST.split(X,outMB(o)).length:1;m.querySelector('[data-oo="one"]')?.closest('.fld').toggleAttribute('hidden',!sv);
+    m.querySelector('#outn').textContent=[sv&&left?`有 ${left} 處還沒填完，沒填的會印「未填」。`:'',k>1?`照片和頁數比較多，會分成 ${k} 個檔案，手機才不會當掉。`:'',!sv&&S.groups.some(g=>g.L.some(q=>!q.ask))?'有的問題還沒選「要上級協助什麼」，只是不會列在「需要上級協助的事項」。':''].filter(Boolean).join('')||'內容和一處一處匯出的一樣。'};
+  m.addEventListener('click',e=>{if(e.target===m)res(null)});m.addEventListener('change',e=>{const k=e.target.dataset.oo;if(k){o[k]=e.target.value;note()}});note()})}
+/* ---------- 產生、存檔 ----------
+ * 一次只做一個檔案；做好的先放著，滿 10 個或 40 MB 就先請使用者存，存完再做下一批，記憶體才放得下 */
+const outMB=o=>x=>LST.size(o.ph==='1'?outPh(x):0,o.f==='pdf');
+/* 要做哪些檔案：[{n 哪幾處（失敗時要講）, make()→{name, blob, bad}}] */
+function outJobs(X,o){const k=o.f,on=o.ph==='1',P=x=>{const sp=on&&svProjOf(x);return sp?phOrder(sp):[]},N=RADIO.names(X);
+  if(o.w==='pb'){const S=ISS.sum(X,pbList),al=on?pbAlbum(S):null;return [{n:['問題彙整'],make:()=>pbFile(S,X.length<radio.st.length?`勾選的 ${ISS.count(X)}`:'',k,al)}]}
+  if(X.length===1||o.one==='0')return X.map(x=>({n:[N.get(x.id)],make:()=>stFile(x,k,P(x))}));
+  const V=LST.split(X,outMB(o)),T=LST.title(X);return V.map((L,i)=>({n:L.map(x=>N.get(x.id)),async make(){const R=L.map(x=>{const ph=P(x),r=stUI[x.kind].report(x,svProjOf(x));return {x,blocks:r.blocks(ph),figs:r.figs,n:ph.length,ph}}),rep=new Set(L.map(x=>stUI[x.kind].rep)),t=`${T}${rep.size===1?[...rep][0]:'報告'}`,no=V.length>1?`第${i+1}冊共${V.length}冊`:'';
+      const J=LST.join(R,`${t}\n${L.length} 處${no?`（${no}）`:''}`,k==='pdf');return {name:`${t}_${L.length}處_${today()}${no?'_'+no:''}.${k}`,...await (k==='pdf'?repPDF:repDocx)(t,J.blocks,J.figs,R.flatMap(r=>r.ph),`${t}　${today()}`)}}}))}
+async function outRun(X,o){if(noPDF(o.f))return;const J=outJobs(X,o),bad=[];let i=0,done=0,lost=0,hold=null,stop=false;wake(true);
+  try{while((i<J.length||hold)&&!stop){const L=[],used=new Set();let sum=0;
+      while(hold||i<J.length){let r=hold;hold=null;
+        if(!r){const j=J[i++];busy(true,J.length>1?`正在產生第 ${i} 個，共 ${J.length} 個…`:'正在產生報告…',1);try{r=await j.make()}catch(err){if(err&&err.stop)throw err;bad.push(...j.n);continue}lost+=r.bad}
+        if(!ALB.fit(L.length,sum,r.blob.size)){hold=r;break}sum+=r.blob.size;L.push([ALB.name(r.name,used),r.blob])}
+      busy(false);if(!L.length)break;if(await saveFiles(L,J.length>L.length?`第 ${done+1}${L.length>1?`～${done+L.length}`:''} 個，共 ${J.length} 個`:''))done+=L.length;else stop=true}
+    const left=stop?J.length-done:0,msg=[done&&(left?`已匯出 ${done} 個，另外 ${left} 個沒有匯出`:done>1?`已匯出 ${done} 個檔案`:''),lost&&`${lost} 張照片讀不到，報告裡已註明`,bad.length&&`沒有做出來的：${bad.slice(0,6).join('、')}${bad.length>6?`等 ${bad.length} 處`:''}，請再試一次`].filter(Boolean).join('。');if(msg)toast(msg)}
+  catch(err){toast(err&&err.stop?(done?`已取消，前面 ${done} 個已經匯出`:'已取消，沒有匯出任何檔案'):'匯出失敗：'+(err&&err.message||err))}
+  finally{busy(false);wakeView()}}
+/* 一次存好幾個檔案。不能分享檔案的瀏覽器改成一個 ZIP。回傳 true＝存了 */
+async function saveFiles(L,note){if(L.length===1)return saveFile(...L[0]);
+  const F=L.map(([n,b])=>new File([b],n,{type:b.type}));let can=false;try{can=!!navigator.canShare&&navigator.canShare({files:F})}catch(e){}
+  if(!can){const Z=[];for(const [n,b] of L)Z.push(zipItem(n,new Uint8Array(await b.arrayBuffer())));return saveFile(`無線電報告_${L.length}個_${today()}.zip`,makeZip(Z))}
+  /* 做了好一陣子，瀏覽器不認剛才那一下，一定要再點一次才能打開分享視窗；關掉視窗還可以再按 */
+  for(;;){if(await choose(`${L.length} 個檔案做好了`,`${note?note+'。':''}按下面的按鈕，再選「儲存到檔案」或要傳給誰。`,[['1','儲存或分享','primary']])==null)return false;
+    try{await navigator.share({files:F});return true}catch(e){if(!e||e.name!=='AbortError')throw e}}}
+Object.assign(ACT,{
+  odGo(){go('ord',homeKind())},odPick(b){view.od=b.dataset.id;odDraw();kDock(odDock())},odTop(){if(odTo(0))PG.ord.nud.end()},odEnd(){if(odTo(1e9))PG.ord.nud.end()},
+  outGo(){go('out')},outPick(b){const id=b.dataset.id;if(!view.oi.delete(id))view.oi.add(id);outMark()},outAll(){for(const g of outGroups())for(const x of g.X)view.oi.add(x.id);outMark()},outNone(){view.oi.clear();outMark()},
+  /* 這一組已經全選了就變成全部取消 */
+  outGrp(b){const X=outGroups()[+b.dataset.i].X,all=X.every(x=>view.oi.has(x.id));for(const x of X)if(all)view.oi.delete(x.id);else view.oi.add(x.id);outMark()},
+  /* 全部都勾了就是完整備份：連設定一起存，也不用再提醒要備份 */
+  outBak(){const X=outX();if(X.length)return X.length===radio.st.length&&!radio.unk.size?backup(projects,'all'):backup(X.map(svProjOf).filter(Boolean),'some',X)},
+  async outRep(){const X=outX(),o=X.length&&await outAsk(X);if(o)await outRun(X,o)}});
+FLD.push((e,t)=>{const k=t.dataset.ls;if(!k)return false;if(e.type!=='change')return true;
+  if(k==='sort'){const q=homeKind();lsSet(q,t.value);if(t.value==='own')go('ord',q);else soRender()}
+  else if(k==='at'){if(odTo(+t.value))PG.ord.nud.end()}
+  else if(k==='kind'){view.ok=t.value;render();scrollTo(0,0)}
+  return true});

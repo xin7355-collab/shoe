@@ -76,7 +76,7 @@ const MOB=(()=>{
     /* 架設報告的內容（Word 與 PDF 共用）。還沒選的位置照建議印，註明尚未確認 */
     function report(x,ph){const {t,NA,pairs,span}=REPORT,B=[],H=REPORT.heads(B),y=plan(x),c=x[K],R=d.rep,w=(l,v,wide)=>[l,t(v)||NA,wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[];
       const memo=()=>{if(t(x.sv.note)){H('備註');B.push({t:'p',s:t(x.sv.note)})}H('注意事項');B.push({t:'list',items:R.notes(x)})};
-      B.push({t:'title',s:`無線電${d.kind.n}架設報告`});H('基本資料');
+      B.push({t:'title',s:`${RADIO.nameOf(x)}\n無線電${d.kind.n}架設報告`});H('基本資料');
       B.push({t:'kv',rows:pairs([...R.kv(x,y,w),w('設備型號',x.model),w('日期',x.sv.date),...opt('主機序號',x.sn),...opt('面板型號',x.head),...opt('安裝日期',x.installed)])});
       if(y){const C=cables(x,y),at=f=>y.P[f].ok?y.P[f].at:byF[f].fact?NA:y.P[f].at+NOT,val=f=>t(c[f])||(sug(x,f)?sug(x,f)+NOT:NA),len=f=>{const l=C.find(q=>q.f===f);return `${l.n}約 ${m1(l.len)} m`};
         H('架設位置');B.push({t:'table',head:['項次','項目','位置與作法','照片'],w:[8,20,58,14],al:'cllc',rows:d.steps.map((s,i)=>[String(i+1),s.n,[...R.row(x,s,{at,val,len}),must(x,s.dv)].filter(Boolean).join('\n'),span(ph.filter(q=>q.k===s.k).map(q=>q.n))||'—'])});
@@ -86,7 +86,7 @@ const MOB=(()=>{
       else memo();
       if(ph.length)B.push({t:'photos',s:'附件　現場照片',items:ph});return B}
     const str=n=>['s',n],far=d.far||6000,kd=d.kind,FS=[...DEV.map(q=>q.f),...d.pick.map(q=>q.f)];
-    RADIO.addKind(K,{n:kd.n,pre:kd.pre,steps:d.steps,words:kd.words,renew:kd.renew,place:x=>[x.unit.post,x[K][d.nm.idk]].filter(Boolean).join(' '),
+    RADIO.addKind(K,{n:kd.n,pre:kd.pre,steps:d.steps,words:kd.words,renew:kd.renew,place:x=>[x.unit.post&&RADIO.unitName(x.unit),x[K][d.nm.idk]].filter(Boolean).join(' ')||RADIO.unitName(x.unit),
       F:{[K+'.type']:str(10),...Object.fromEntries(Object.entries(kd.F).map(([f,v])=>[K+'.'+f,v])),...Object.fromEntries(FS.map(f=>[K+'.'+f,str(40)]))},
       init(x){const o={type:''};for(const [f,v] of Object.entries(kd.F))o[f]=v[0]==='n'?null:'';x[K]={...o,...Object.fromEntries(FS.map(f=>[f,''])),pos:{}}},
       clean(x,o){const c=x[K],q=o[K]&&typeof o[K]==='object'&&o[K].pos;if(!Object.hasOwn(T,c.type))c.type='';
@@ -193,10 +193,10 @@ function mbSet(x){if(stTabOf(x)==='plan')return kRedraw(x);
   const a=$('#svrows'),b=$('#mblead');if(b)b.outerHTML=mbLead(x);if(a){a.innerHTML=svRowsHTML(x);const sp=svProjOf(x);if(sp)loadIds(sp.photos)}svProg(x)}
 function mbType(x,t){const {M}=mbOf(x),gone=M.retype(x,t);rTouch(x);const at=scrollY;render();scrollTo(0,at);if(gone.length)toast(`換了${M.nm.type}，${gone.join('、')}的位置要重選`)}
 /* 登記一種。U：body 車身／船身、strip 清單上面那張小圖、thumb 選種類用的圖、sheet 存成圖片與 CAD 的內容、figs 報告的圖、dir 圖上的方向、k 符號放大幾倍、step 方向鍵一格（mm）、
- * own／sz 自己的欄位、note(列的設備, 線長) 每一列下面的話、more 平面圖頁多放的東西、corps 單位第二層的叫法，其他是畫面上的字 */
+ * own／sz 自己的欄位、note(列的設備, 線長) 每一列下面的話、more 平面圖頁多放的東西，其他是畫面上的字 */
 function addMob(M,U){const K=M.k,dv=q=>q.dv;MB[K]={M,...U};for(const d of M.DEV){FILL['k'+d.f]=LS[d.L].s;TH_DARK.f['k'+d.f]=TH_DARK.s[d.L]}
-  addUI(K,{sv:'規劃',rep:'架設報告',geo:false,side:x=>x[K][M.nm.idk]||'未填'+M.nm.id,sub:x=>[mbName(M,x[K].type)||'未選'+M.nm.type,U.also(x[K])].filter(Boolean).join('・'),
-    tabs:[['info',U.tab],['sv','架設位置'],['plan',M.nm.pl]],next:U.next,ph:U.ph,corps:U.corps,
+  addUI(K,{sv:'規劃',rep:'架設報告',geo:false,sub:x=>[!x[K][M.nm.idk]&&'未填'+M.nm.id,mbName(M,x[K].type)||'未選'+M.nm.type,U.also(x[K])].filter(Boolean).join('・'),
+    tabs:[['info',U.tab],['sv','架設位置'],['plan',M.nm.pl]],next:U.next,ph:U.ph,
     head:x=>[x[K][M.nm.idk]||`還沒填${M.nm.id}，點這裡填`,[mbName(M,x[K].type),U.also(x[K]),RADIO.unitLabel(x.unit)].filter(Boolean).join('・')||'還沒填單位'],
     page:(x,t,sp)=>t==='info'?mbInfo(x):t==='sv'?stSurveyHTML(x,sp):x[K].type?mbPlan(x):mbPick(x),lead:x=>x[K].type?mbLead(x):mbPick(x),ready:x=>!!x[K].type,dock:mbDock,
     copy:[`${M.nm.type}、架設位置、單位、型號都會複製；${M.nm.id}、主機序號、安裝日期留空，要重新填。`,`${M.nm.id}、主機序號與安裝日期`],

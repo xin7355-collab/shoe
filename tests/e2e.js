@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、問題彙整、每種設備一次加多張照片。
+/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、問題彙整、每種設備一次加多張照片、地點名稱與排序、勾選匯出報告、勾選備份、連續拍照、照片轉正。
  * 用法：node tests/e2e.js
  *   需要 playwright（require('playwright') 找得到）與 Chromium；git 找得到 v8（49ce210）時才跑退版測試。
  *   環境變數：JSPDF=jspdf.umd.min.js 的本機路徑（沒給就跳過 PDF 測試，因為 CDN 可能連不到）
  *            SHOTS=資料夾（給了就存 iPhone 尺寸截圖，淺色＋深色）
- *            ONLY=段落編號（例：ONLY=1,7），只跑這幾段（第 4 段接在第 3 段裡）；各段互不相干，可以同時開幾個程序分頭跑
+ *            ONLY=段落編號（例：ONLY=1,7），只跑這幾段（第 4 段接在第 3 段裡）；各段互不相干，可以同時開幾個程序分頭跑（4 核心最多約 9 個，再多會太慢而誤判）
  *            OLD_REF=舊版 commit（預設 49ce210，v8：加入無線電模組前的最後一版）
  * 為什麼自己起伺服器：要能在同一個網址切換「新版／舊版」HTML，才測得到退版後舊資料還在。 */
 'use strict';
@@ -58,6 +58,23 @@ const camF=buffer=>({name:'image.jpg',mimeType:'image/jpeg',buffer}),libF=(buffe
 /* 假的分享視窗：記下送了什麼。__sh＝這次要怎麼回應：ok 選了儲存、abort 關掉視窗、late 不認剛才那一下、busy 上一次沒關好 */
 const fakeShare=ctx=>ctx.addInitScript(()=>{window.__sent=[];window.__sh='ok';navigator.canShare=o=>!!(o&&o.files&&o.files.length);navigator.share=async o=>{const m=window.__sh,E=(n,t)=>{throw new DOMException(t,n)};if(m==='abort')E('AbortError','closed');if(m==='busy')E('InvalidStateError','busy');if(m==='late'){window.__sh='ok';E('NotAllowedError','no user gesture')}
   const T=await Promise.all(o.files.map(f=>f.arrayBuffer()));window.__sent.push({keys:Object.keys(o).join(),names:o.files.map(f=>f.name),types:o.files.map(f=>f.type),sizes:T.map(b=>b.byteLength)})}});
+/* 假鏡頭：畫面固定是一張直的圖（1440×1920），左上紅、右上白、左下黑，看得出照片有沒有轉正。
+ * rot＝手機交出來的正式照片歪幾度、black＝交出全黑的、bad＝拍不出來、wait＝拍一張要幾毫秒、err＝打不開的原因 */
+const lens=o=>{window.__cam={open:0,stop:0,shots:0,...o};
+  const scene=(W,H,rot)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),w=rot%180?H:W,h=rot%180?W:H;x.translate(W/2,H/2);x.rotate(rot*Math.PI/180);x.translate(-w/2,-h/2);x.fillStyle='#9ab';x.fillRect(0,0,w,h);x.fillStyle='#d22';x.fillRect(0,0,w*.45,h*.3);x.fillStyle='#fff';x.fillRect(w*.6,h*.05,w*.3,h*.2);x.fillStyle='#113';x.fillRect(w*.1,h*.75,w*.7,h*.2);return c};
+  MediaDevices.prototype.getUserMedia=async()=>{const M=window.__cam;if(M.err)throw Object.assign(new Error('x'),{name:M.err});M.open++;const c=scene(1440,1920,0),x=c.getContext('2d'),s=c.captureStream(20),t=s.getVideoTracks()[0],end=t.stop.bind(t);let n=0;const im=setInterval(()=>{x.fillStyle=`rgb(${n++%255},0,0)`;x.fillRect(0,0,4,4)},40);
+    t.stop=()=>{if(!t.off){t.off=1;M.stop++;clearInterval(im)}end()};M.t=t;return s};
+  window.ImageCapture=class{takePhoto(){}};ImageCapture.prototype.takePhoto=async()=>{const M=window.__cam;M.shots++;await new Promise(r=>setTimeout(r,M.wait||60));if(M.bad)throw new Error('no');/* 真的 iPhone 是 3024×4032；這裡用小一點的，電腦很忙時才不會超過 App 等照片的 4 秒 */const c=M.black?Object.assign(document.createElement('canvas'),{width:1800,height:2400}):M.rot%180?scene(2400,1800,M.rot):scene(1800,2400,M.rot||0);return new Promise(r=>c.toBlob(r,'image/jpeg',.8))}};
+/* 一支有相機的手機。mo＝iPhone 問「動作與方向」時的回答（給了就當成 iPhone），__ask 記下先問哪一個 */
+async function phone(browser,url,o={},mo=''){const ctx=await newCtx(browser,{hasTouch:true,isMobile:true,...(mo?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'}:{})});await ctx.addInitScript(lens,o);
+  if(mo)await ctx.addInitScript(a=>{window.__ask=[];window.__mo=a;DeviceMotionEvent.requestPermission=async()=>{window.__ask.push('動作');await new Promise(r=>setTimeout(r,100));return window.__mo};const g=MediaDevices.prototype.getUserMedia;MediaDevices.prototype.getUserMedia=()=>{window.__ask.push('相機');return g()}},mo);
+  const pg=await open(ctx,url);pg.setDefaultTimeout(8000);
+  return {ctx,pg,ready:()=>pg.waitForSelector('.cam-go:not([disabled])'),shot:async()=>{await pg.tap('[data-cm="shot"]');await pg.waitForFunction(()=>!document.querySelector('.cam-go.wait'))},opt:()=>pg.innerText('.cam-opt'),end:async()=>{await pg.tap('[data-cm="end"]');await pg.waitForSelector('.cam',{state:'detached'});await sleep(450)},
+    /* 新增一臺設備，停在會勘清單 */sv:async()=>{await pg.tap('[data-act="newStation"]');await pg.waitForSelector('[data-rs="code"]');await pg.tap('[data-act="stTab"][data-v="sv"]');await pg.waitForSelector('.svq [data-cam="*"]')},
+    /* 手機怎麼拿：0 直的、-1 頭朝左、1 頭朝右（iPhone 的正負號相反） */hold:async d=>{await pg.evaluate(([d,s])=>dispatchEvent(new DeviceMotionEvent('devicemotion',{accelerationIncludingGravity:{x:-9.8*d*s,y:d?0:9.8*s,z:0}})),[d,mo?-1:1]);await sleep(50)},
+    last:async()=>{const D=await kv(pg),p=(D.projects||[]).find(q=>q.photos.length)||{photos:[]},id=p.photos[p.photos.length-1];return {D,p,id,t:id?await facing(pg,D['photo:'+id]):''}}}}
+/* 照片左上、右上、左下是什麼顏色，和大小 */
+const facing=(pg,src)=>pg.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement('canvas'),W=c.width=i.naturalWidth,H=c.height=i.naturalHeight,x=c.getContext('2d');x.drawImage(i,0,0);const p=(u,v)=>{const q=x.getImageData(W*u|0,H*v|0,1,1).data;return q[0]>180&&q[1]<80?'紅':q[0]>225&&q[1]>225?'白':q[0]<60&&q[2]<100?'黑':'灰'};return p(.15,.15)+p(.8,.15)+p(.15,.85)+` ${W}x${H}`},src);
 /* 等照片編輯器把照片讀進來 */
 const peReady=pg=>pg.waitForSelector('.pe [data-e="share"]:not(:disabled)');
 /* 照片在編輯器裡的範圍 [x,y,w,h]：畫布蓋滿中間整塊、照片以外是透明的，所以直接從畫布內容量，不靠程式自己說的位置 */
@@ -74,13 +91,25 @@ function demoScene(){const T=0.12,H=2.4,wb=(x1,z1,x2,z2,y0,y1)=>{const L=Math.hy
     {material:'floor',vertices:[[0,0,0],[5,0,0],[5,0,4],[0,0,4]]}]}}
 /* 讓資料庫寫不進去（手機空間滿了）；重試的等待縮短成十分之一，測試才不用等 */
 const jam=(pg,on)=>pg.evaluate(on=>{const P=IDBDatabase.prototype;P.__t=P.__t||P.transaction;window.__st=window.__st||window.setTimeout;P.transaction=on?function(s,m){if(m==='readwrite')throw new Error('full');return P.__t.apply(this,arguments)}:P.__t;window.setTimeout=on?(f,ms,...a)=>window.__st(f,ms/10,...a):window.__st},on);
+/* 無線電大師的純邏輯：直接做出完整的設備資料，不用每一臺都在畫面上慢慢填。單位都是虛構的 */
+const RQ=new Function(['index.html',...['kit.js','mob.js','car.js','boat.js','site.js','issue.js','list.js'].map(f=>'radio/'+f)].map(f=>fs.readFileSync(path.join(ROOT,f),'utf8').match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//)[1]).join('\n')+'\nreturn RADIO')();
+const demoList=()=>{const b=(id,kind,code,unit,f)=>{const x=RQ.blank(id,'2026-12-10T00:00:00.000Z',kind);x.code=code;x.unit={br:unit[0],grp:unit[1],post:unit[2]};f&&f(x);return x},A='甲山分署';return [
+  b('f1','fixed','T-001',[A,'第八隊','乙水安檢所'],x=>{x.sv.host='機櫃內';x.sv.feed='重拉';x.sv.date='2026-12-18';x.updated='2026-12-19T01:00:00.000Z'}),b('f2','fixed','T-002',[A,'第八隊','丙角安檢所'],x=>{x.sv.date='2026-12-20';x.updated='2026-12-20T01:00:00.000Z'}),
+  b('f3','fixed','T-003',[A,'第九隊',''],x=>{x.updated='2026-12-15T01:00:00.000Z'}),b('f4','fixed','T-004',[A,'丁海巡防區',''],x=>{x.sv.pwr='目前延長線'}),b('f5','fixed','T-005',[A,'勤務中心','']),b('f6','fixed','T-006',[A,'第十隊','值班桌'],x=>{x.sv.date='2026-12-01'}),
+  b('f7','fixed','T-010',[A,'第九隊','戊灣安檢所']),b('f8','fixed','T-011',[A,'第九隊','戊灣安檢所']),b('f9','fixed','T-012',['','','']),
+  b('c1','car','T-C01',[A,'第八隊',''],x=>{x.car.type='sedan';x.car.plate='KAA-0001'}),b('c2','car','T-C02',[A,'第九隊',''],x=>{x.car.type='pickup'}),b('b1','boat','T-B01',[A,'第三海隊',''],x=>{x.boat.type='cab';x.boat.no='甲船一號'})]};
+/* 放進資料庫再重新整理。ph＝{設備 id: [照片 id…]} */
+async function demoIn(pg,ph={},more={}){const o={},D={};for(const L of Object.values(ph))for(const id of L)D['photo:'+id]='data:image/jpeg;base64,'+(await jpgOf(pg,900,600,Object.keys(D).length)).toString('base64');
+  o.projects=Object.entries(ph).map(([id,photos])=>({id:'p-'+id,name:'',radio:id,items:[],photos,pt:{[photos[0]]:RQ.stepsOf(demoList().find(x=>x.id===id))[0].k},created:'2026-12-18T00:00:00.000Z',updated:'2026-12-18T00:00:00.000Z'}));
+  await put(pg,{...Object.fromEntries(demoList().map(x=>['radio:st:'+x.id,x])),...D,...o,...more});await pg.reload();await pg.waitForSelector('.card')}
 const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQKADxFP8F5DU6vAAAAAElFTkSuQmCC','base64');
 
 async function main(){
   await new Promise(r=>server.listen(0,'127.0.0.1',r));/* 用 localhost：App 只在 https 或 localhost 才當成可安裝的 PWA（才會顯示「請從主畫面開啟」） */
   const URL0=`http://localhost:${server.address().port}/`,URLR=URL0+'radio/';/* 丈量大師、無線電大師 */
   /* 系統沒設 UTF-8 語系時，Chromium 會把中文下載檔名換成 "download"，檢查不到檔名 */
-  const browser=await chromium.launch({env:{...process.env,LANG:process.env.LANG||'C.UTF-8'}});
+  /* 連續拍照（第 23 段）要先「允許使用相機」；真正的畫面由 lens() 產生 */
+  const browser=await chromium.launch({env:{...process.env,LANG:process.env.LANG||'C.UTF-8'},args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   let old=null;try{old=execFileSync('git',['show',OLD_REF+':index.html'],{cwd:ROOT,maxBuffer:64<<20}).toString()}catch(e){}
 
   // ===== 1. 舊資料相容與退版 =====
@@ -141,13 +170,14 @@ async function main(){
     await sleep(600);let st=Object.values(await kv(pg,'radio:st:'))[0];
     ok(st&&st.unit.post==='A安檢所'&&st.bat.vNom===12&&st.bat.ah===100&&st.freqs[0].mhz===156.8&&st.freqs[0].use==='主頻','設備資料寫進資料庫（全形數字也收）');
     await pg.click('[data-act="home"]');ok(await pg.isVisible('h2:has-text("甲分署 › 一隊")'),'清單依分署 › 岸巡隊分組');
-    await pg.click('[data-act="newStation"]');await stTab(pg,'sv');ok(/甲分署.*A安檢所/.test(await pg.innerText('.svunit')),'第二臺：會勘頁上方看得到沿用的單位');await stTab(pg,'info');ok(await pg.inputValue('[data-rs="code"]')==='APX6500-002'&&/A安檢所/.test(await pg.$eval('[data-su]',e=>e.selectedOptions[0].textContent))&&!(await pg.$('[data-rs="unit.post"]')),'第二臺：編號 +1、單位用選的，不用再打');
+    await pg.click('[data-act="newStation"]');ok((await Promise.all(['code','unit.br','unit.grp','unit.post'].map(k=>pg.inputValue(`[data-rs="${k}"]`)))).join()==='APX6500-002,甲分署,一隊,'&&await pg.innerText('.title')==='一隊','第二臺：編號 +1、分署和隊沿用；安檢所空著等使用者填，不會先掛別的地點的名稱');
+    const same=()=>pg.selectOption('[data-su]',{label:'甲分署 › 一隊 › A安檢所'});await same();ok(!(await pg.$('[data-rs="unit.post"]'))&&await pg.innerText('.title')==='A安檢所（APX6500-002）','同一個地點：從選單選，不用再打');await stTab(pg,'sv');ok(/甲分署.*A安檢所/.test(await pg.innerText('.svunit')),'會勘頁上方看得到單位');await stTab(pg,'info');
     await setField(pg,'[data-rs="code"]','ａｐｘ6500－001');ok(/已經有了/.test(await toast(pg))&&await pg.inputValue('[data-rs="code"]')==='APX6500-002','重複編號（全形小寫也算）被擋下並還原');
     await setField(pg,'[data-rs="code"]','');ok(/不能空白/.test(await toast(pg)),'編號不能空白');
-    await setField(pg,'[data-rs="sn"]','sn-001');ok(/序號和「APX6500-001」相同/.test(await toast(pg)),'序號重複只提醒');
+    await setField(pg,'[data-rs="sn"]','sn-001');ok(/序號和「A安檢所（APX6500-001）」相同/.test(await toast(pg)),'序號重複只提醒，說得出是哪裡的哪一臺：'+await toast(pg));
     await setField(pg,'[data-rs="code"]','<img src=x onerror=alert(1)>');await sleep(600);await pg.click('[data-act="home"]');
     ok(await pg.isVisible('text=<img src=x onerror=alert(1)>'),'特殊字元原樣顯示、不會被當成程式執行');
-    for(let i=0;i<3;i++){await pg.click('[data-act="newStation"]');await pg.click('[data-act="home"]')}
+    for(let i=0;i<3;i++){await pg.click('[data-act="newStation"]');await same();await pg.click('[data-act="home"]')}
     await pg.fill('#rq','apx6500-001');ok(await pg.$$eval('[data-act="openStation"]',e=>e.length)===1,'搜尋設備編號（不分大小寫）');
     await pg.fill('#rq','sn-001');ok(await pg.$$eval('[data-act="openStation"]',e=>e.length)===2,'搜尋主機序號');await pg.fill('#rq','');
     await sleep(600);await pg.reload();await pg.waitForSelector('main');ok(await pg.$$eval('[data-act="openStation"]',e=>e.length)===5,'重開 App 後設備都還在、停在固定臺首頁');
@@ -467,7 +497,7 @@ async function main(){
     await jam(pg,true);await move('__del');await kill2(pg);await pg.waitForFunction(()=>/刪除失敗/.test(document.querySelector('#toast').textContent));await jam(pg,false);q=await db();ok(q.P.photos.length===7&&q.D['photo:'+N]&&(await tiles()).split(',').length===3,'刪除寫不進去：說明原因，畫面和資料都沒少');
     await move('__del');await kill2(pg);await pg.waitForFunction(()=>/已刪除 1 張/.test(document.querySelector('#toast').textContent));q=await db();ok(q.P.photos.join()===I.join()&&!q.D['photo:'+N]&&pt(q,{[I[0]]:'host',[I[1]]:'host'}),'刪除勾選的照片：圖檔、清單、分類一起清掉');
     await pg.selectOption('[data-so="f"]','');await pg.click('[data-act="soAll"]');ok(/已勾 4 張/.test(await dock()),'全選');await move('gnd');ok(await pg.isVisible('text=照片都分好了')&&await pg.isVisible('text=主機 2 張、接地 4 張')&&!(await pg.$('[data-so="to"]')),'都分好了：告訴使用者各幾張');
-    await pg.setViewportSize({width:320,height:640});ok(await wide()<=0,'320 px 寬不會左右捲');await pg.click('main [data-act="openStation"]');ok(await pg.innerText('.title')==='APX6500-001'&&/2 張/.test(await pg.innerText('[data-svr="host"] .svr-cam'))&&/4 張/.test(await pg.innerText('[data-svr="gnd"] .svr-cam'))&&await wide()<=0,'回會勘清單：照片在各自那一列');await pg.setViewportSize({width:390,height:844});
+    await pg.setViewportSize({width:320,height:640});ok(await wide()<=0,'320 px 寬不會左右捲');await pg.click('main [data-act="openStation"]');ok(await pg.innerText('.title')==='甲山港安檢所'&&/2 張/.test(await pg.innerText('[data-svr="host"] .svr-cam'))&&/4 張/.test(await pg.innerText('[data-svr="gnd"] .svr-cam'))&&await wide()<=0,'回會勘清單：照片在各自那一列');await pg.setViewportSize({width:390,height:844});
     /* 饋線：線材與長度，選錯線會提醒 */
     const tip=()=>pg.innerText('[data-svr="feed"] [data-svn]');await pg.selectOption('[data-svs="fdr.len"]','70');ok(/超過 30 米：用 1\/2 饋線/.test(await tip()),'填了長度：提示用哪種線');await pg.selectOption('[data-svs="fdr.type"]','400');ok(/現在選的是 400/.test(await tip()),'70 米選 400：提醒');await pg.selectOption('[data-svs="fdr.type"]','1/2');ok(await tip()==='','選對了提示就消失');
     await pg.selectOption('[data-svs="fdr.type"]','400');await pg.selectOption('[data-svs="fdr.len"]','__own');await pg.fill('[data-rs="fdr.len"]','28');ok(await tip()==='','自己打長度：提示跟著變');await pg.fill('[data-rs="fdr.len"]','45');ok(/現在選的是 400/.test(await tip()),'打到超過 30 米：馬上提醒');
@@ -477,7 +507,7 @@ async function main(){
     for(const [x,y] of [[1500,1000],[4500,1000]]){const r=await pg.$eval('#fcan svg',(sv,[x,y])=>{const m=sv.getScreenCTM(),q=sv.createSVGPoint();q.x=x;q.y=y;const r=q.matrixTransform(m);return [r.x,r.y]},[x,y]);await pg.mouse.click(...r);await sleep(80)}await pg.click('[data-act="fAct"][data-v="rtDone"]');
     q=await db();{const r=q.P.items[0].p.routes[0];ok(r.k==='feed'&&r.spec==='400','平面圖畫饋線：線材自動帶入')}await pg.click('.back');ok(/天線端、主機端/.test(await pg.innerText('main')),'材料：避雷器每條 2 組');
     /* 貼文字：從清單匯入 */
-    await pg.click('[data-act="home"]');await pg.click('[data-act="newStation"]');await pg.click('[data-act="home"]');const T='甲山\n機櫃：桌下右邊\n面板：原本位置\n饋線：重拉（400）、長度20米\n接地：數值ok\n電源：目前延長線、新增電源\n\n乙水\n機櫃：原本位置\n饋線：重拉（1/2）、長度70米\n\n<img src=x onerror=alert(1)>\n機櫃：<b>粗</b>\n爬梯：要借\n\n謝謝';
+    await pg.click('[data-act="home"]');await pg.click('[data-act="newStation"]');await pg.selectOption('[data-su]',{label:'甲分署 › 第一隊 › 甲山港安檢所'});await pg.click('[data-act="home"]');const T='甲山\n機櫃：桌下右邊\n面板：原本位置\n饋線：重拉（400）、長度20米\n接地：數值ok\n電源：目前延長線、新增電源\n\n乙水\n機櫃：原本位置\n饋線：重拉（1/2）、長度70米\n\n<img src=x onerror=alert(1)>\n機櫃：<b>粗</b>\n爬梯：要借\n\n謝謝';
     await pg.click('[data-act="notes"]');ok(await pg.isHidden('#ntDock')&&await pg.isVisible('[data-act="ntPaste"]'),'還沒貼：只有貼上按鈕');
     await pg.evaluate(()=>{const c=navigator.clipboard;c.__r=c.readText;c.readText=()=>Promise.reject(new Error('no'))});await pg.click('[data-act="ntPaste"]');ok(/長按上面的框框/.test(await toast(pg)),'手機不給讀剪貼簿：說明怎麼貼');await pg.evaluate(()=>{delete navigator.clipboard.readText});
     await pg.evaluate(t=>navigator.clipboard.writeText(t),T);await pg.click('[data-act="ntPaste"]');await pg.waitForSelector('[data-ntb="2"]');q=await db();const id2=q.S[1].id;
@@ -493,7 +523,7 @@ async function main(){
       ok(b.id===id2&&b.sv.host===''&&c.code==='APX6500-003'&&c.unit.post==='乙水安檢所'&&c.fdr.len===70&&c.fdr.type==='1/2'&&c.sv.date==='2026-12-01'&&d.sv.note==='爬梯：要借','沒選到的那臺不動；新增的編號、單位、日期正確')}
     /* 從某一臺點進來：沒寫單位名就是這一臺；離開再回來文字還在 */
     await pg.click(`.card[data-id="${id2}"]`);await stTab(pg,'sv');await pg.click('[data-act="notes"]');await pg.fill('#ntText','機櫃：牆上\n電源：原本的插座');ok(await pg.inputValue('[data-nt="0"]')===id2,'沒寫單位名：放進這一臺');await pg.click('.back');await pg.click('[data-act="notes"]');ok(await pg.inputValue('#ntText')==='機櫃：牆上\n電源：原本的插座','離開再回來：文字還在');
-    await pg.click('[data-act="ntGo"]');await pg.waitForSelector('[data-svr="host"]');ok(await pg.innerText('.title')==='APX6500-002'&&await pg.inputValue('[data-svs="sv.host"]')==='牆上'&&/2\/7/.test(await pg.innerText('#svprog')),'匯入完回到這一臺的會勘清單，直接看得到');
+    await pg.click('[data-act="ntGo"]');await pg.waitForSelector('[data-svr="host"]');ok(await pg.innerText('.title')==='甲山港安檢所（APX6500-002）'&&await pg.inputValue('[data-svs="sv.host"]')==='牆上'&&/2\/7/.test(await pg.innerText('#svprog')),'匯入完回到這一臺的會勘清單，直接看得到');
     await pg.click('[data-act="notes"]');ok(await pg.inputValue('#ntText')==='','匯入成功後文字清空');await pg.fill('#ntText','今天天氣很好');ok(/看不出是哪些項目/.test(await pg.innerText('#ntOut'))&&await pg.isHidden('#ntDock'),'看不懂：說明要怎麼寫');await pg.click('[data-act="ntClear"]');ok(await pg.inputValue('#ntText')==='','清除文字');
     await ctx.close()}
 
@@ -566,7 +596,7 @@ async function main(){
       t=await imp(h,{app:'mw-measure',v:3,projects:[{id:'p1',name:'只有門窗',items:[],photos:[]}]});ok(/沒有無線電資料/.test(t)&&/匯出搬家檔/.test(t),'沒有無線電的備份：告訴使用者要去哪裡匯出');t=await imp(h,{app:'別的',projects:[]});ok(/這不是無線電大師的備份檔/.test(t),'別的檔案：說明不是備份檔');
       t=await imp(h,{app:'mw-radio',v:3,projects:[],radio:{v:1,stations:[{id:'u1',kind:'以後才有的',code:'Z-1'},{id:'u2',kind:'fixed',code:'APX6500-050'}]}});ok(/新增 1、更新 0 臺/.test(t)&&/1 臺是較新版本的/.test(t)&&!(await kv(h))['radio:st:u1'],'認不得的設備種類：不硬當成固定臺，講出有幾臺：'+t);
       /* 單一臺備份：傳到另一支手機 */
-      await h.click('[data-act="openStation"]:has-text("APX6500-001")');const one=await download(h,()=>h.click('[data-act="stBackup"]')),O=JSON.parse(one.buf.toString());ok(/APX6500-001_備份/.test(one.name)&&O.app==='mw-radio'&&O.radio.stations.length===1&&O.projects.length===1&&Object.keys(O.photos).length===1&&O.settings===undefined,'備份這一臺：只有那一臺的資料、照片、平面圖');
+      await h.click('[data-act="openStation"]:has-text("APX6500-001")');const one=await download(h,()=>h.click('[data-act="stBackup"]')),O=JSON.parse(one.buf.toString());ok(/^甲山（APX6500-001）_備份_\d{4}-\d\d-\d\d\.json$/.test(one.name)&&O.app==='mw-radio'&&O.radio.stations.length===1&&O.projects.length===1&&Object.keys(O.photos).length===1&&O.settings===undefined,'備份這一臺：只有那一臺的資料、照片、平面圖：'+one.name);
       t=await imp(pg,one.buf);ok(/請打開無線電大師匯入/.test(t),'把無線電大師的備份拿到丈量大師匯入：說明要去哪裡匯入');
       const c4=await newCtx(browser),j=await open(c4,URLR);t=await imp(j,one.buf);ok(/新增 1、更新 0 臺、照片 1 張/.test(t)&&(await kv(j)).projects.length===1,'另一支手機匯入單一臺');await c4.close();await c3.close()}
     /* 兩個 App 開在同一個瀏覽器：各有各的資料庫 */
@@ -620,7 +650,7 @@ async function main(){
     /* 車輛資料、尺寸 */
     await setField(pg,'[data-rs="car.plate"]','abc-1234');await pg.click('summary:has-text("實車尺寸")');await setField(pg,'[data-rs="car.L"]','4800');await setField(pg,'[data-rs="car.W"]','12');{const x=(await st())[0];ok(x.car.L===4800&&x.car.W===null,'車長有存；不合理的車寬不收')}
     /* 匯出：圖片、CAD、Word、PDF */
-    await stTab(pg,'plan');{const a=await download(pg,()=>pg.click('[data-act="mbPNG"]')),w=a.buf.readUInt32BE(16);ok(/APX6500-V001_.*車子平面圖\.png$/.test(a.name)&&w>=1900,'平面圖存成圖片，寬 '+w);const c=await download(pg,()=>pg.click('[data-act="mbDXF"]')),t=c.buf.toString();ok(/\.dxf$/.test(c.name)&&['T-COMM-ANTN','E-POWR-CIRC','Q-VHCL-BODY'].every(l=>t.includes(l))&&!/\nHIT\n/.test(t),'匯出 CAD：設備、線、車身分圖層')}
+    await stTab(pg,'plan');{const a=await download(pg,()=>pg.click('[data-act="mbPNG"]')),w=a.buf.readUInt32BE(16);ok(/^abc-1234_.*車子平面圖\.png$/.test(a.name)&&w>=1900,`平面圖存成圖片，檔名用車牌（${a.name}），寬 ${w}`);const c=await download(pg,()=>pg.click('[data-act="mbDXF"]')),t=c.buf.toString();ok(/\.dxf$/.test(c.name)&&['T-COMM-ANTN','E-POWR-CIRC','Q-VHCL-BODY'].every(l=>t.includes(l))&&!/\nHIT\n/.test(t),'匯出 CAD：設備、線、車身分圖層')}
     const rep=async k=>download(pg,async()=>{await pg.click('[data-act="stReport"]');await pg.click(`.sheet [data-r="${k}"]`)});{const w=await rep('docx'),t=w.buf.toString();ok(/架設報告\.docx$/.test(w.name)&&t.includes('無線電車裝臺架設報告')&&t.includes('車頂中間（吸盤式）')&&t.includes('abc-1234')&&t.includes('word/media/image1'),'架設報告 Word');if(JSPDF){const p=await rep('pdf');ok(p.buf.slice(0,5).toString()==='%PDF-'&&p.buf.length>1e5,'架設報告 PDF')}else skip('沒有 jsPDF，不測架設報告 PDF')}
     /* 換車種：新車沒有的位置要重選 */
     await stTab(pg,'info');await pg.selectOption('[data-kd="type"]','truck');await sleep(100);ok(/位置要重選/.test(await toast(pg))&&!(await st())[0].car.host&&(await st())[0].car.panel==='排檔桿前面','換成卡旺：主機要重選，自己打的留著：'+await toast(pg));
@@ -771,10 +801,10 @@ async function main(){
     await pg.click('.pe-tools [data-v="rect"]');{const r=await peRect(pg);await pg.mouse.move(r[0]+40,r[1]+40);await pg.mouse.down();await pg.mouse.move(r[0]+160,r[1]+120);await pg.mouse.up()}await pg.click('.pe-tools [data-v=""]');
     await toK('__st');await pg.selectOption('[data-ps="st"]',{label:(await pg.$$eval('[data-ps="st"] option',e=>e.map(o=>o.text))).find(t=>/APX6500-002/.test(t)&&/乙水/.test(t))});ok(await pg.$eval('[data-ps="k"]',e=>e.value)==='ant','那一臺也有天線：先幫忙選好');const old=(await db()).D['photo:'+I[1]];await pg.click('.sheet [data-r="1"]');await pg.waitForFunction(()=>/\/2/.test(document.querySelector('.pe-info b').textContent));
     q=await db();ok(q.P[0].photos.join()===[I[0],I[2]].join()&&q.P[1].photos.join()===I[1]&&J(q.P[1].pt)===J({[I[1]]:'ant'})&&q.P[1].pg[I[1]].lat===23.75&&!(q.P[0].pg||{})[I[1]]&&!(q.P[0].pt||{})[I[1]],'移到另一臺：清單、分類、座標都過去，原本那臺不留');
-    ok(q.D['pe:'+I[1]].m.length===1&&q.D['photo:'+I[1]]!==old&&/已移到 APX6500-002「天線」/.test(await toast(pg)),'剛畫的標註一起存好，並說明移到哪裡');await peReady(pg);await close();
+    ok(q.D['pe:'+I[1]].m.length===1&&q.D['photo:'+I[1]]!==old&&/已移到「乙水安檢所」的天線/.test(await toast(pg)),'剛畫的標註一起存好，並說明移到哪裡：'+await toast(pg));await peReady(pg);await close();
     /* 整理照片：一次移兩張、復原 */
     await add('panel',libF(im[3],9),1);q=await db();const P0=J(q.P[0]),K=q.P[0].photos[2];await pg.click('.svq [data-act="sort"]');await pg.waitForSelector('.tick .ph');await pg.selectOption('[data-so="f"]','*');for(const id of [I[0],K])await pg.click(`.tick .ph[data-id="${id}"]`);await pg.selectOption('[data-so="to"]','__st');await pg.selectOption('[data-ps="st"]',{index:1});ok(await pg.$eval('[data-ps="k"]',e=>e.value)==='','兩張原本放在不同項：不亂猜');await pg.selectOption('[data-ps="k"]','gnd');await pg.click('.sheet [data-r="1"]');
-    await pg.waitForFunction(()=>document.querySelectorAll('.tick .ph').length===1);q=await db();ok(q.P[1].photos.join()===[I[1],...[I[0],K]].join()&&q.P[1].pt[K]==='gnd'&&q.P[0].photos.join()===I[2]&&/已把 2 張移到 APX6500-002「接地」/.test(await pg.innerText('.dock')),'勾兩張一起移到別臺');
+    await pg.waitForFunction(()=>document.querySelectorAll('.tick .ph').length===1);q=await db();ok(q.P[1].photos.join()===[I[1],...[I[0],K]].join()&&q.P[1].pt[K]==='gnd'&&q.P[0].photos.join()===I[2]&&/已把 2 張移到「乙水安檢所」的接地/.test(await pg.innerText('.dock')),'勾兩張一起移到別臺');
     await pg.click('[data-act="soUndo"]');await pg.waitForFunction(()=>document.querySelectorAll('.tick .ph').length===3);q=await db();ok(J({...q.P[0]})===P0&&q.P[1].photos.join()===I[1]&&await pg.$$eval('.tick .ph.sel',e=>e.length)===2,'復原：回到原本的順序和項目，而且還勾著');
     /* 全部移走 */
     await pg.click('[data-act="soAll"]');await pg.selectOption('[data-so="to"]','__st');await pg.selectOption('[data-ps="st"]',{index:1});await pg.click('.sheet [data-r="1"]');await pg.waitForFunction(()=>!document.querySelector('.tick .ph'));ok(await pg.isVisible('[data-act="soUndo"]')&&!(await pg.$('[data-so="to"]')),'全部移走：還是可以復原');await pg.click('[data-act="soUndo"]');await pg.waitForSelector('.tick .ph');await pg.click('.back');
@@ -794,7 +824,7 @@ async function main(){
   // ===== 17. 船臺（無線電大師）：選船型、要上船看的項目、24 V、雷達、側面圖、方向鍵、報告與圖檔、和車裝臺互移照片 =====
   if(want(17)){const ctx=await newCtx(browser);let pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);
     const st=async(g=pg)=>{await sleep(450);return Object.values(await kv(g,'radio:st:')).filter(x=>x.kind==='boat').sort((a,b)=>a.code.localeCompare(b.code))},b0=async()=>(await st())[0].boat,hint=k=>pg.$eval(`[data-svs="boat.${k}"]`,e=>e.options[e.selectedIndex].text),row=k=>pg.innerText(`[data-svr="${k}"]`),main=()=>pg.innerText('main'),svg=q=>pg.$eval(q+' svg',e=>e.outerHTML),sel=(k,v)=>pg.selectOption(`[data-svs="boat.${k}"]`,v),tab=()=>pg.innerText('.tabs');
-    await pg.click('[data-act="homeMode"][data-m="boat"]');ok(await pg.isVisible('text=還沒有船臺'),'船臺分頁');await pg.click('[data-act="newStation"]');ok((await st())[0].code==='APX6500-B001'&&await pg.isVisible('[data-kd="type"]')&&await pg.isVisible('text=岸巡隊／海巡隊'),'新增船臺：先看船舶資料，自動編號');
+    await pg.click('[data-act="homeMode"][data-m="boat"]');ok(await pg.isVisible('text=還沒有船臺'),'船臺分頁');await pg.click('[data-act="newStation"]');ok((await st())[0].code==='APX6500-B001'&&await pg.isVisible('[data-kd="type"]')&&await pg.isVisible('text=隊／巡防區／中心'),'新增船臺：先看船舶資料，自動編號');
     await stTab(pg,'plan');ok(await pg.$$eval('[data-act="mbType"] svg',e=>e.length)===4,'沒選船型：看圖選四種船');await pg.click('[data-act="mbType"][data-v="cab"]');await pg.waitForSelector('#mbcan svg');ok(await pg.$$eval('#mbcan svg,#mbmore svg',e=>e.length)===2,'選了就畫出俯視圖和側面圖');
     await stTab(pg,'sv');ok(await hint('host')==='建議：操控臺下方右側'&&await hint('ant')==='建議：駕駛艙頂右側'&&/艙頂不是金屬/.test(await row('bant')),'多功能艇的建議');
     /* 全部照建議：要上船看的不會跟著選 */
@@ -812,7 +842,7 @@ async function main(){
     ok(await pg.$$eval('[data-kd="f"] optgroup',e=>e.map(x=>x.label).join())==='無線電設備,船上原有的','選單分開「無線電設備」和「船上原有的」');await pg.selectOption('[data-kd="f"]','radar');const c1=await svg('#mbmore');await pg.selectOption('[data-kd="at"]','沒有雷達');ok((await b0()).radar==='沒有雷達'&&/雷達波束/.test(c1)&&!/雷達波束/.test(await svg('#mbmore')),'沒有雷達：波束不畫');await pg.click('[data-nud="1,0"]');ok(/不用移/.test(await toast(pg))&&!(await b0()).pos.radar,'沒有的設備不能移：'+await toast(pg));await pg.selectOption('[data-kd="at"]','雷達架中間');
     await pg.selectOption('[data-kd="f"]','gps');ok(await pg.$$eval('[data-kd="at"] optgroup',e=>e.map(x=>x.label).join())==='艙內,艙外','GPS 分艙內、艙外');
     /* 匯出 */
-    {const a=await download(pg,()=>pg.click('[data-act="mbPNG"]')),w=a.buf.readUInt32BE(16),h=a.buf.readUInt32BE(20);ok(/APX6500-B001_.*船圖\.png$/.test(a.name)&&h>=2500&&w>=1200,`船圖存成圖片（俯視＋側面）：${w}×${h}`);const c=await download(pg,()=>pg.click('[data-act="mbDXF"]')),t=c.buf.toString();ok(/船圖\.dxf$/.test(c.name)&&['T-COMM-ANTN','E-POWR-CIRC','Q-VHCL-BODY','Q-VHCL-EQPM'].every(l=>t.includes(l))&&!/\nHIT\n/.test(t),'匯出 CAD：設備、線、船身、雷達分圖層')}
+    {const a=await download(pg,()=>pg.click('[data-act="mbPNG"]')),w=a.buf.readUInt32BE(16),h=a.buf.readUInt32BE(20);ok(/^甲船一號_.*船圖\.png$/.test(a.name)&&h>=2500&&w>=1200,`船圖存成圖片（俯視＋側面）：${w}×${h}`);const c=await download(pg,()=>pg.click('[data-act="mbDXF"]')),t=c.buf.toString();ok(/船圖\.dxf$/.test(c.name)&&['T-COMM-ANTN','E-POWR-CIRC','Q-VHCL-BODY','Q-VHCL-EQPM'].every(l=>t.includes(l))&&!/\nHIT\n/.test(t),'匯出 CAD：設備、線、船身、雷達分圖層')}
     const rep=async k=>download(pg,async()=>{await pg.click('[data-act="stReport"]');await pg.click(`.sheet [data-r="${k}"]`)});{const w=await rep('docx'),t=w.buf.toString();ok(/架設報告\.docx$/.test(w.name)&&['無線電船臺架設報告','甲船一號','乙水港','雷達架右側','28V 轉 13.8 V','word/media/image2'].every(q=>t.includes(q)),'架設報告 Word：兩張圖、降壓器');if(JSPDF){const p=await rep('pdf');ok(p.buf.slice(0,5).toString()==='%PDF-'&&p.buf.length>2e5,'架設報告 PDF')}else skip('沒有 jsPDF，不測架設報告 PDF')}
     /* 大船：只畫駕駛艙附近；換船型，原本的位置要重選 */
     await stTab(pg,'info');await pg.selectOption('[data-kd="type"]','big');await sleep(100);{const b=await b0();ok(/位置要重選/.test(await toast(pg))&&!b.ant&&!b.radar&&b.volt==='28V'&&b.hull==='鋁合金'&&b.no==='甲船一號','換成 100 噸級：沒有的位置要重選，電壓、船名留著：'+await toast(pg))}await pg.selectOption('[data-kd="type"]','cab');
@@ -870,7 +900,7 @@ async function main(){
     await pg.selectOption('[data-svs="sv.pwr"]','__own');await pg.fill('[data-rs="sv.pwr"]','電源線太短，接不到插座');ok(/電源線不夠長/.test(await pg.innerText('#pbsv')),'自己打的也看得出來');await pg.click('#pbsv .pbr:has-text("電源線不夠長")');await pg.waitForSelector('.pbq');ok(await pg.inputValue('[data-pbf="d"]')==='電源線太短，接不到插座','剛打完字就點，一次就點到');
     /* 照片：直接加進這一項，自動打勾；不要的拿掉 */
     await pg.setInputFiles('[data-pbp]',[libF(await jpgOf(pg,900,600,1),1),libF(await jpgOf(pg,600,900,2),2)]);await pg.waitForFunction(()=>document.querySelectorAll('.photos .ph.sel').length===2);await pg.click('.photos .ph >> nth=1');{const [r]=await of('pwr-len'),D=await kv(pg,'projects'),p=D.projects.find(q=>q.photos.length);ok(r.ph.join()===p.photos[0]&&p.photos.length===2&&p.photos.every(id=>p.pt[id]==='pwr'),'照片放進會勘的「電源」，報告只放打勾的')}
-    await back();ok(await pg.innerText('.title')==='APX6500-001'&&await pg.$$eval('[data-svr="pwr"] .ph',e=>e.length)===2,'返回會勘頁，照片在電源那一列');
+    await back();ok(await pg.innerText('.title')==='甲山安檢所'&&await pg.$$eval('[data-svr="pwr"] .ph',e=>e.length)===2,'返回會勘頁，照片在電源那一列');
     /* 講稿：螢幕保持亮著、可以複製 */
     await pg.click('#pbsv [data-act="pbGo"]');ok(await pg.evaluate(()=>window.__wl)===0,'一般頁面不用一直亮著');await seg('t');{const t=await pg.innerText('.pbt');ok(/^這次會勘 3 個地點，都有問題/.test(t)&&/第一，饋線要重拉，3 處都有。/.test(t)&&/需要經費，概估 36,000 元/.test(t)&&/已經解決的有 1 件。/.test(t)&&await pg.evaluate(()=>window.__wl)===1,'講稿：'+t.slice(0,160))}
     await ctx.grantPermissions(['clipboard-read','clipboard-write']);await pg.click('[data-act="pbCopy"]');ok(await pg.evaluate(()=>navigator.clipboard.readText()).then(t=>/^這次會勘 3 個地點[^]*\n\n第一，/.test(t)),'複製講稿');await seg('q');ok(await pg.evaluate(()=>window.__wl)===0,'離開講稿就放掉');
@@ -921,6 +951,125 @@ async function main(){
     /* 在別的分頁加：一樣直接去分，全部分完的按鈕也回清單 */
     await stTab(pg,tabs[tabs.length-1]);await add('.barcam',pics(1,20));ok((await pg.innerText('[data-so="f"] option:checked'))==='還沒分類（3）',say('從最後一個分頁加：接著分'));await pg.click('[data-act="soAll"]');await pg.selectOption('[data-so="to"]',a);await pg.waitForSelector(`main .b.primary:has-text("回${name}清單")`);await pg.click('main .b.primary');await pg.waitForSelector('#svrows');ok((await seen())[a]===5&&/☑️ 整理照片$/.test((await pg.innerText('.svq')).trim()),say('全部分好：'+JSON.stringify(await seen())));
     await ctx.close()}));
+
+  // ===== 20. 地點名稱、排序、自己排 =====
+  if(want(20)){const ctx=await newCtx(browser);const pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);const J=JSON.stringify;await demoIn(pg);
+    const heads=()=>pg.$$eval('.card.nm b',e=>e.map(x=>x.textContent)),ids=()=>pg.$$eval('.card',e=>e.map(x=>x.dataset.id).join()),h2=()=>pg.$$eval('#rlist h2, main h2',e=>[...new Set(e.map(x=>x.textContent))].filter(t=>/甲山|未填/.test(t))),sort=v=>pg.selectOption('[data-ls="sort"]',v),wide=()=>pg.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    /* 地點：不管有沒有安檢所，大字都是地點，不是型號 */
+    const H=await heads();ok(H.length===9&&['乙水安檢所','丙角安檢所','第九隊','丁海巡防區','勤務中心','第十隊 值班桌'].every(t=>H.includes(t))&&H.filter(t=>t==='戊灣安檢所').length===2&&H.filter(t=>/^T-/.test(t)).join()==='T-012','清單的大字是地點；只有完全沒填單位的才用編號：'+H);
+    ok(/T-010/.test(await pg.innerText('.card[data-id="f7"] .big'))&&!(await pg.$('.card[data-id="f9"] .big'))&&J(await h2())===J(['甲山分署','甲山分署 › 第八隊','甲山分署 › 第九隊','未填單位'])&&await ids()==='f4,f5,f6,f1,f2,f3,f7,f8,f9','編號放右邊；沒有安檢所的隊、巡防區、中心放在同一組：'+J(await h2())+await ids());
+    await pg.click('.card[data-id="f7"]');ok(await pg.innerText('.title')==='戊灣安檢所（T-010）','同一個地點有兩臺：標題加編號才分得出來');await pg.click('.back');await pg.click('.card[data-id="f6"]');ok(await pg.innerText('.title')==='第十隊 值班桌','標題是地點');
+    if(!(await pg.$('[data-act="stReport"]')))await stTab(pg,'sv');{const w=await download(pg,async()=>{await pg.click('[data-act="stReport"]');await pg.click('.sheet [data-r="docx"]')});ok(/^第十隊_值班桌_\d{4}-\d\d-\d\d_會勘報告\.docx$/.test(w.name)&&w.buf.toString().includes('第十隊 值班桌'),'報告和檔名也用地點：'+w.name)}await pg.click('.back');
+    /* 排序 */
+    ok((await pg.$$eval('[data-ls="sort"] option',e=>e.map(o=>o.value))).join()===',name,code,new,date,todo,prob,own','排序選單');
+    await sort('code');ok(await ids()==='f1,f2,f3,f4,f5,f6,f7,f8,f9'&&!(await h2()).length&&/甲山分署 › 第八隊/.test(await pg.innerText('.card[data-id="f1"]')),'照編號：一長串，隊名寫在卡片上');
+    await sort('new');ok((await ids()).startsWith('f2,f1,f3,'),'最近改過的在前');await sort('date');ok((await ids()).startsWith('f2,f1,f6,'),'會勘日期新的在前，沒填的在後');await sort('prob');ok(['f4','f1'].includes((await ids()).split(',')[0]),'問題多的在前：'+await ids());await sort('todo');ok((await ids()).endsWith('f1')||/f1|f4/.test((await ids()).split(',').slice(-2).join()),'還沒做完的在前：'+await ids());
+    await sort('name');{const n=await heads();ok(J(n)===J([...n].sort(RQ.cmp)),'照地點名稱')}await sleep(450);await pg.reload();await pg.waitForSelector('.card');ok(await pg.$eval('[data-ls="sort"]',e=>e.value)==='name','重開還記得怎麼排');
+    /* 每一種設備各記各的 */
+    await pg.click('[data-act="homeMode"][data-m="car"]');ok(await pg.$eval('[data-ls="sort"]',e=>e.value)===''&&(await heads()).join()==='KAA-0001,第九隊','車裝臺的排序是另外記的；有車牌用車牌，沒有就用隊名：'+await heads());await pg.click('[data-act="homeMode"][data-m="fixed"]');
+    /* 自己排 */
+    await sort('');const L0=(await ids()).split(',');await sort('own');const od=()=>pg.$$eval('#odl .odr',e=>e.map(x=>x.dataset.id).join()),on=()=>pg.$eval('#odl .on',e=>e.dataset.id),nud=v=>pg.click(`.dock [data-nud="${v}"]`);
+    ok(await pg.innerText('.title')==='調整順序'&&await od()===L0.join()&&await on()===L0[0]&&await pg.isDisabled('[data-act="odTop"]'),'第一次自己排：從現在看到的順序開始');
+    await pg.click('.odr[data-id="f9"]');await pg.click('[data-act="odTop"]');ok((await od()).startsWith('f9,f4,')&&await on()==='f9'&&(await pg.$$eval('#odl .idx',e=>e.map(x=>x.textContent).join('')))==='123456789','移到最上面，號碼跟著變');
+    await nud('0,1');await nud('0,1');ok((await od()).startsWith('f4,f5,f9,'),'往下兩格');await nud('0,-1');ok((await od()).startsWith('f4,f9,f5,'),'往上一格');await pg.selectOption('[data-ls="at"]','5');ok((await od()).split(',')[5]==='f9','直接選第 6 個');
+    {const b=await pg.locator('.dock [data-nud="0,-1"]').boundingBox();await pg.mouse.move(b.x+b.width/2,b.y+b.height/2);await pg.mouse.down();await sleep(1300);await pg.mouse.up();ok((await od()).startsWith('f9')&&await pg.isDisabled('[data-act="odTop"]'),'按住會一直走，到最上面就停：'+await od())}
+    await nud('0,-1');ok(/已經在最上面/.test(await toast(pg))&&(await od()).startsWith('f9'),'已經在最上面：說明，不會亂動');await pg.setViewportSize({width:320,height:568});ok(await wide()<=0,'320 px 寬不會左右捲');await pg.setViewportSize({width:390,height:844});
+    const mine=await od();await pg.click('.back');ok(await ids()===mine&&await pg.$eval('[data-ls="sort"]',e=>e.value)==='own','清單照自己排的');await sleep(450);await pg.reload();await pg.waitForSelector('.card');ok(await ids()===mine,'重開還在');
+    await pg.click('[data-act="newStation"]');await pg.click('.back');{const L=(await ids()).split(',');ok(L.slice(0,9).join()===mine&&L.length===10,'新增的放最後，排好的不動')}
+    ok(['f1','f2','f3','f4'].every(id=>mine.includes(id))&&(await kv(pg,'settings')).settings.ord.fixed.length===9,'順序存在設定裡');
+    /* 複製整臺：安檢所也空著；填好以後標題馬上跟著換 */
+    await pg.click('.card[data-id="f1"]');await pg.click('[data-act="stCopy"]');ok(/安檢所、主機序號/.test(await pg.innerText('.sheet')),'複製前說哪些要重新填');await sleep(480);await pg.click('.sheet [data-r="0"],.sheet [data-r="1"]');await pg.waitForFunction(()=>/已複製成/.test(document.querySelector('#toast').textContent));/* 剛才新增的那一臺也還沒填安檢所，所以加編號 */ok(await pg.innerText('.title')==='第八隊（APX6500-002）'&&await pg.inputValue('[data-rs="unit.post"]')===''&&await pg.inputValue('[data-rs="unit.grp"]')==='第八隊','複製整臺：名稱是「第八隊」，不會變成兩個乙水安檢所');await setField(pg,'[data-rs="unit.post"]','庚嶼安檢所');ok(await pg.innerText('.title')==='庚嶼安檢所','填了安檢所，標題馬上換');
+    /* 上一臺只有到隊（沒有安檢所）：一樣把三格打開，看得到沿用了哪個隊；車、船的名稱是車牌、船名，照舊整個沿用、不打開 */
+    await setField(pg,'[data-rs="unit.post"]','');await pg.click('.back');await pg.click('[data-act="newStation"]');ok((await Promise.all(['br','grp','post'].map(k=>pg.inputValue(`[data-rs="unit.${k}"]`)))).join()==='甲山分署,第八隊,','上一臺沒有安檢所：三格也打開');await pg.click('[data-act="stDel"]');await kill2(pg);await pg.waitForSelector('.card');
+    await pg.click('[data-act="homeMode"][data-m="car"]');await pg.click('[data-act="newStation"]');ok(!(await pg.$('[data-rs="unit.post"]'))&&/甲山分署/.test(await pg.$eval('[data-su]',e=>e.selectedOptions[0].textContent)),'新增車裝臺：單位整個沿用');await pg.click('[data-act="stDel"]');await kill2(pg);await pg.waitForSelector('.card');await pg.click('[data-act="homeMode"][data-m="fixed"]');
+    await pg.click('.card:has-text("APX6500-002")');await pg.click('[data-act="stDel"]');await kill2(pg);await pg.waitForSelector('.card');
+    /* 設定壞掉（別的程式寫壞、舊版留下的）：照樣打得開 */
+    {await sleep(450);const s=(await kv(pg,'settings')).settings;await put(pg,{settings:{...s,sort:'壞掉',ord:{fixed:{a:1}}}});await pg.reload();await pg.waitForSelector('.card');ok(await pg.$$eval('.card',e=>e.length)===10&&await pg.$eval('[data-ls="sort"]',e=>e.value)==='','排序設定壞掉：當成照單位，清單照常')}
+    await ctx.close()}
+
+  // ===== 21. 勾選匯出報告：合成一份、每處一個、分享、取消、有一處做不出來 =====
+  if(want(21)){const ctx=await newCtx(browser);let pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);await demoIn(pg,{f1:['p1','p2'],f2:['p3'],c1:['p4']});
+    const cnt=()=>pg.innerText('.dock-s'),on=()=>pg.$$eval('.our.on',e=>e.map(x=>x.dataset.id).join()),pick=async(...L)=>{for(const id of L)await pg.click(`.our[data-id="${id}"]`)},ask=async o=>{await pg.click('[data-act="outRep"]');await sleep(480);for(const [k,v] of Object.entries(o))await pg.selectOption(`[data-oo="${k}"]`,v)},go=()=>pg.click('.sheet [data-r="1"]');
+    await pg.click('[data-act="outGo"]');ok(await pg.innerText('.title')==='勾選匯出'&&await pg.$$eval('.our',e=>e.length)===9&&await pg.isDisabled('[data-act="outRep"]')&&await pg.isDisabled('[data-act="outBak"]'),'一開始都沒勾，不能匯出');
+    await pick('f1','f3');ok(await on()==='f1,f3'&&/已勾 2 處・照片 2 張/.test(await cnt()),'打勾：'+await cnt());await pick('f3');ok(await on()==='f1','再點一次取消');await pg.click('.ouk:has-text("第九隊") [data-act="outGrp"]');ok(await on()==='f1,f7,f8'||await on()==='f1,f3,f7,f8','選這組：'+await on());
+    await pg.click('[data-act="outAll"]');ok(/已勾 9 處/.test(await cnt()),'全選');await pg.click('[data-act="outNone"]');ok(!(await on()),'全不選');await pg.selectOption('[data-ls="kind"]','');await pg.click('[data-act="outAll"]');ok(/已勾 12 處・照片 4 張/.test(await cnt()),'三種設備一起選：'+await cnt());
+    /* 合成一個 Word */
+    await ask({w:'sv',f:'docx',one:'1',ph:'1'});{const w=await download(pg,go),t=w.buf.toString(),X=t.slice(t.indexOf('<w:document'),t.indexOf('</w:document>'));ok(/^無線電設備報告_12處_[\d-]+\.docx$/.test(w.name)&&(X.match(/w:anchor="p\d+"/g)||[]).length===12&&(X.match(/w:bookmarkStart /g)||[]).length===12&&['乙水安檢所','第九隊','勤務中心','KAA-0001','甲船一號'].every(s=>X.includes(s))&&(t.match(/word\/media\/image\d+\.jpg/g)||[]).length>=4,'合成一個 Word：目錄 12 處、照片都在：'+w.name);ok(!/undefined|NaN|\[object/.test(X),'沒有奇怪的字')}
+    await pg.click('[data-act="outNone"]');await pg.selectOption('[data-ls="kind"]','fixed');await pick('f1','f2');await ask({w:'sv',f:'docx',one:'1',ph:'0'});{const w=await download(pg,go);ok(/^無線電固定臺會勘報告_2處_/.test(w.name)&&!/word\/media\/image\d+\.jpg/.test(w.buf.toString()),'不放照片：檔案裡沒有照片：'+w.name)}
+    if(JSPDF){await ask({w:'sv',f:'pdf',one:'1',ph:'1'});const p=await download(pg,go);ok(/_2處_.*\.pdf$/.test(p.name)&&p.buf.slice(0,5).toString()==='%PDF-','合成一個 PDF')}else skip('沒有設定 JSPDF，不測合成 PDF');
+    /* 每一處一個檔案：不能分享檔案的瀏覽器給一個 ZIP */
+    await ask({w:'sv',f:'docx',one:'0',ph:'1'});{const w=await download(pg,go),t=w.buf.toString();ok(/^無線電報告_2個_.*\.zip$/.test(w.name)&&/乙水安檢所_[\d-]+_會勘報告\.docx/.test(t)&&/丙角安檢所_[\d-]+_會勘報告\.docx/.test(t),'每一處一個檔案：ZIP 裡兩份')}
+    await ask({w:'pb',f:'docx'});ok(!(await pg.isVisible('[data-oo="one"]')),'問題彙整本來就是一份，不用選幾個檔案');{const w=await download(pg,go);ok(/\.docx$/.test(w.name)&&/勾選的 2/.test(w.buf.toString()),'只彙整勾選的地點：'+w.name)}
+    /* 其中一處做不出來：其他的照樣給，並講是哪一處 */
+    await pg.evaluate(()=>{const B=window.Blob;let n=0;window.Blob=function(p,o){if(o&&/wordprocessing/.test(o.type)&&++n===2)throw new Error('做不出來');return new B(p,o)};window.Blob.prototype=B.prototype;window.__B=B});await pick('f3');await ask({w:'sv',f:'docx',one:'0',ph:'0'});{const w=await download(pg,go);await pg.waitForFunction(()=>/沒有做出來的/.test(document.querySelector('#toast').textContent));ok(/_2個_/.test(w.name)&&/已匯出 2 個檔案。沒有做出來的：丙角安檢所，請再試一次/.test(await toast(pg)),'有一處失敗：'+await toast(pg))}await pg.evaluate(()=>{window.Blob=window.__B});
+    /* 做到一半按取消 */
+    await pg.evaluate(()=>{const g=IDBObjectStore.prototype.get,S=Object.getOwnPropertyDescriptor(IDBRequest.prototype,'onsuccess').set;IDBObjectStore.prototype.get=function(k){const r=g.call(this,k);if(String(k).startsWith('photo:'))Object.defineProperty(r,'onsuccess',{set(f){S.call(r,e=>setTimeout(()=>f.call(r,e),700))}});return r};window.__g=g});
+    let dl=0;pg.on('download',()=>dl++);await ask({w:'sv',f:'docx',one:'0',ph:'1'});await go();await pg.waitForSelector('#busyX:visible');await pg.click('#busyX');await pg.waitForFunction(()=>/已取消/.test(document.querySelector('#toast').textContent));ok(/已取消，沒有匯出任何檔案/.test(await toast(pg))&&!dl&&!(await pg.$('#busy.on'))&&(await on())==='f1,f2,f3','按取消：停下來，不會跳出下載，勾選還在');await pg.evaluate(()=>{IDBObjectStore.prototype.get=window.__g});
+    await ctx.close();
+    /* iPhone：做好以後打開分享視窗，一次帶好幾個檔案，只帶檔案 */
+    const c2=await newCtx(browser);await fakeShare(c2);pg=await open(c2,URLR);pg.setDefaultTimeout(8000);await demoIn(pg,{f1:['p1']});await pg.click('[data-act="outGo"]');await pg.selectOption('[data-ls="kind"]','');await pg.click('[data-act="outAll"]');await pg.click('[data-act="outRep"]');await sleep(480);await pg.selectOption('[data-oo="one"]','0');await pg.click('.sheet [data-r="1"]');
+    await pg.waitForSelector('.sheet:has-text("10 個檔案做好了")');ok(/第 1～10 個，共 12 個/.test(await pg.innerText('.sheet')),'12 個檔案分兩批，先說這是第幾個');await pg.evaluate(()=>{window.__sh='abort'});await sleep(480);await pg.click('.sheet [data-r="1"]');await sleep(700);ok(await pg.isVisible('.sheet:has-text("10 個檔案做好了")')&&!(await pg.evaluate(()=>window.__sent.length)),'把分享視窗關掉：檔案還在，可以再按一次');
+    await pg.evaluate(()=>{window.__sh='ok'});await pg.click('.sheet [data-r="1"]');await pg.waitForSelector('.sheet:has-text("2 個檔案做好了")');await sleep(480);await pg.click('.sheet [data-r="1"]');await pg.waitForFunction(()=>/已匯出 12 個檔案/.test(document.querySelector('#toast').textContent));{const S=await pg.evaluate(()=>window.__sent),N=S.flatMap(s=>s.names);ok(S.length===2&&S[0].names.length===10&&S[1].names.length===2&&S.every(s=>s.keys==='files')&&new Set(N).size===12&&N.filter(n=>/戊灣/.test(n)).length===2,'兩批都送出，12 個檔名都不一樣')}
+    await c2.close()}
+
+  // ===== 22. 勾選備份：只備份幾臺、全選＝完整備份、匯入到另一支手機 =====
+  if(want(22)){const ctx=await newCtx(browser);const pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);await demoIn(pg,{f1:['p1','p2'],f2:['p3'],c1:['p4']},{'pe:p2':{v:1,src:'data:image/png;base64,'+PNG.toString('base64'),W:8,H:8,m:[]},settings:{tilt:true,sort:{fixed:'name'}}});
+    await pg.click('[data-act="settings"]');await pg.click('[data-act="outGo"]');await pg.click('[data-act="outNone"]');await pg.selectOption('[data-ls="kind"]','');for(const id of ['f1','c1'])await pg.click(`.our[data-id="${id}"]`);
+    const one=await download(pg,()=>pg.click('[data-act="outBak"]')),O=JSON.parse(one.buf.toString());ok(/^無線電大師_2處_備份_[\d-]+\.json$/.test(one.name)&&O.radio.stations.map(x=>x.id).sort().join()==='c1,f1'&&Object.keys(O.photos).sort().join()==='p1,p2,p4'&&O.projects.length===2&&O.settings===undefined&&JSON.stringify(O.radio.cfg.units).includes('乙水')&&!/丙角|戊灣|勤務中心/.test(one.buf.toString()),'只備份兩處：別的地點、設定都不在裡面：'+one.name);
+    ok(!/全部備份/.test(one.name)&&!(await kv(pg,'settings')).settings.lastBackup,'只備份幾處不算完整備份，還是會提醒');
+    await pg.click('[data-act="outAll"]');const all=await download(pg,()=>pg.click('[data-act="outBak"]')),A=JSON.parse(all.buf.toString());await sleep(500);ok(/^無線電大師_全部備份_/.test(all.name)&&A.radio.stations.length===12&&Object.keys(A.photos).length===4&&A.settings&&A.settings.sort.fixed==='name'&&A.settings.tilt===undefined&&!!(await kv(pg,'settings')).settings.lastBackup,'全選：就是完整備份，設定也在');
+    /* 匯入到另一支手機：那支手機自己的設備、排序都不動 */
+    const c2=await newCtx(browser),g=await open(c2,URLR);g.setDefaultTimeout(8000);const mine=RQ.blank('z1','2026-12-10T00:00:00.000Z','fixed');mine.code='T-900';mine.unit={br:'甲山分署',grp:'第十一隊',post:'己港安檢所'};await put(g,{'radio:st:z1':mine,settings:{sort:{fixed:'own'},ord:{fixed:['z1']}}});await g.reload();await g.waitForSelector('.card');
+    const imp=async b=>{await g.click('[data-act="settings"]');await g.setInputFiles('#importIn',{name:'b.json',mimeType:'application/json',buffer:b});await g.waitForFunction(()=>/新增/.test(document.querySelector('#toast').textContent));const t=await toast(g);await sleep(500);if(await g.$('[data-act="home"]'))await g.click('[data-act="home"]');return t};
+    let t=await imp(one.buf),K=await kv(g);const S=()=>Object.keys(K).filter(k=>k.startsWith('radio:st:')).sort().join();ok(/新增 2/.test(t)&&S()==='radio:st:c1,radio:st:f1,radio:st:z1'&&['p1','p2','p4'].every(id=>K['photo:'+id])&&JSON.stringify(K['radio:st:z1'])===JSON.stringify(mine)&&K.settings.sort.fixed==='own','匯入兩處：多兩臺，原本那臺一個字都沒變：'+t);
+    t=await imp(all.buf);K=await kv(g);ok(/新增 10/.test(t)&&S().split(',').length===13&&K.settings.sort.fixed==='own'&&K.settings.ord.fixed.join()==='z1'&&await g.$eval('.card',e=>e.dataset.id)==='z1','再匯入完整備份：補上其他 10 臺，自己排的順序還在：'+t);await c2.close();await ctx.close()}
+
+  // ===== 23. 連續拍照：按一次快門存一張，按「完成」才離開 =====
+  if(want(23))await Promise.all([
+    async()=>{/* 一般的手機：正式照片不管歪幾度都轉正；拍壞了用畫面；手機橫著拿；相機被停掉會自己打開 */
+      const {ctx,pg,ready,shot,opt,end,sv,hold,last}=await phone(browser,URLR);await sv();await setField(pg,'[data-rs="sv.date"]','2026-12-20').catch(()=>{});await pg.tap('.svq [data-cam="*"]');await ready();ok(await pg.isVisible('.cam')&&await pg.$eval('#app',e=>e.inert),'按「連續拍照」：相機打開，後面的畫面點不到');
+      let L=[];for(const rot of [0,90,180,270]){await pg.evaluate(r=>{window.__cam.rot=r},rot);await shot();L.push((await last()).t)}ok(L.join()===Array(4).fill('紅白黑 1536x2048').join()&&await pg.isVisible('.cam'),'連拍 4 張都沒有跳出去；手機給的照片歪哪個方向都轉正：'+L);
+      await pg.evaluate(()=>{Object.assign(window.__cam,{rot:0,black:true})});await shot();ok((await last()).t==='紅白黑 1440x1920','正式照片是全黑的：改用按快門那一刻的畫面');await pg.evaluate(()=>{window.__cam.black=false});
+      await hold(-1);ok(/自動轉正/.test(await opt()),'手機橫著拿：說會自動轉正');await shot();const a=(await last()).t;await hold(1);await shot();const b=(await last()).t;await hold(0);await shot();const c=(await last()).t;ok(a==='白灰紅 2048x1536'&&b==='黑紅灰 2048x1536'&&c==='紅白黑 1536x2048','頭朝左、朝右、直拿，照片都轉到正的：'+[a,b,c]);
+      {const n=await pg.evaluate(()=>{window.__cam.bad=true;return window.__cam.shots});for(let i=0;i<4;i++)await shot();const l=await last();ok(l.p.photos.length===12&&l.t==='紅白黑 1440x1920'&&await pg.evaluate(()=>window.__cam.shots)===n+2,'手機拍不出正式照片：照樣每張都存，試兩次就不再試，不會每張都要等')}
+      {const op=()=>pg.evaluate(()=>window.__cam.open),vis=()=>pg.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))),n=await op();await vis();await sleep(1500);ok(await op()===n,'切出去再回來、畫面還在動：不重開');await pg.evaluate(()=>{window.__cam.t.dispatchEvent(new Event('ended'));const t=window.__cam.t;MediaStreamTrack.prototype.stop.call(t)});await pg.waitForFunction(n=>window.__cam.open===n+1,n);await ready();await shot();ok((await last()).p.photos.length===13,'相機被別的 App 停掉：自己打開，可以繼續拍')}
+      await end();const l=await last();ok(await pg.innerText('.title')==='整理照片'&&(await pg.$$eval('.tick .ph',e=>e.length))===13&&Object.keys(l.D).filter(k=>k.startsWith('photo:')).length===13&&await pg.evaluate(()=>window.__cam.open===window.__cam.stop)&&!(await pg.$eval('#app',e=>e.inert)),'按完成：直接去分類，13 張都在，相機有關掉');await ctx.close()},
+    async()=>{/* 從某一項開：直接放那一項；拍到一半換項目；剛按就按完成；拍壞的刪掉 */
+      const {ctx,pg,ready,shot,opt,end,sv,last}=await phone(browser,URLR,{wait:700});await sv();await pg.tap('.svr-cam[data-cam="ant"]');await ready();ok(await pg.$eval('[data-cm="k"]',e=>e.value)==='ant','從天線那一列按：放在天線');await shot();await pg.tap('[data-cm="go"][data-v="1"]');const k2=await pg.$eval('[data-cm="k"]',e=>e.value);await pg.tap('[data-cm="shot"]');await pg.tap('[data-cm="end"]');await pg.waitForSelector('.cam',{state:'detached'});await sleep(450);
+      let l=await last();ok(k2!=='ant'&&k2&&l.p.photos.map(id=>l.p.pt[id]).join()===['ant',k2].join()&&l.t==='紅白黑 1536x2048'&&/已加入/.test(await toast(pg))&&await pg.isVisible('#svrows'),'換到下一項再拍、快門按完馬上按完成：最後一張也有存，留在清單');
+      await pg.evaluate(()=>{window.__cam.wait=30});await pg.tap('.svq [data-cam="*"]');await ready();for(let i=0;i<3;i++)await shot();await pg.tap('[data-cm="look"]');await pg.waitForSelector('[data-cm="del"]');ok(/3\/3/.test(await opt())&&/繼續拍/.test(await pg.innerText('.cam-ok')),'點左下角看剛拍的');await pg.tap('[data-cm="see"][data-v="-1"]');await pg.waitForFunction(()=>/2\/3/.test(document.querySelector('.cam-opt').textContent));await pg.tap('[data-cm="del"]');await kill2(pg);await pg.waitForFunction(()=>/\/2/.test(document.querySelector('.cam-opt').textContent));
+      await pg.tap('[data-cm="end"]');ok(await pg.isVisible('.cam')&&!(await pg.$('.cam.see')),'看完回到相機，可以繼續拍');await shot();await end();l=await last();ok(l.p.photos.length===5&&Object.keys(l.D).filter(k=>k.startsWith('photo:')).length===5,'刪掉一張再補拍一張：剩 5 張，沒有多出來的檔案');
+      /* 手機空間滿了：講清楚，也不留半套 */
+      await pg.tap('.back').catch(()=>{});await pg.waitForSelector('.barcam');await pg.tap('.barcam');await ready();await jam(pg,true);await pg.tap('[data-cm="shot"]');await pg.waitForFunction(()=>/沒有存進去/.test(document.querySelector('#toast').textContent));const t=await toast(pg);await jam(pg,false);await shot();await end();l=await last();ok(/手機空間不足/.test(t)&&l.p.photos.length===6&&Object.keys(l.D).filter(k=>k.startsWith('photo:')).length===6,'空間滿了：說這張沒存進去；清出空間後繼續拍，沒有壞掉的照片：'+t);await ctx.close()},
+    async()=>{/* 不給用相機：說怎麼開、可以再試、也可以從相簿選 */
+      const {ctx,pg,ready,sv,last}=await phone(browser,URLR,{err:'NotAllowedError'});await sv();await pg.tap('.svq [data-cam="*"]');await pg.waitForSelector('.cam-msg b');const t=await pg.innerText('.cam-msg');ok(/沒有允許使用相機/.test(t)&&/再試一次/.test(t)&&/設定 → App → Safari → 相機/.test(t)&&/內建的相機/.test(t)&&await pg.isDisabled('.cam-go'),'不給用相機：說到哪裡打開，還可以用內建的相機');await pg.evaluate(()=>{window.__cam.err=''});await pg.tap('[data-cm="again"]');await ready();ok(!(await pg.innerText('.cam-msg')),'再試一次就可以拍');
+      await pg.setInputFiles('.cam-top input',[libF(await jpgOf(pg,900,600,1),1),libF(await jpgOf(pg,600,900,2),2)]);await pg.waitForSelector('.cam',{state:'detached'});await pg.waitForFunction(()=>document.querySelectorAll('.tick .ph').length===2);await sleep(450);ok((await last()).p.photos.length===2&&await pg.evaluate(()=>window.__cam.open===window.__cam.stop),'在相機裡改從相簿選：一次加兩張，相機關掉');await ctx.close()},
+    async()=>{/* 丈量大師的案場也一樣 */
+      const {ctx,pg,ready,shot,end,last}=await phone(browser,URL0);await pg.tap('[data-act="newProject"]');await pg.tap('main [data-cam]');await ready();ok(!(await pg.$('.cam [data-cm="k"]')),'門窗案場沒有分類的選單');for(let i=0;i<3;i++)await shot();await end();ok((await last()).p.photos.length===3&&/已加入 3 張/.test(await toast(pg))&&await pg.$$eval('.photos .ph',e=>e.length)===3,'丈量大師：連拍 3 張，都在案場裡');await ctx.close()},
+    async()=>{/* iPhone：第一次先說明，先問動作再問相機；以後不再說明 */
+      const {ctx,pg,ready,shot,opt,end,sv,hold,last}=await phone(browser,URLR,{},'granted');await sv();await pg.tap('.svq [data-cam="*"]');await pg.waitForSelector('.sheet');ok(/動作與方向/.test(await pg.innerText('.sheet'))&&!(await pg.evaluate(()=>window.__ask.length)),'iPhone 第一次：先說等一下會問什麼');await sleep(480);await pg.tap('.sheet [data-r="1"]');await ready();ok(await pg.evaluate(()=>window.__ask.join())==='動作,相機','兩個詢問一個一個來');
+      await hold(-1);await shot();ok((await last()).t==='白灰紅 2048x1536','iPhone 橫著拿也會轉正（重力的正負號和別的手機相反）');await end();await pg.reload();await pg.waitForSelector('.card');await pg.tap('.card');await pg.tap('.barcam');await ready();ok((await kv(pg,'settings')).settings.tilt===true&&!(await pg.$('.sheet')),'第二次直接開相機，不再說明');await end();await ctx.close()},
+    async()=>{/* iPhone 不給動作感測：照樣能拍，用按鈕說手機怎麼拿 */
+      const {ctx,pg,ready,shot,opt,end,sv,hold,last}=await phone(browser,URLR,{},'denied');await sv();await pg.tap('.svq [data-cam="*"]');await pg.waitForSelector('.sheet');await sleep(480);await pg.tap('.sheet [data-r="1"]');await ready();ok(/直拿/.test(await opt())&&/自動轉正/.test(await opt()),'不給動作感測：有「直拿」按鈕，也可以再打開自動轉正');await pg.tap('[data-cm="hand"]');await shot();ok(/橫拿（頭朝左）/.test(await opt())&&(await last()).t==='白灰紅 2048x1536','按成橫拿：照片轉正');
+      await pg.tap('[data-cm="tilt"]');await pg.waitForFunction(()=>/關掉重開/.test(document.querySelector('#toast').textContent));await pg.evaluate(()=>{window.__mo='granted'});await pg.tap('[data-cm="tilt"]');await sleep(200);await hold(0);ok(!(await opt()).trim(),'後來允許：自動判斷，按鈕收起來');await end();await ctx.close()},
+    async()=>{/* 沒有相機的電腦：照舊選檔案 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);await pg.click('[data-act="newStation"]');await stTab(pg,'sv');ok(!(await pg.$('[data-cam]:not(label)'))&&!!(await pg.$('.svq input[data-stph="*"]')),'電腦上：沒有相機按鈕，一樣可以選照片');await ctx.close()}
+  ].map(f=>f()));
+
+  // ===== 24. 照片轉正：整理照片勾好幾張、編輯器裡一張（標註跟著轉） =====
+  if(want(24)){const ctx=await newCtx(browser);const pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);await pg.click('[data-act="newStation"]');await stTab(pg,'sv');
+    /* 左上紅、右上白、左下黑的橫圖 */
+    const F=await pg.evaluate(()=>{const c=document.createElement('canvas');c.width=1600;c.height=1200;const x=c.getContext('2d');x.fillStyle='#9ab';x.fillRect(0,0,1600,1200);x.fillStyle='#d22';x.fillRect(0,0,500,400);x.fillStyle='#fff';x.fillRect(1100,0,500,400);x.fillStyle='#113';x.fillRect(0,900,500,300);return c.toDataURL('image/png').split(',')[1]});
+    await pg.setInputFiles('[data-stph="*"]',[1,2,3].map(i=>({name:`p${i}.png`,mimeType:'image/png',buffer:Buffer.from(F,'base64')})));await pg.waitForFunction(()=>document.querySelectorAll('.tick .ph').length===3);await sleep(450);
+    const st=async()=>{const D=await kv(pg),p=D.projects[0];return {D,ids:p.photos,t:await Promise.all(p.photos.map(id=>facing(pg,D['photo:'+id])))}};let s=await st();ok(s.t.join()===Array(3).fill('紅白黑 1600x1200').join(),'一開始都是正的');
+    ok(!(await pg.$('[data-act="soRot"]')),'還沒勾：沒有轉正的按鈕');await pg.click('.tick .ph >> nth=0');await pg.click('.tick .ph >> nth=1');await pg.click('[data-act="soRot"]');await pg.waitForSelector('#busy:not(.on)',{state:'attached'});await sleep(450);s=await st();ok(s.t.join()==='黑紅灰 1200x1600,黑紅灰 1200x1600,紅白黑 1600x1200'&&await pg.$$eval('.tick .ph.sel',e=>e.length)===2,'勾兩張按轉正：往右轉 90 度，沒勾的不動，勾選還在：'+s.t);
+    ok(await pg.$$eval('.tick .ph img',e=>e.slice(0,2).every(i=>i.naturalHeight>i.naturalWidth)),'縮圖也跟著換');
+    /* 編輯器：剛畫、還沒存的箭頭也一起轉；轉四次回到原來的位置 */
+    await pg.click('.back');await pg.click('[data-act="stPhoto"] >> nth=2');await peReady(pg);await pg.click('.pe-tools [data-v="arrow"]');{const q=await peRect(pg);await pg.mouse.move(q[0]+q[2]*.2,q[1]+q[3]*.5);await pg.mouse.down();await pg.mouse.move(q[0]+q[2]*.6,q[1]+q[3]*.5,{steps:4});await pg.mouse.up()}
+    const leave=async()=>{if(await pg.$('.pe [data-e="desel"]'))await pg.click('.pe [data-e="desel"]');if(await pg.$('.pe-tools [data-v="arrow"].on'))await pg.click('.pe-tools [data-v="arrow"]')};await leave();const pe=async()=>{const x=await st(),id=x.ids[2],r=x.D['pe:'+id];return {t:x.t[2],W:r&&r.W,H:r&&r.H,p:r&&r.m[0].p.flat().map(Math.round),src:r&&await facing(pg,r.src)}},rot=async()=>{const a=(await pe()).t;await pg.click('.pe [data-e="rot"]');for(let i=0;i<40&&(await pe()).t===a;i++)await sleep(100);await peReady(pg)};
+    await rot();const e1=await pe();ok(e1.t.startsWith('黑紅灰 1200x1600')&&e1.src.startsWith('黑紅灰 1200x1600')&&e1.W===1200&&e1.H===1600&&e1.p[0]===e1.p[2]&&e1.p[3]-e1.p[1]>550,'編輯器轉正：照片、原圖、箭頭一起轉，左右的箭頭變成上下：'+JSON.stringify(e1));
+    for(let i=0;i<3;i++)await rot();const e4=await pe();ok(e4.t.startsWith('紅白黑 1600x1200')&&e4.W===1600&&e4.p[1]===e4.p[3]&&Math.abs(e4.p[0]-320)<12&&Math.abs(e4.p[2]-960)<12,'轉四次：回到原來的樣子，箭頭也在原來的位置：'+JSON.stringify(e4));
+    await ctx.close()}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
   await browser.close();server.close();

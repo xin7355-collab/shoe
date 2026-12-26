@@ -177,7 +177,7 @@ function boatThumb(t){const d=new Dw(BOAT.T[t].L);boatDraw(d,BOAT.profile(t),([z
 /* 存成圖片、CAD：俯視圖下面接側面圖 */
 function boatSheet(x){const d=mbTop(x,{title:1}),s=boatSide(x),a=d.bounds(0),b=s.bounds(0),dx=a.x+a.w/2-b.x-b.w/2,dy=a.y+a.h+d.k*.05-b.y;mbShift(s,dx,dy);d.p.push(...s.p);return d}
 addMob(BOAT,{fig:'船圖',stripLab:'船上的架設位置',dir:['▲ 船頭','左舷','右舷'],real:'實船',step:()=>100,k:y=>y.W/(y.y0>0?2200:1780),also:c=>c.port,
-  tab:'船舶資料',corps:'岸巡隊／海巡隊',next:'🚢 下一步：看船圖',ph:'例：桅桿上已經有兩支天線、配電盤還有空的開關',memo:'例：上船要先聯絡輪機長',pickNote:'選最接近的就好，會先畫好建議的架設位置，再照實船改。圖是一般船型的示意圖，不是船廠的圖面。',
+  tab:'船舶資料',next:'🚢 下一步：看船圖',ph:'例：桅桿上已經有兩支天線、配電盤還有空的開關',memo:'例：上船要先聯絡輪機長',pickNote:'選最接近的就好，會先畫好建議的架設位置，再照實船改。圖是一般船型的示意圖，不是船廠的圖面。',
   body:boatBody,strip:boatStrip,thumb:boatThumb,sheet:boatSheet,figs:x=>({plan:repFig(mbTop(x)),side:repFig(boatSide(x))}),
   own:({T,Sel},t)=>T('boat.no','船名或編號')+T('boat.port','停靠港')+Sel('boat.hull','船體材質'+(t?`（這種船多半是${t.hull.replace(/（.*/,'')}）`:''),BOAT.HULL).replace('class="fld"','class="fld full"'),
   szT:'實船尺寸（選填，圖會照比例畫）',szOn:c=>!!(c.L||c.W),

@@ -48,3 +48,12 @@
 .pbn{margin:0;padding:0 14px 12px}.pbf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .pbq{display:grid;gap:4px}.pbq small{color:var(--muted);font-size:14px}.pbq b{font-size:20px;line-height:1.35}
 .pbt p{margin:0 0 18px;font-size:19px;line-height:1.75}.pbt p:last-child{margin:0}
+/* 勾選匯出、自己排順序：一列一處。勾勾、號碼在左邊 */
+.our,.odr{grid-template-columns:28px minmax(0,1fr)}.our:first-child,.odr:first-child{border-top:0}
+.our .tk{display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--muted);border-radius:8px}
+.our.on{background:var(--chip)}.our.on .tk{background:var(--dim);border-color:var(--dim)}.our.on .tk::after{content:"✓";color:var(--surface);font-weight:800;font-size:17px;line-height:1}
+.odr .idx{text-align:center;font-variant-numeric:tabular-nums}.odr.on{background:var(--ink);color:var(--bg)}.odr.on small,.odr.on i{color:inherit}
+.ouk{display:flex;align-items:center;gap:10px;margin:22px 0 8px}.ouk h2{flex:1;min-width:0;margin:0 2px}.ouh+.ouk{margin-top:14px}.ouh{align-items:center}.ouk .chip{flex:none;padding:6px 12px}
+.kd-s.od{grid-template-columns:minmax(0,1fr) auto;align-items:center}.kd-s.od b{font-size:17px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kd-n.k4{grid-template-columns:1.3fr 1fr 1fr 1.3fr}
+.fld[hidden]{display:none}

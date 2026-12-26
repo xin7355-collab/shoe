@@ -37,4 +37,4 @@ async function kPNG(name,d){busy(true,'正在產生圖片…');
   try{const F=repFig(d),[w,h]=F.size(2000,2600),c=await F.draw(w,h),b=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;if(!b)throw new Error('圖片產生失敗');busy(false);await saveFile(name+'.png',b)}
   catch(err){toast('匯出失敗：'+(err&&err.message||err))}finally{busy(false)}}
 const kDXF=(name,d)=>saveFile(name+'.dxf',new Blob([toDXF(d,{aia:true})],{type:'application/dxf'}));
-const kFile=(x,s)=>`${safeName(stUI[x.kind].title(x))||RADIO.kindOf(x).n}_${x.sv.date||today()}_${s}`;
+const kFile=(x,s)=>`${safeName(stFull(x))}_${x.sv.date||today()}_${s}`;
