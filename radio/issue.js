@@ -303,18 +303,17 @@ PG.pbe={dock:camDock,show(){const c=pbNow();if(!c)return pbBack();const {x,q}=c,
       ${sel('lv',ISS.LV,'急迫程度')}${sel('st',ISS.ST,'處理進度')}${sel('ask',ISS.ASK,'要上級協助什麼',1)}
       ${q.ask==='fund'?`<label class="fld full"><span>這一處概估多少錢（還沒估就空著）</span><div class="suf"><input data-pbf="cost" inputmode="decimal" value="${q.cost??''}" autocomplete="off"><i>元</i></div></label>`:''}</div>
     ${same.length?`<button class="b" data-act="pbSame" style="margin-top:10px">套用到另外 ${same.length} 處（同樣的問題）</button>`:''}
-    <h2>放進報告的照片</h2><div class="photos tick">${A.map(th).join('')}${addPh(q.k,'data-pbp','加照片')}</div>
+    <h2>放進報告的照片</h2><div class="photos tick">${A.map(th).join('')}${addPh(q.k,`data-stph="${q.k}"`,'加照片')}</div>
     <p class="note">打勾的會放進報告。${q.ph||!q.k?'':'還沒挑的話，會自動放這一項的第一張。'}</p>
     ${R.length?pbMore('ph',`這裡的其他照片（${R.length}）`,`<div class="pad photos tick">${R.map(th).join('')}</div>`):''}
     ${q.off?'':q.auto?'<button class="b" data-act="pbOff" data-v="1" style="margin-top:14px">不列入彙整</button><p class="note">會勘紀錄不會變，之後也可以放回來。</p>':'<button class="b danger" data-act="pbDel" style="margin-top:14px">刪除這個問題</button>'}
   </main>${camDock()}`;loadIds(all.map(o=>o.id))},
-  /* 連續拍照：項目就是這個問題的那一項，不用選 */
-  cam(){const c=pbNow(),old=pbOld(c);return {name:`${pbNm(c.x)}：${c.q.t}`,p:()=>svEnsure(c.x),done:a=>pbAttach(c,old,a),add:pbPhotos}}};
+  /* 拍照、選相簿：項目就是這個問題的那一項，不用選 */
+  cam(){const c=pbNow(),old=pbOld(c);return {name:`${pbNm(c.x)}：${c.q.t}`,p:()=>svFor(c.x),done:a=>pbAttach(c,old,a)}}};
 /* 加照片之前，報告會放哪幾張 */
 const pbOld=c=>{const sp=svProjOf(c.x);return sp?ISS.pics(c.q,phOrder(sp)):[]};
 /* 新加的照片（已經存在這個地點）也放進這個問題的報告 */
 function pbAttach(c,old,a){const q=a.length&&pbList(c.x).find(q=>q.id===c.q.id);if(!q)return;pbPut(ISS.edit(c.x,q,{ph:[...old,...a]},rNow()));if(view.name==='pbe'&&view.iid===q.id)soRender()}
-async function pbPhotos(F){const c=pbNow();if(!c||!F.length)return;const old=pbOld(c);pbAttach(c,old,await addPhotos(F,svEnsure(c.x),c.q.k))}
 
 /* ---------- 記一個問題 ----------
  * x0＝從哪一臺點的；沒有就先選地點。同一種設備的別的地點也有的話可以一起加 */
@@ -364,7 +363,6 @@ Object.assign(ACT,{
 FLD.push((e,t)=>{const d=t.dataset,fin=e.type==='change';
   if(d.pbs!==undefined){if(fin){PB[d.pbs]=t.value;if(d.pbs==='kind')PB.unit='';render()}return true}
   if(d.pbg!==undefined){const el=t.closest('[data-pbk]'),v=t.value;if(!fin||v==='__')return true;if(pbOk())for(const q of (pbScope().S.groups.find(g=>g.key===el.dataset.pbk)||{L:[]}).L)if(q[d.pbg]!==v)pbPut(ISS.edit(q.x,q,{[d.pbg]:v},rNow()));pbReCard(el);return true}
-  if(d.pbp!==undefined){if(fin){const F=Array.from(t.files||[]);t.value='';pbPhotos(F)}return true}
   const f=d.pbf,c=f&&pbNow();if(!f)return false;if(!c)return true;
   /* 名稱、金額離開欄位才檢查；說明邊打邊存 */
   if(f==='t'){if(fin){if(t.value.trim())pbSet({t:t.value});else{t.value=c.q.t;toast('問題的名稱不能空白')}}return true}

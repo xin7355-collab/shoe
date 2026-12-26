@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、問題彙整、每種設備一次加多張照片、地點名稱與排序、勾選匯出報告、勾選備份、連續拍照、照片轉正。
+/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、問題彙整、每種設備一次加多張照片、地點名稱與排序、勾選匯出報告、勾選備份、連續拍照、照片轉正、選照片（照片晚幾秒才到）。
  * 用法：node tests/e2e.js
  *   需要 playwright（require('playwright') 找得到）與 Chromium；git 找得到 v8（49ce210）時才跑退版測試。
  *   環境變數：JSPDF=jspdf.umd.min.js 的本機路徑（沒給就跳過 PDF 測試，因為 CDN 可能連不到）
@@ -739,7 +739,7 @@ async function main(){
   // ===== 15. 在 App 裡拍的照片存到相簿：底下的提醒、一次存、分批、關掉重開、各種失敗 =====
   if(want(15)){const GEOO={permissions:['geolocation'],geolocation:{latitude:23.75,longitude:120.5,accuracy:12}},ctx=await newCtx(browser,GEOO);await fakeShare(ctx);const pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);
     const big=await jpgOf(pg,3000,2000,1),small=await Promise.all([2,3,4].map(n=>jpgOf(pg,700,500,n))),sent=()=>pg.evaluate(()=>window.__sent),mode=m=>pg.evaluate(m=>{window.__sh=m},m),dock=async(g=pg)=>(await g.$('.camd'))?g.innerText('.camd'):'';
-    const add=async(k,f,n,g=pg)=>{await g.setInputFiles(`[data-stph="${k}"]`,f);await g.waitForFunction(([k,n])=>document.querySelectorAll(`[data-svr="${k}"] .ph img[src]`).length===n&&!document.querySelector('#busy.on'),[k,n])},cam=async(g=pg)=>(await kv(g,'settings')).settings.cam;
+    const add=async(k,f,n,g=pg)=>{await g.setInputFiles(`[data-stph="${k}"]`,f);if(f.length>1){await g.waitForSelector('.tick .ph');await g.click('.back')}await g.waitForFunction(([k,n])=>document.querySelectorAll(`[data-svr="${k}"] .ph img[src]`).length===n&&!document.querySelector('#busy.on'),[k,n])},cam=async(g=pg)=>(await kv(g,'settings')).settings.cam;
     await pg.click('[data-act="newStation"]');await stTab(pg,'sv');
     await add('host',libF(small[0]),1);ok(!(await dock()),'從相簿選的照片：本來就在相簿裡，不提醒');
     await add('host',camF(big),2);{const c=await cam();ok(/剛拍的 1 張還沒存到相簿/.test(await dock())&&/儲存影像/.test(await dock())&&c.length===1,'用相機拍的：底下提醒還沒存到相簿，而且記下來了');
@@ -899,7 +899,7 @@ async function main(){
     await pl('甲山安檢所').locator('[data-act="pbSv"]').click();await pg.waitForSelector('#pbsv');ok(/這裡的問題（3）/.test(await pg.innerText('#pbsv')),'會勘頁列出這裡的問題');await pg.selectOption('[data-svs="sv.pwr"]','目前在插座');ok(!/延長線/.test(await pg.innerText('#pbsv'))&&/這裡的問題（2）/.test(await pg.innerText('#pbsv')),'電源改好了：問題馬上不見');
     await pg.selectOption('[data-svs="sv.pwr"]','__own');await pg.fill('[data-rs="sv.pwr"]','電源線太短，接不到插座');ok(/電源線不夠長/.test(await pg.innerText('#pbsv')),'自己打的也看得出來');await pg.click('#pbsv .pbr:has-text("電源線不夠長")');await pg.waitForSelector('.pbq');ok(await pg.inputValue('[data-pbf="d"]')==='電源線太短，接不到插座','剛打完字就點，一次就點到');
     /* 照片：直接加進這一項，自動打勾；不要的拿掉 */
-    await pg.setInputFiles('[data-pbp]',[libF(await jpgOf(pg,900,600,1),1),libF(await jpgOf(pg,600,900,2),2)]);await pg.waitForFunction(()=>document.querySelectorAll('.photos .ph.sel').length===2);await pg.click('.photos .ph >> nth=1');{const [r]=await of('pwr-len'),D=await kv(pg,'projects'),p=D.projects.find(q=>q.photos.length);ok(r.ph.join()===p.photos[0]&&p.photos.length===2&&p.photos.every(id=>p.pt[id]==='pwr'),'照片放進會勘的「電源」，報告只放打勾的')}
+    await pg.setInputFiles('[data-stph="pwr"]',[libF(await jpgOf(pg,900,600,1),1),libF(await jpgOf(pg,600,900,2),2)]);await pg.waitForFunction(()=>document.querySelectorAll('.photos .ph.sel').length===2);await pg.click('.photos .ph >> nth=1');{const [r]=await of('pwr-len'),D=await kv(pg,'projects'),p=D.projects.find(q=>q.photos.length);ok(r.ph.join()===p.photos[0]&&p.photos.length===2&&p.photos.every(id=>p.pt[id]==='pwr'),'照片放進會勘的「電源」，報告只放打勾的')}
     await back();ok(await pg.innerText('.title')==='甲山安檢所'&&await pg.$$eval('[data-svr="pwr"] .ph',e=>e.length)===2,'返回會勘頁，照片在電源那一列');
     /* 講稿：螢幕保持亮著、可以複製 */
     await pg.click('#pbsv [data-act="pbGo"]');ok(await pg.evaluate(()=>window.__wl)===0,'一般頁面不用一直亮著');await seg('t');{const t=await pg.innerText('.pbt');ok(/^這次會勘 3 個地點，都有問題/.test(t)&&/第一，饋線要重拉，3 處都有。/.test(t)&&/需要經費，概估 36,000 元/.test(t)&&/已經解決的有 1 件。/.test(t)&&await pg.evaluate(()=>window.__wl)===1,'講稿：'+t.slice(0,160))}
@@ -1070,6 +1070,49 @@ async function main(){
     await rot();const e1=await pe();ok(e1.t.startsWith('黑紅灰 1200x1600')&&e1.src.startsWith('黑紅灰 1200x1600')&&e1.W===1200&&e1.H===1600&&e1.p[0]===e1.p[2]&&e1.p[3]-e1.p[1]>550,'編輯器轉正：照片、原圖、箭頭一起轉，左右的箭頭變成上下：'+JSON.stringify(e1));
     for(let i=0;i<3;i++)await rot();const e4=await pe();ok(e4.t.startsWith('紅白黑 1600x1200')&&e4.W===1600&&e4.p[1]===e4.p[3]&&Math.abs(e4.p[0]-320)<12&&Math.abs(e4.p[2]-960)<12,'轉四次：回到原來的樣子，箭頭也在原來的位置：'+JSON.stringify(e4));
     await ctx.close()}
+
+  // ===== 25. 選照片：iPhone 按了打勾要等幾秒才交照片，這段時間不會通知網頁。等的時候要看得到；先去做別的，照片也不可以不見；一次好幾張一定到「整理照片」 =====
+  if(want(25)){const im=await(async()=>{const p=await browser.newPage(),a=[];for(let i=1;i<5;i++)a.push(libF(await jpgOf(p,900,600,i),i));await p.close();return a})(),
+      /* 點下去、相簿打開，照片還沒選：之後再 f.setFiles 才是照片到了 */pick=async(pg,sel)=>(await Promise.all([pg.waitForEvent('filechooser'),pg.click(sel)]))[0],gone=f=>f.element().evaluate(e=>e.dispatchEvent(new Event('cancel'))),
+      /* 看得到「等照片傳過來」，而且後面的「返回」「完成」按不到 */shut=pg=>pg.evaluate(()=>{const b=document.querySelector('#busy'),r=[...document.querySelectorAll('.back,.cam-ok')].pop().getBoundingClientRect();return /等照片傳過來/.test(b.innerText)&&!!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('#busy.on')}),
+      close=async pg=>{if(await pg.isVisible('#busyX'))await pg.click('#busyX')},idle=pg=>pg.waitForSelector('#busy:not(.on)',{state:'attached'}),said=(pg,re)=>pg.waitForFunction(re=>new RegExp(re).test(document.querySelector('#toast.on')?.textContent),re).then(()=>true,()=>false),
+      sorted=(pg,n)=>pg.waitForFunction(n=>document.querySelector('.soh')&&!document.querySelector('.cam')&&document.querySelectorAll('.tick .ph').length===n&&!document.querySelector('#busy.on'),n).then(()=>true,()=>false),title=pg=>pg.innerText('.title'),post=async(pg,v)=>{if(!(await pg.$('[data-rs="unit.post"]')))await pg.selectOption('[data-su]','own');await setField(pg,'[data-rs="unit.post"]',v)},
+      db=async pg=>{await sleep(450);const D=await kv(pg),S=Object.keys(D).filter(k=>k.startsWith('radio:st:')).map(k=>D[k]);return {D,all:Object.keys(D).filter(k=>k.startsWith('photo:')).length,at:u=>((D.projects||[]).find(p=>p.radio===(S.find(x=>x.unit.post===u)||{}).id)||{photos:[]}).photos.length}};
+    await Promise.all([
+    async()=>{/* 沒有相機的瀏覽器：每一種選照片的地方 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(5000);await pg.click('[data-act="newStation"]');await post(pg,'乙水安檢所');await stTab(pg,'sv');
+      let f=await pick(pg,'.svq label.b');ok(await shut(pg),'一點「從相簿選」就看得到「等照片傳過來」，後面的按鈕按不到');await close(pg);ok(await said(pg,'還是會自動加進來')&&!(await pg.isVisible('#busy')),'等的時候可以按「關閉」先做別的');
+      await pg.click('.back');await pg.click('[data-act="newStation"]');await post(pg,'丙角安檢所');await f.setFiles(im.slice(0,3));ok(await said(pg,'已加入 3 張照片到「乙水安檢所」')&&await title(pg)==='丙角安檢所','照片到的時候已經在看另一臺：照樣存進原本那一臺，說放到哪裡，不把畫面換走');{const d=await db(pg);ok(d.at('乙水安檢所')===3&&d.at('丙角安檢所')===0,'沒有放錯臺')}
+      /* 前一批還在傳就又點了別的地方（iPhone 會忽略後面這一下）：前一批到了就一起收掉，不會一直等下去 */
+      await stTab(pg,'sv');const f0=await pick(pg,'.svq label.b');await close(pg);await pick(pg,'.photos label.addph');await f0.setFiles(im[3]);ok(await sorted(pg,1)&&!(await pg.evaluate(()=>localStorage.getItem('mw-radio-pick'))),'等的時候又點了別的加照片：第一批到了就收掉，不會卡住');await pg.click('.back');
+      f=await pick(pg,'.photos label.addph');ok(!(await pg.$('#toast.on')),'上一則訊息不會蓋在「等照片」上面');await close(pg);await stTab(pg,'info');await f.setFiles(im.slice(0,2));ok(await sorted(pg,3)&&/已加入 2 張/.test(await toast(pg)),'等的時候換了分頁：照片到了還是打開「整理照片」');await pg.click('.back');ok(await pg.isVisible('#svrows'),'返回到會勘清單，不是設備資料');
+      await pg.$eval('[data-svr="gnd"]',e=>e.scrollIntoView({block:'center'}));const y0=await pg.evaluate(()=>scrollY);f=await pick(pg,'[data-svr="gnd"] .svr-cam');await f.setFiles(im);ok(await sorted(pg,4)&&await pg.$eval('[data-so="f"]',e=>e.value)==='gnd'&&/放錯的打勾/.test(await pg.innerText('.dock')),'接地那一列選 4 張：到「整理照片」，先看這 4 張');await pg.click('.back');
+      {const y=await pg.evaluate(()=>scrollY);ok(y0>200&&Math.abs(y-y0)<2&&await pg.$$eval('[data-svr="gnd"] .ph',e=>e.length)===4,`返回：停在原本那一列，不用重新捲（${y0} → ${y}）`)}
+      f=await pick(pg,'[data-svr="host"] .svr-cam');await f.setFiles(im[0]);await pg.waitForSelector('[data-svr="host"] .ph');await idle(pg);ok(await title(pg)==='丙角安檢所','一列只加一張：留在清單，照片就在那一列');
+      await pg.click('[data-act="sort"]');f=await pick(pg,'.tick label.addph');await f.setFiles(im.slice(2));ok(await sorted(pg,5),'在「整理照片」裡再加：留在原地，看得到新的');
+      /* 按了「關閉」去匯出東西：等那件事做完才收，兩邊的進度不會打架 */
+      f=await pick(pg,'.tick label.addph');await close(pg);await pg.$eval('#busy',e=>e.classList.add('on'));await f.setFiles(im[1]);await sleep(500);const n0=(await db(pg)).all;await pg.$eval('#busy',e=>e.classList.remove('on'));ok(await sorted(pg,6)&&(await db(pg)).all===n0+1,'別的工作還在跑：等它做完再存');await ctx.close()},
+    async()=>{/* 取消、重選、App 被關掉重開、等的時候把那一臺刪掉 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(5000);await pg.click('[data-act="newStation"]');await post(pg,'乙水安檢所');await stTab(pg,'sv');const B='.svq label.b',quiet=()=>pg.evaluate(()=>!document.querySelector('#busy.on')&&!document.querySelector('#toast.on'));
+      let f=await pick(pg,B);await gone(f);ok(await quiet(),'取消選取：自己收掉，不多說');f=await pick(pg,B);await pg.evaluate(()=>{window.__b=[];new MutationObserver(()=>{if(document.querySelector('#busy.on')&&/正在處理/.test(document.querySelector('#busyText').textContent))window.__b.push(document.querySelector('#busyX').hidden)}).observe(document.querySelector('#busy'),{subtree:true,childList:true,attributes:true,characterData:true})});
+      await f.setFiles(im.slice(0,2));ok(await sorted(pg,2)&&(await db(pg)).all===2,'取消之後再選一次：正常存，不會存兩次');{const L=await pg.evaluate(()=>window.__b);ok(L.length>1&&L.every(Boolean),'照片在處理的時候，不會留一顆沒有用的按鈕：'+L)}
+      await pg.reload();await pg.waitForSelector('.card');ok(await quiet(),'收完了才關掉 App：重開不會亂說');await pg.click('.card');await stTab(pg,'sv');
+      f=await pick(pg,B);await pg.evaluate(()=>{const n=Date.now;Date.now=()=>n()+6e3});await gone(f);ok(await said(pg,'沒有收到照片.*再選一次'),'選了一陣子卻沒有照片（iPhone 交不出來）：說要再選一次');
+      f=await pick(pg,B);await close(pg);await pick(pg,'.photos label.addph');await gone(f);ok(!(await pg.$('#busy.on')),'等的時候又點了別的，結果前一批沒有照片：一樣收掉，不會一直等');
+      f=await pick(pg,B);await pg.reload();ok(await said(pg,'App 被關掉了.*再選一次')&&await title(pg)==='乙水安檢所'&&await pg.isVisible('#svrows'),'選照片時 App 被關掉：重開回到原本那一臺的會勘頁，講清楚照片沒收到');await pg.reload();await pg.waitForSelector('.card');ok(await quiet(),'只說一次');
+      await pg.click('.card');await stTab(pg,'sv');f=await pick(pg,B);await close(pg);await stTab(pg,'info');await pg.click('[data-act="stDel"]');await kill2(pg);await sleep(500);await f.setFiles(im.slice(0,2));ok(await said(pg,'已經刪掉')&&(await db(pg)).all===0,'等的時候把那一臺刪掉：說清楚，不留下孤兒照片');await ctx.close()},
+    async()=>{/* App 裡的相機 → 相簿 */
+      const {ctx,pg,ready,shot,sv}=await phone(browser,URLR);pg.setDefaultTimeout(5000);await sv();const A='.cam-top .cam-b',end=()=>pg.tap('[data-cm="end"]');
+      await pg.tap('.barcam');await ready();let f=await pick(pg,A);ok(await shut(pg),'相機畫面按「相簿」：一樣看得到「等照片傳過來」');await close(pg);await end();await pg.waitForSelector('.cam',{state:'detached'});await f.setFiles(im.slice(0,3));ok(await sorted(pg,3)&&(await db(pg)).all===3,'等的時候按「完成」把相機關掉：照片到了照樣存，打開「整理照片」');await pg.tap('.back');
+      await pg.tap('.svr-cam[data-cam="ant"]');await ready();await shot();await shot();f=await pick(pg,A);await f.setFiles(im.slice(0,2));ok(await sorted(pg,4)&&await pg.$eval('[data-so="f"]',e=>e.value)==='ant','拍 2 張再從相簿選 2 張：4 張一起看');await pg.tap('.back');
+      await pg.tap('.svr-cam[data-cam="host"]');await ready();await pg.selectOption('[data-cm="k"]','');await shot();await shot();await end();ok(await sorted(pg,5),'從主機那一列開相機，改成「先不分」：拍完去「整理照片」');await pg.tap('.back');
+      await pg.evaluate(()=>{window.__cam.err='NotAllowedError'});await pg.tap('.barcam');f=await pick(pg,'.cam-msg label');await pg.setViewportSize({width:844,height:390});await sleep(150);await f.setFiles(im[3]);ok(await sorted(pg,6)&&(await db(pg)).all===10,'不能用 App 裡的相機、改用內建相機，拍的時候手機轉了方向：照片還在');await ctx.close()},
+    async()=>{/* 丈量大師：案場照片、效果圖 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URL0);pg.setDefaultTimeout(5000);await pg.click('[data-act="newProject"]');let f=await pick(pg,'.photos label.addph');ok(await shut(pg),'丈量大師：一樣看得到「等照片傳過來」');await close(pg);await pg.click('.back');await f.setFiles(im.slice(0,3));ok(await said(pg,'已加入 3 張照片到「未命名案場」')&&(await db(pg)).D.projects[0].photos.length===3,'丈量大師：先返回，照片照樣存進那個案場');await ctx.close()},
+    async()=>{/* 問題彙整的一個問題 */
+      const ctx=await newCtx(browser),pg=await open(ctx,URLR);pg.setDefaultTimeout(5000);await demoIn(pg);await pg.click('[data-act="openStation"][data-id="f4"]');await stTab(pg,'sv');await pg.click('#pbsv .pbr');await pg.waitForSelector('.pbq');const f=await pick(pg,'.photos label.addph');await close(pg);await pg.click('.back');await f.setFiles(im.slice(0,2));await idle(pg);await pg.waitForFunction(()=>document.querySelectorAll('[data-svr="pwr"] .ph').length===2).catch(()=>{});
+      const d=(await db(pg)).D,q=Object.keys(d).filter(k=>k.startsWith('radio:is:f4:')).map(k=>d[k]);ok(q.length===1&&q[0].ph.length===2&&d.projects.find(p=>p.radio==='f4').photos.join()===q[0].ph.join(),'問題彙整：先返回，照片照樣放進那個問題');await ctx.close()}
+    ].map(f=>f()))}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
   await browser.close();server.close();

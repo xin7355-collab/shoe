@@ -394,7 +394,9 @@ html.pe-open .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
 .toast{position:fixed;left:50%;width:max-content;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;
   background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;max-width:min(520px,88vw);opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
-.busy{position:fixed;inset:0;z-index:50;background:rgba(19,24,30,.7);display:none;flex-direction:column;gap:18px;padding:20px;text-align:center;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:17px}
+.busy{position:fixed;inset:0;z-index:50;background:rgba(19,24,30,.7);display:none;flex-direction:column;gap:18px;padding:20px;text-align:center;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:17px;white-space:pre-line;line-height:1.6}
+/* 等照片：有東西在轉，才看得出不是當掉 */
+.busy.wait{background:rgba(19,24,30,.97)}.busy.wait::before{content:"";width:44px;height:44px;border:4px solid rgba(255,255,255,.28);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 .busy .b{width:auto;min-width:132px;color:var(--ink)}.busy [hidden]{display:none}
 .busy.on{display:flex}
 .sheet{position:fixed;inset:0;z-index:55;background:rgba(19,24,30,.5);display:flex;align-items:flex-end;justify-content:center;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
@@ -2404,9 +2406,9 @@ function withUnit(u,fn){const o=unit;unit=u;try{return fn()}finally{unit=o}}
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('on'),Math.max(2600,String(msg).length*110))}
 /* stop＝中途可以取消的長工作：按了「取消」，下一次更新進度時丟出 stop 錯誤，由最外面那一層接住 */
-function busy(on,msg,stop){const b=$('#busyX');$('#busyText').textContent=msg||'處理中…';$('#busy').classList.toggle('on',!!on);if(!on){b.hidden=true;busy.off=false}else if(stop)b.hidden=false;
+function busy(on,msg,stop){const b=$('#busyX'),E=$('#busy');$('#busyText').textContent=msg||'處理中…';E.classList.remove('wait');E.classList.toggle('on',!!on);b.textContent='取消';if(!on){b.hidden=true;busy.off=false}else if(stop)b.hidden=false;
   if(busy.off){busy.off=false;throw Object.assign(new Error('已取消'),{stop:true})}}
-$('#busyX').addEventListener('click',()=>{busy.off=true;$('#busyText').textContent='正在取消…'});
+$('#busyX').addEventListener('click',()=>{if($('#busy').matches('.wait'))return phClose();busy.off=true;$('#busyText').textContent='正在取消…'});
 function modal(html,onClick){const m=document.createElement('div');m.className='sheet';$('#toast').classList.remove('on');/* 上一則訊息還在的話，會剛好蓋住新視窗的標題或按鈕 */
   m.innerHTML=`<div class="sheet-box" role="dialog" aria-modal="true">${html}</div>`;
   m.addEventListener('click',e=>{if(e.target===m){m.remove();return}onClick&&onClick(e,m)});
@@ -3694,6 +3696,7 @@ function stSurveyHTML(x,sp){const rest=stPh(sp,''),U=stUI[x.kind];
     <p class="note">放錯了：點那張照片，改「放在」哪一項或哪一臺。點進去也可以畫尺寸線、寫字、打馬賽克、刪除。</p>
     <details class="panel" style="margin-bottom:10px" data-sec="phtip"${isOpen('phtip',false)?' open':''}><summary>拍照和相簿的小提醒</summary><div class="pad stack" style="border-top:1px solid var(--line)">
       ${canCam()?'<p class="note" style="margin:0"><b>連續拍照</b>：按一次快門存一張，全部拍完再按「完成」。拍的時候可以直接選是哪一項，也可以先不分，拍完再打勾分類。</p>':''}<p class="note" style="margin:0"><b>在 App 裡拍的</b>：iPhone 不會自動放進相簿，拍完請按畫面底下的「存到相簿」，再選「儲存影像」。可以拍完好幾張再一起存。${U.geo?'座標會用手機定位。':''}</p>
+      <p class="note" style="margin:0"><b>從相簿選</b>：選好以後，iPhone 要先把照片傳過來，張數多要好幾秒，畫面會寫「等照片傳過來」。一次選好幾張，到了會自動打開「整理照片」。</p>
       <p class="note" style="margin:0"><b>想要畫質最好，或要用夜拍、閃光燈</b>：先用 iPhone 的「相機」拍（會自動進相簿），再從相簿選進來。${U.geo?`有 📍 的是讀到座標的照片，${GEO_HELP}。`:''}</p>
       <p class="note" style="margin:0"><b>照片是歪的</b>：點那張照片，按「↻」轉正；好幾張就到「整理照片」打勾一起轉。</p></div></details>
     <div class="panel form"><label class="fld"><span>${U.sv}日期</span><input type="date" data-rs="sv.date" value="${esc(x.sv.date)}"></label>
@@ -3806,7 +3809,8 @@ function renderStation(x){const U=stUI[x.kind],t=stTabOf(x),sp=svProjOf(x),g=RAD
  * 一次加多張之後在這裡打勾，選一項就整批移過去；放錯臺的也在這裡移，還可以整批存到相簿。打勾只換那一格的樣子、不重畫整頁：幾十張照片重畫會閃，位置也會跳 */
 let sortBig=false;
 const SO_ALL='*',soName=k=>k?RADIO.stepBy[k].s:'其他';
-function soState(sp){return view.so||(view.so={f:sp&&sp.photos.length&&!stPh(sp,'').length?SO_ALL:'',ids:new Set(),undo:null})}
+let soAt=null;/* 剛加完照片打開的：f＝先看哪一項、y＝返回時清單要停在哪裡 */
+function soState(sp){return view.so||(view.so={f:sp&&sp.photos.length&&!stPh(sp,'').length?SO_ALL:'',ids:new Set(),undo:null,...soAt})}
 function renderSort(x){const sp=svProjOf(x),S=soState(sp),all=sp?phOrder(sp):[],L=S.f===SO_ALL?all:all.filter(o=>o.k===S.f),cnt=k=>all.filter(o=>o.k===k).length,has=RADIO.stepsOf(x).filter(q=>cnt(q.k)||q.k===S.f);
   for(const id of [...S.ids])if(!L.some(o=>o.id===id))S.ids.delete(id);
   app.innerHTML=bar(`<button class="back" data-act="openStation" data-id="${x.id}">‹ ${svTabName(x)}</button><div class="title">整理照片</div>`)
@@ -3820,7 +3824,7 @@ function renderSort(x){const sp=svProjOf(x),S=soState(sp),all=sp?phOrder(sp):[],
   loadIds(L.map(o=>o.id))}
 /* 下面的操作列：選了要移到哪一項就直接移，移錯按「復原」 */
 function soDock(x){const sp=svProjOf(x),S=soState(sp),n=S.ids.size,left=sp?S.f===SO_ALL?sp.photos.length:stPh(sp,S.f).length:0;if(!left&&!S.undo)return '';const T=RADIO.cleanTags(sp.pt,sp.photos),cnt=k=>Object.values(T).filter(v=>v===k).length;
-  return `<div class="dock"><div><div class="dock-s"><span>${n?`已勾 ${n} 張`:S.undo?esc(S.undo.msg):'點照片打勾，再選要移到哪一項'}</span>${n?'<i><button class="chip" data-act="soRot">↻ 轉正</button><button class="chip" data-act="soNone">取消勾選</button></i>':S.undo?'<button class="chip" data-act="soUndo">復原</button>':''}</div>
+  return `<div class="dock"><div><div class="dock-s"><span>${n?`已勾 ${n} 張`:S.undo?esc(S.undo.msg):`${S.f&&S.f!==SO_ALL?'放錯的':'點照片'}打勾，再選要移到哪一項`}</span>${n?'<i><button class="chip" data-act="soRot">↻ 轉正</button><button class="chip" data-act="soNone">取消勾選</button></i>':S.undo?'<button class="chip" data-act="soUndo">復原</button>':''}</div>
     ${left?`<div class="dock-m"><select data-so="to" aria-label="移到哪一項" ${n?'':'disabled'}><option value="__">${n?`把這 ${n} 張移到…`:'還沒勾照片'}</option>${RADIO.stepsOf(x).filter(q=>q.k!==S.f).map(q=>`<option value="${q.k}">${esc(q.n)}${cnt(q.k)?`（已有 ${cnt(q.k)} 張）`:''}</option>`).join('')}${S.f===''?'':'<option value="">其他（不分類）</option>'}${stPeers(x).length?'<option value="__st">↗ 移到別臺…</option>':''}<option value="__del">🗑 刪除這 ${n} 張</option></select>${n&&canAlb()?'<button class="b" data-act="soAlbum">📥 存到相簿</button>':''}</div>`:''}</div></div>`}
 function soDockSet(){const x=curSt(),el=$('.dock');if(x&&el)el.outerHTML=soDock(x)}
 function soTags(sp,t){if(Object.keys(t).length)sp.pt=t;else delete sp.pt;save()}
@@ -4967,22 +4971,14 @@ function renderSettings(){
 
 /* ================= 事件 ================= */
 function setPath(obj,path,v){const ks=path.split('.');let o=obj;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks[ks.length-1]]=v}
-function onField(e){const t=e.target;
+function onField(e){const t=e.target;if(phIn(t))return void(e.type==='change'&&phGot(t));
   for(const f of FLD)if(f(e,t))return;
   if(e.type==='change'){
-    if(t.id==='photoIn'){addPhotos(Array.from(t.files||[]));t.value='';return}
-    if(t.dataset.stph!==undefined){const x=curSt(),fs=Array.from(t.files||[]),k=t.dataset.stph,on=document.activeElement;t.value='';if(!x||!fs.length)return;
-      /* 正在打字的欄位先收尾：編號、日期離開欄位才會存，等一下就換頁了 */
-      if(on&&on!==t&&on.matches('input,textarea'))on.blur();
-      stAdd(x,fs,k);return}
     if(t.dataset.so){const x=curSt(),S=view.so;if(!x||!S)return;if(t.dataset.so==='to')return void soMove(x,t.value);S.f=t.value;S.ids.clear();S.undo=null;render();return scrollTo(0,0)}
     if(t.dataset.nt){const b=view.nt&&view.nt.blocks[+t.dataset.nt];if(b){view.np[b.key]=t.value;noteShow()}return}
     if(t.id==='ntDate'){view.nd=t.value;return noteShow()}
-    if(t.id==='geoIn'){const f=t.files&&t.files[0];t.value='';if(f)geoFromPhoto(curSt(),f);return}
     if(t.id==='stScanIn'){const x=curSt(),f=t.files&&t.files[0];t.value='';if(!x||!f)return;secOpen.svhelp=false;svOpen(x,0);dxfPick(f);return}
-    if(t.id==='logoIn'){setLogo(t.files&&t.files[0]);t.value='';return}
     if(t.id==='importIn'){importBackup(t.files&&t.files[0]);t.value='';return}
-    if(t.id==='renderIn'){addRenders(Array.from(t.files||[]));t.value='';return}
     if(t.id==='dxfIn'){const f=t.files&&t.files[0];t.value='';dxfPick(f);return}
     if(t.dataset.dxu||t.dataset.dxe||t.dataset.dxp){const X=view.dxfin;if(!X||!(X.D||X.J))return;if(t.dataset.dxu)X.unit=t.value;else if(t.dataset.dxp)X.pick=+t.value;else{const v=parseLen(t.value);if(v==null||v<80||v>600)return toast('外牆厚請填 8～60 公分');X.ext=v}
       X.r=dxfConv(X);const at=scrollY;render();scrollTo(0,at);return}
@@ -5139,7 +5135,7 @@ app.addEventListener('click',async e=>{
       /* 編號自動給下一號、會勘日期先填今天；分署、隊與會勘人員沿用上一臺，都可以改 */
       x.code=RADIO.nextCode(all,RADIO.KIND[K].pre);x.sv.date=today();if(last){x.unit=RADIO.nextUnit(last);x.sv.who=last.sv.who}radio.st.push(x);rTouch(x);return goNew(x)}
     /* 從清單點進來一律先看「設備資料」；從平面圖、會勘案場返回才回到原本那一頁 */
-    case 'openStation':if(view.name==='list')delete stTab[b.dataset.id];return go('station',b.dataset.id);
+    case 'openStation':{if(view.name==='list')delete stTab[b.dataset.id];const y=view.so&&view.so.y;go('station',b.dataset.id);if(y)scrollTo(0,y);return}
     case 'stPhoto':{const x=curSt();return peOpen(x&&svProjOf(x),b.dataset.id)}
     case 'sort':{const x=curSt();return x&&go('sort',x.id)}
     case 'soPick':{const S=view.so,id=b.dataset.id;if(!S)return;const on=!S.ids.delete(id);if(on)S.ids.add(id);b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);return soDockSet()}
@@ -5489,6 +5485,40 @@ async function peClick(e){const b=e.target.closest('[data-e]'),E=pe;if(!b||!E)re
     case 'pdel':{const id=E.ids[E.i];if(!await ask2('刪除這張照片？','照片和上面的標註會一起刪除，無法復原。')||pe!==E)return;
       if(!await dropPhotos(E.p,[id]))return toast(DELFAIL);toast('已刪除照片');return peGone(id)}
   }}
+/* ================= 選照片 =================
+ * iPhone 在相簿按下打勾以後，要先把照片準備好（轉檔、從 iCloud 下載）才交給網頁，張數越多越久，這段時間完全不會通知網頁（WebKit 237190）。
+ * v29 以前畫面沒有任何變化，使用者以為沒反應，去按「完成」「返回」或別的分頁，選照片的欄位跟著畫面被換掉，照片就默默不見了。所以：
+ * 1. 一點下去就先蓋一層「等照片」：系統的選單、相簿會在它上面，一收起來就看得到。取消選取時自己收掉（iPhone 要 iOS 16.4 以後，更舊的按「關閉」）。
+ * 2. 點的當下就記住照片要放哪裡（PK.to）；之後換了頁、欄位不在了，照片來了一樣放得進去。PK 也不能省：沒有人留著那個欄位，瀏覽器會把它回收掉。
+ * 3. 記憶體不夠時，iPhone 會在選照片的途中把 App 關掉重開，照片就收不到了。所以先記一筆在 localStorage，收完才清掉；開 App 時還在就是發生過（phLost） */
+let PK=null;const PKEY=DBN+'-pick';
+function phMark(o){try{o?localStorage.setItem(PKEY,JSON.stringify(o)):localStorage.removeItem(PKEY)}catch(e){}}
+function phLost(){let o;try{o=JSON.parse(localStorage.getItem(PKEY))}catch(e){}phMark();if(!o||!(Date.now()-o.at<6e5))return;const x=radio.st.find(q=>q.id===o.pid);
+  if(x){stTab[x.id]='sv';view={name:'station',pid:x.id}}else if(projects.some(p=>p.id===o.pid))view={name:'project',pid:o.pid};
+  toast('剛才選照片時 App 被關掉了（可能是手機記憶體不夠），照片沒有全部收到。請再選一次，一次少選幾張')}
+const phIn=t=>t.type==='file'&&/^image/.test(t.accept);
+function phWait(on,msg){busy(on,msg,on);if(on){$('#busy').classList.add('wait');$('#busyX').textContent='關閉';$('#toast').classList.remove('on');wake(true)}else wakeView()}
+function phClose(){phWait(false);toast('照片到了還是會自動加進來')}
+document.addEventListener('click',e=>{const t=e.target;if(e.defaultPrevented||!phIn(t))return;const P=PK={t,to:phTo(t),at:Date.now()},any=t.dataset.stph==='*'||!!cam&&cam.any;phMark({pid:view.pid,at:P.at});
+  phWait(true,`等照片傳過來…\n${t.hasAttribute('capture')?'拍好':'選好'}以後要等一下${t.multiple?'，張數越多越久':''}。\n到了會自動${any?'打開「整理照片」':t.multiple?'放進來':'繼續'}。`);
+  t.addEventListener('change',()=>phGot(t,P),{once:true});t.addEventListener('cancel',phNone,{once:true})});
+/* 沒有照片：使用者自己取消，或是有選、iPhone 卻交不出來（照片在 iCloud、沒有網路）。網頁分不出來，所以看了一陣子才結束的就提醒 */
+function phNone(){const P=PK;if(!P)return;PK=null;phMark();if($('#busy').matches('.wait'))phWait(false);if(Date.now()-P.at>4000)toast('沒有收到照片。已經選好的話，請再選一次（照片在 iCloud 的要先連上網路）')}
+/* 這個欄位選的照片要交給誰 */
+function phTo(t){const C=cam,x=curSt(),it=curItem();if(C&&C.el.contains(t))return F=>camEnd(F,C);
+  if(t.id==='geoIn')return F=>geoFromPhoto(x,F[0]);if(t.id==='logoIn')return F=>setLogo(F[0]);if(t.id==='renderIn')return F=>addRenders(F,it);
+  const o=phBox(t.dataset.stph||'');return async F=>{const a=await addPhotos(F,o.p(),o.k);if(a.length)o.done(a,true)}}
+/* 照片來了。P＝點的時候記住的。欄位還在畫面上的話會進來兩次（自己的、頁面的），第二次已經清空，不會重複。
+ * iPhone 一次只開一個選照片的視窗：前一批還在傳的時候又點了別的，那一下會被忽略，所以有一批到了就全部收掉 */
+async function phGot(t,P){const F=Array.from(t.files||[]);t.value='';if(!F.length)return P&&phNone();const to=P?P.to:phTo(t);PK=null;
+  /* 按了「關閉」先去做別的（例如匯出）：等那件事做完再收 */while($('#busy').matches('.on:not(.wait)'))await sleep(300);
+  /* 正在打字的欄位先收尾：編號、日期離開欄位才會存，等一下就換頁了 */const a=document.activeElement;if(a&&a!==t&&a.matches('input,textarea'))a.blur();
+  /* 先收掉再開始：「關閉」那顆按鈕不可以留著，處理照片的途中不能取消 */phWait(false);busy(true,'正在處理照片…');try{await to(F)}finally{busy(false);wakeView();phMark()}}
+/* 這一頁加的照片放哪裡（拍照、選相簿共用）：p＝案場，已經刪掉是 null；k＝哪一項；any＝沒有指定哪一項；done(ids,al)＝存好以後，al＝有從相簿選的。
+ * 一開始就定下來：照片可能過幾秒才到，那時候不一定還在這一頁。別的頁面自己的在 PG[…].cam */
+function phBox(k){const P=PG[view.name],x=curSt(),p=cur(),any=k==='*';
+  return {any,k:any?'':k,...(P&&P.cam?P.cam():x?{name:stFull(x),x,p:()=>svFor(x),done:(ids,al)=>stAdded(x,ids,k,al)}:{name:pName(p)||'現場照片',p:()=>projects.includes(p)?p:null,done(){}})}}
+const svFor=x=>{const y=radio.st.find(q=>q.id===x.id);return y?svEnsure(y):null};
 /* ================= 連續拍照 =================
  * iPhone 的網頁用內建相機一次只能拍一張，拍完就跳回來，所以自己開一個相機畫面：按一次快門存一張，按「完成」才離開。
  * 每一張馬上存進手機，中途切出去或被系統關掉，拍好的都在。
@@ -5496,13 +5526,13 @@ async function peClick(e){const b=e.target.closest('[data-e]'),E=pe;if(!b||!E)re
  * 開不了相機（沒有允許、在 Claude 裡、在電腦上）就照舊：用內建相機一張一張拍，或選檔案 */
 let cam=null;
 const canCam=()=>!window.claude&&navigator.maxTouchPoints>0&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
-/* 頁面上的「📷」（data-cam＝哪一項，* ＝先不分）。別的頁面自己的在 PG[…].cam */
+/* 頁面上的「📷」（data-cam＝哪一項，* ＝先不分） */
 app.addEventListener('click',e=>{const b=canCam()&&e.target.closest('[data-cam]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();
   /* 正在打字的欄位先收尾：編號、日期離開欄位才會存 */const a=document.activeElement;if(a&&a!==e.target&&a.matches('input,textarea'))a.blur();camGo(b.dataset.cam)},true);
-async function camGo(k){const P=PG[view.name],x=curSt(),p=cur(),o=P&&P.cam?P.cam():x?{name:stFull(x),x,p:()=>svEnsure(x),done(ids){soRender();stAdded(x,ids,k)},add:async(fs,v)=>stAdded(x,await addPhotos(fs,svEnsure(x),v),k)}:{name:pName(p)||'現場照片',p:()=>p,done:soRender,add:fs=>addPhotos(fs,p)};
+async function camGo(k){const o=phBox(k);
   /* iPhone 用動作感測器要先問，問的理由講在前面；問過就不再出現這一張說明 */
   if(CAM_ASK&&IOS&&settings.tilt==null){if(await choose('連續拍照','按一次快門拍一張，全部拍完再按「完成」。\niPhone 會先問兩件事，都請按「允許」：\n1. 動作與方向：手機橫著拿，照片會自動轉正\n2. 相機',[['1','知道了，開始拍照','primary']])==null)return;settings.tilt=true;saveSettings()}
-  return camOpen({...o,k:k==='*'?'':k})}
+  return camOpen(o)}
 async function camOpen(o){if(cam)return;const el=document.createElement('div'),C=cam={...o,el,ids:[],wait:0,slow:0,q:Promise.resolve(),seq:0,tilt:0,hand:0,auto:false,z:1,y0:scrollY};
   el.className='cam'+(o.x?'':' nop');el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','連續拍照');el.tabIndex=-1;
   el.innerHTML=`<div class="cam-top"><b>${esc(o.name)}</b><label class="cam-b">🖼 相簿<input type="file" class="vh" data-cm="file" accept="image/*" multiple aria-label="改從相簿選照片"></label></div>
@@ -5510,7 +5540,7 @@ async function camOpen(o){if(cam)return;const el=document.createElement('div'),C
     ${o.x?`<div class="cam-put"><button data-cm="go" data-v="-1" aria-label="上一項">‹</button><select data-cm="k" aria-label="拍的照片放在哪一項">${camSteps(o.x).map(([v,t])=>`<option value="${v}">${esc(v?'放在：'+t:t)}</option>`).join('')}</select><button data-cm="go" data-v="1" aria-label="下一項">›</button></div>`:''}
     <div class="cam-btm"><button class="cam-th" data-cm="look" aria-label="看剛拍的照片"></button><button class="cam-go" data-cm="shot" aria-label="拍照"></button><button class="cam-ok" data-cm="end">完成</button></div>`;
   document.body.appendChild(el);app.inert=true;el.focus({preventScroll:true});document.documentElement.classList.add('pe-open');wakeView();C.v=el.querySelector('video');C.v.muted=true;
-  el.addEventListener('click',camClick);el.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('.sheet'))el.querySelector('.cam-ok').click()});el.addEventListener('change',e=>{const t=e.target,F=t.dataset.cm==='file'&&Array.from(t.files||[]);if(t.dataset.cm==='k'){C.k=t.value;camUI()}else if(F&&F.length)camEnd(F)});
+  el.addEventListener('click',camClick);el.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('.sheet'))el.querySelector('.cam-ok').click()});el.addEventListener('change',e=>{const t=e.target;if(phIn(t))phGot(t);else{C.k=t.value;camUI()}});
   /* 方向感測先問完再開相機：兩個詢問同時跳，iPhone 可能只顯示一個 */
   camUI();if(!CAM_ASK||!IOS||settings.tilt)await camTilt(C);if(cam===C)await camStart(C)}
 /* 開始看手機怎麼拿。iPhone 要先允許（問過就記住結果），一直沒有回答也不擋著相機；別的手機不會問，沒有拒絕就是可以用 */
@@ -5583,11 +5613,12 @@ function camGray(im,A){const W=imW(im),H=imH(im),w=Math.min(W,H*A),h=w/A,c=docum
   for(let i=0;i<57600;i++)o[(i/2400|0)*24+(i%240/10|0)]+=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;return o}
 /* 原始檔在記憶體裡，最多留 48 MB；更早拍的，存到相簿時改用存在 App 裡的（長邊 2048） */
 function camKeep(id,f){camF.set(id,f);let s=0;for(const [k,b] of [...camF].reverse())if((s+=b.size)>48e6)camF.delete(k)}
-/* files＝改從相簿選（或用內建相機拍）的 */
-async function camEnd(files){const C=cam;if(!C||C.end)return;C.end=true;C.see=null;camUI();/* 剛按的那一張還在拍，先等它好再關鏡頭 */await C.q;clearTimeout(C.chk);camStop(C);
-  removeEventListener('devicemotion',camMotion);cam=null;C.el.remove();app.inert=false;document.documentElement.classList.remove('pe-open');wakeView();scrollTo(0,C.y0);
-  const n=C.ids.length;if(n){const p=C.p();svTouch(p);save();if(!files)toast(`已加入 ${n} 張照片`);await C.done(C.ids);if(svGeo(p)&&!geoOff)geoShots(C.ids)}
-  if(files)await C.add(files,C.k)}
+/* files＝改從相簿選（或用內建相機拍）的。可能在按了「完成」、相機已經關掉之後才到，一樣要收 */
+async function camEnd(files,C=cam){if(!C||C.end&&!files)return;
+  if(!C.end){C.end=true;C.see=null;camUI();/* 剛按的那一張還在拍，先等它好再關鏡頭 */await C.q;clearTimeout(C.chk);camStop(C);
+    removeEventListener('devicemotion',camMotion);cam=null;C.el.remove();app.inert=false;document.documentElement.classList.remove('pe-open');wakeView();scrollTo(0,C.y0);
+    const n=C.ids.length;if(n){const p=C.p();svTouch(p);save();if(!files)toast(`已加入 ${n} 張照片`);soRender();C.done(C.ids);if(svGeo(p)&&!geoOff)geoShots(C.ids)}}
+  if(files){const a=await addPhotos(files,C.p(),C.k);if(a.length)C.done([...C.ids,...a],true)}}
 /* ================= 案場複製 ================= */
 /* 照片一張一張複製（不共用檔案，否則刪一邊會連另一邊的照片一起不見）；中途寫不進去就把已複製的清掉，不留半套 */
 async function copyPhotos(ids){const map=new Map();let n=0;
@@ -5632,7 +5663,7 @@ async function phPut(p,d,t,{k='',g=null,cam=false}){const id=uid();p.photos.push
 /* tag：會勘照片分類（主機、天線…），一般案場不用。會勘照片另外記座標（p.pg） */
 /* 這個會勘案場的照片要不要記座標：要的話回傳那一臺設備（車裝臺會到處跑，不記） */
 const svGeo=p=>{const x=isSvProj(p)&&radio.st.find(q=>q.id===p.radio);return x&&stUI[x.kind].geo?x:null};
-async function addPhotos(files,p=cur(),tag=''){const add=[];if(!p||!files.length)return add;const x=svGeo(p),n=files.length,shot=[],M=[];let fail=0,got=0,fill=false,small='',i=0;busy(true,'正在處理照片…');
+async function addPhotos(files,p,tag=''){const add=[];if(!p){toast('原本那一處已經刪掉，照片沒有加進去');return add}const x=svGeo(p),n=files.length,shot=[],M=[];let fail=0,got=0,fill=false,small='',i=0;busy(true,'正在處理照片…');
   if(n>1)wake(true);/* 幾十張要處理一陣子，螢幕暗掉就會停住 */
   try{if(isSvProj(p)){svTouch(p);await rFlush()}/* 設備先寫進去：照片記的是這臺的 id，不可以照片存了、設備卻不見；修改時間也要更新，另一支手機匯入時才知道這邊比較新 */
     for(;i<n;i++){const f=files[i];if(n>1)busy(true,`正在處理照片…（${i+1}/${n}）`);
@@ -5641,15 +5672,19 @@ async function addPhotos(files,p=cur(),tag=''){const add=[];if(!p||!files.length
         add.push(id);if(cam)camF.set(id,f);if(g){got++;fill=geoFill(x,g)||fill}else if(x&&ex.shot&&!geoOff)shot.push(id)}
       catch(err){fail++}}
     const at=scrollY;render();scrollTo(0,at);const none=x?i-fail-got-shot.length:0;
+    /* 一次好幾張：說一聲收到幾張。等照片的時候已經換到別頁的話，還要說放到哪裡去了 */const away=view.name==='notes'||![p.id,p.radio].includes(view.pid);
+    if(add.length&&(n>1||away))M.unshift(`已加入 ${add.length} 張照片${away?`到「${pName(p)||'未命名案場'}」`:''}`);
     if(fail)M.push(`${fail} 張照片無法讀取`);if(got)M.push(`已讀到${n>1?` ${got} 張的`:''}座標${fill?'，並填到設備資料':''}`);if(none)M.push(`${n>1?none+' 張':'這張照片'}沒有座標`);
     if(small)M.push(`有照片只有 ${small}，放大會糊：從相簿選照片時，大小請選「實際大小」`);if(M.length)toast(M.join('；'))}
   finally{busy(false);wakeView()}
   if(shot.length)geoShots(shot);return add}
-/* 會勘照片加進去。k＝哪一項、'*'＝先不分 */
-async function stAdd(x,fs,k){stAdded(x,await addPhotos(fs,svEnsure(x),k==='*'?'':k),k)}
-/* 一次加好幾張、又沒有指定是哪一項：直接到「整理照片」打勾。從別的分頁加的，分完一律回到清單那一頁，才看得到照片放在哪裡 */
-function stAdded(x,ids,k){const sp=svProjOf(x);if(curSt()!==x||view.name!=='station'||!ids.length||k&&k!=='*'||!k&&ids.length<2)return;stTab[x.id]='sv';
-  /* 連續拍照時已經分好的，不用再整理 */if(ids.some(id=>!(sp.pt||{})[id]))go('sort',x.id);else if(k)go('station',x.id)}
+/* 照片存好以後去哪裡。ids＝這一次加的、k＝從哪裡點的（* ＝沒有指定哪一項）、al＝有從相簿選的。
+ * 從相簿一次選好幾張、或還有沒分類的：到「整理照片」，先看到剛加的那幾張，放錯的當場打勾移走。不管從哪一顆按鈕選的都一樣，使用者才不會不知道照片跑到哪裡。
+ * 在某一列只加一張：它就出現在那一列，留在原地。拍照時每一張都已經選好是哪一項的，也不用再整理 */
+function stAdded(x,ids,k,al){const n=ids.length;if(curSt()!==x||!n)return;const T=svProjOf(x).pt||{},K=[...new Set(ids.map(id=>T[id]||''))],un=K.includes(''),f=un?'':K.length>1?SO_ALL:K[0],here=stTabOf(x)==='sv';
+  if(view.name==='sort'){const S=view.so;if(S.f!==SO_ALL&&!K.includes(S.f)){S.f=f;S.ids.clear();S.undo=null;soRender()}return}
+  if(view.name!=='station')return;stTab[x.id]='sv';
+  if(k==='*'?un||al:!here||un&&k||n>1&&(un||al)){soAt={f,y:here?scrollY:0};go('sort',x.id);soAt=null}else if(k==='*')go('station',x.id)}
 /* ---------- 照片轉正 ---------- */
 /* 照片、原圖和標註一起順時針轉 90 度，一張一張存。回傳轉好幾張 */
 async function rotPhotos(p,ids){let n=0;
@@ -5682,8 +5717,8 @@ async function geoShots(ids){try{const g=await geoNow();let n=0,f=false;for(cons
   catch(err){toast('照片已加入，但沒有座標。'+err.message)}}
 /* 設備資料頁：直接指定這臺的座標 */
 async function geoSet(x,job){busy(true,'正在讀取座標…');try{const g=await job;x.geo={lat:g.lat,lng:g.lng};rTouch(x);if(document.activeElement)document.activeElement.blur();geoShow(x,[]);toast(`已填入座標${geoAcc(g)}`)}catch(err){toast(err.message)}finally{busy(false)}}
-function geoFromPhoto(x,f){if(x)geoSet(x,photoExif(f).then(r=>{if(r.geo)return r.geo;if(r.shot)return geoNow();throw new Error(r.date?`這張照片沒有座標：${GEO_HELP}，拍照時手機也要開定位`:'這張不是手機原始照片（例如截圖、LINE 傳來的），裡面沒有座標')}))}
-async function setLogo(file){if(!file)return;try{settings.logo=await compress(file,400,0.9);await refreshLogo();saveSettings();render()}catch(e){toast('標誌圖片無法讀取')}}
+async function geoFromPhoto(x,f){if(x)await geoSet(x,photoExif(f).then(r=>{if(r.geo)return r.geo;if(r.shot)return geoNow();throw new Error(r.date?`這張照片沒有座標：${GEO_HELP}，拍照時手機也要開定位`:'這張不是手機原始照片（例如截圖、LINE 傳來的），裡面沒有座標')}))}
+async function setLogo(file){try{settings.logo=await compress(file,400,0.9);await refreshLogo();saveSettings();render()}catch(e){toast('標誌圖片無法讀取')}}
 /* ================= 匯出 ================= */
 let dlP=null;
 function useCap(name){return (window.claude&&typeof window.claude.use==='function')?window.claude.use(name).catch(()=>null):Promise.resolve(null)}
@@ -6181,7 +6216,7 @@ function galleryHTML(it){const rs=it.renders||[],ps=it.prompts||[];
         <div style="font-size:13px;margin:4px 0 8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap">${esc(q.text)}</div>
         <div class="two"><button class="b" data-act="pCopy" data-id="${esc(q.id)}">複製</button><button class="b danger" data-act="pDel" data-id="${esc(q.id)}">刪除</button></div></div>`).join('')}</div></details>`:''}
   </div></div>`}
-async function addRenders(files){const p=cur(),it=curItem();if(!it||!files.length)return;busy(true,'正在存渲染圖…');let fail=0;it.renders=it.renders||[];
+async function addRenders(files,it){if(!it)return;busy(true,'正在存渲染圖…');let fail=0;it.renders=it.renders||[];
   /* 逐張壓縮、逐張寫入，不一次把多張大圖留在記憶體 */
   try{for(const f of files){try{const d=await compress(f,1800,0.82);const id=uid();await store.set('photo:'+id,d);it.renders.push({id,at:today(),note:''})}catch(err){fail++}}
     save();render();toast(fail?`${fail} 張無法讀取`:`已存 ${files.length} 張到效果圖庫`)}
@@ -6304,7 +6339,7 @@ async function loadRadio(){const [rs,rc]=await Promise.all([store.list(RADIO.K.s
   const sp=useCap('sample');
   AI=await Promise.race([sp,new Promise(r=>setTimeout(()=>r(null),2500))]);
   if(AI){try{const lim=await AI.limits();AIimg=lim&&lim.images||null}catch(e){AIimg=null}}
-  render();
+  phLost();render();
   if(!AI)sp.then(async a=>{if(!a)return;AI=a;try{const lim=await a.limits();AIimg=lim&&lim.images||null}catch(e){}
     const ae=document.activeElement;if(!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render()});
 })();
