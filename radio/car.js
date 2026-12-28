@@ -122,11 +122,11 @@ const CAR=(()=>{
   const ENG='這種車的引擎多半在副駕駛座下面，所以先建議放座椅後面。';
   /* 材料：長度已含一成餘裕 */
   function bom(x,y,C){const a=y.P.ant.at,k=/夾式/.test(a)?'夾式':/吸/.test(a)?'吸盤式':'';
-    return [{name:'天線座',spec:k,n:1,unit:'組',note:a},...C.map(c=>({name:c.n,spec:c.f==='bat'?'紅、黑各一條':'',n:c.len,unit:'m',note:c.f==='bat'?'每一條的長度；線徑照原廠手冊':c.f==='panel'?'最長 5 m':''})),
+    return [...(y.P.ant.off?[]:[{name:'天線座',spec:k,n:1,unit:'組',note:a}]),...C.map(c=>({name:c.n,spec:c.f==='bat'?'紅、黑各一條':'',n:c.len,unit:'m',note:c.f==='bat'?'每一條的長度；線徑照原廠手冊':c.f==='panel'?'最長 5 m':''})),
       {name:'保險絲座（防水）',spec:'',n:1,unit:'組',note:'裝在電瓶正極旁邊；負極線也接到電瓶的話，負極再加一組'},{name:'橡膠護套',spec:'',n:1,unit:'個',note:'電源線穿過鐵板的地方，照實際孔徑'}]}
   const rep={fig:'車子平面圖',
-    kv:(x,y,w)=>[w('車牌號碼',x.car.plate),w('設備編號',x.code),w('單位',RADIO.unitLabel(x.unit),1),w('車種',y?T[x.car.type].n:''),w('廠牌車型',x.car.make)],
-    row:(x,s,{at,val,len})=>[(s.dv==='bat'?'電瓶在':'')+at(s.dv),s.dv==='bat'?val('pwr'):'',s.dv==='host'?'':len(s.dv)],
+    kv:(x,y,w,U)=>[w('車牌號碼',x.car.plate,0,'car.plate'),w('設備編號',x.code),w('單位',RADIO.unitLabel(x.unit),1,...U),w('車種',y?T[x.car.type].n:'',0,'car.type'),w('廠牌車型',x.car.make,0,'car.make')],
+    row:(x,s,{at,val,len})=>[s.dv==='bat'?at('bat','電瓶在','電瓶'):at(s.dv),s.dv==='bat'?val('pwr'):'',s.dv==='host'?'':len(s.dv)],
     notes:()=>['主機、面板、線路都要避開安全氣囊的蓋子和彈出範圍；拆飾板、走線前先看車輛的車主手冊。',PTIP+'負極接電瓶或車身鐵件，照設備原廠手冊。','天線之間保持 1 m 以上；發射時車外的人不要靠近天線。','裝好後要測：通話、GPS 定位、WiFi 連線，以及引擎發動時有沒有雜音。'],
     figs:(x,y)=>[{t:'plan',alt:'車子平面圖',h:13},{t:'p',s:`${T[x.car.type].n}，車長 ${y.L} mm、車寬 ${y.W} mm${x.car.L&&x.car.W?'':'（沒填的用一般車款的參考尺寸）'}。車頭朝上，左邊是駕駛座。`,small:1}]};
   const steps=[['chost','主機','主機','host','放在哪裡'],['cpanel','控制面板','面板','panel','裝在哪裡'],['cant','無線電天線','天線','ant','架在哪裡'],['cgps','GPS 天線','GPS','gps','裝在哪裡'],['cwifi','WiFi 天線','WiFi','wifi','裝在哪裡'],['cpwr','電源（接電瓶）','電源','bat','電瓶在哪裡']]
@@ -144,7 +144,7 @@ const CAR=(()=>{
 function carBody(d,x,o){const y=CAR.size(x),t=CAR.T[x.car.type],kx=y.W/t.W,ky=y.L/t.L,M=o.flat?([a,b])=>[b*ky,-a*kx]:([a,b])=>[a*kx,b*ky],S=CAR.shape(x.car.type);
   for(const q of S.o)d.poly(q.pts.map(M),q.L,q.f,q.c,q.w);if(!o.flat)for(const [n,a,b] of S.texts){const [X,Y]=M([a,b]);d.text(X,Y,n,o.fs*.8,'NOTE')}}
 /* 清單上面那張橫的小圖：選了位置馬上看得到放在車子的哪裡 */
-function carStrip(x){const y=CAR.plan(x),d=new Dw(y.L);carBody(d,x,{flat:true});mbDots(d,CAR,CAR.DEV.map(q=>({f:q.f,p:y.P[q.f],X:y.P[q.f].y,Y:-y.P[q.f].x})),y.L*.034,58);return d}
+function carStrip(x){const y=CAR.plan(x),d=new Dw(y.L);carBody(d,x,{flat:true});mbDots(d,CAR,CAR.DEV.filter(q=>!y.P[q.f].off).map(q=>({f:q.f,p:y.P[q.f],X:y.P[q.f].y,Y:-y.P[q.f].x})),y.L*.034,58);return d}
 addMob(CAR,{fig:'車子平面圖',stripLab:'車子上的架設位置',dir:['▲ 車頭','駕駛側','副駕駛側'],real:'實車',step:()=>50,k:()=>1,also:c=>c.make,
   tab:'車輛資料',next:'🚗 下一步：看平面圖',ph:'例：座椅下面有原廠的線、行李廂要留給裝備',memo:'例：車鑰匙由誰保管',pickNote:'選了就會先畫好建議的架設位置，再照實車改。',
   body:carBody,strip:carStrip,thumb(t){const d=new Dw(CAR.T[t].L);carBody(d,{car:{type:t}},{flat:true});return d},

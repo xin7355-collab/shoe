@@ -219,13 +219,13 @@ const SITE=(()=>{
   /* 填了耗電或重量，同一種還空著的一起填。回傳另外填了幾臺 */
   function fillSame(s,o,f){let n=0;if(o[f]!=null)for(const q of s.rk.flatMap(r=>r.L))if(q!==o&&q[f]==null&&mdKey(q)===mdKey(o)&&q.u===o.u){q[f]=o[f];n++}return n}
   /* ---------- 規劃報告（Word 與 PDF 共用） ---------- */
-  const missing=(x,plan)=>[x.site.name?'':'站名',RADIO.unitLabel(x.unit)?'':'單位',GEO.text(x.geo)?'':'座標',x.sv.date?'':'日期',...STEPS.filter(q=>!RADIO.stepDone(x,q)).map(q=>q.n),x.site.rk.length?'':'機櫃圖',x.site.tw.h?'':'鐵塔圖',plan?'':'機房平面圖'].filter(Boolean);
+  const missing=(x,plan)=>[REPORT.lack(x,x.site.name,['site.name'],'站名'),REPORT.lack(x,RADIO.unitLabel(x.unit),REPORT.UNIT,'單位'),REPORT.lack(x,GEO.text(x.geo),['geo.lat'],'座標'),REPORT.lack(x,x.sv.date,['sv.date'],'日期'),...STEPS.filter(q=>!RADIO.stepDone(x,q)).map(q=>q.n),x.site.rk.length?'':'機櫃圖',x.site.tw.h?'':'鐵塔圖',plan?'':'機房平面圖'].filter(Boolean);
   const PROOF='以上是初步估算；電源迴路、開關與線徑須由合格電匠／電機技師依用戶用電設備裝置規則確認。';
   /* o：{plan 機房平面圖, size 外框尺寸文字, photos, far(天線)＝對方站臺, km(天線)＝對方距離} */
-  function report(x,o={}){const {t,NA,pairs,span:nums}=REPORT,B=[],H=REPORT.heads(B),s=x.site,ph=o.photos||[],T=tower(s),far=o.far||(a=>a.far),km=o.km||(()=>null),w=(l,v,wide)=>[l,t(v)||NA,wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[];
+  function report(x,o={}){const {t,nil,UNIT,pairs,span:nums}=REPORT,B=[],H=REPORT.heads(B),s=x.site,ph=o.photos||[],T=tower(s),far=o.far||(a=>a.far),km=o.km||(()=>null),w=(l,v,wide,...P)=>[l,t(v)||nil(x,...P),wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[];
     B.push({t:'title',s:RADIO.nameOf(x)+'\n無線電站臺規劃報告'});H('基本資料');
-    B.push({t:'kv',rows:pairs([w('站名',s.name),w('編號',x.code),w('單位',RADIO.unitLabel(x.unit),1),w('設置地點',x.addr,1),w('座標',GEO.text(x.geo),1),w('日期',x.sv.date),w('基地臺型號',x.model),...opt('安裝日期',x.installed)])});
-    H('現場狀況與作法');B.push({t:'table',head:['項次','項目','狀況與作法','照片'],w:[8,20,58,14],al:'cllc',rows:STEPS.map((q,i)=>[String(i+1),q.n,[...q.f.map((f,j)=>{const v=t(s.q[f.p.slice(7)]);return j?v&&`${f.l}：${v}`:v||NA}),brief(x,q.k,far)].filter(Boolean).join('\n'),nums(ph.filter(p=>p.k===q.k).map(p=>p.n))||'—'])});
+    B.push({t:'kv',rows:pairs([w('站名',s.name,0,'site.name'),w('編號',x.code),w('單位',RADIO.unitLabel(x.unit),1,...UNIT),w('設置地點',x.addr,1,'addr'),w('座標',GEO.text(x.geo),1,'geo.lat'),w('日期',x.sv.date,0,'sv.date'),w('基地臺型號',x.model),...opt('安裝日期',x.installed)])});
+    H('現場狀況與作法');B.push({t:'table',head:['項次','項目','狀況與作法','照片'],w:[8,20,58,14],al:'cllc',rows:STEPS.map((q,i)=>[String(i+1),q.n,[...q.f.map((f,j)=>{const v=t(s.q[f.p.slice(7)]);return j?v&&`${f.l}：${v}`:v||nil(x,f.p)}),brief(x,q.k,far)].filter(Boolean).join('\n'),nums(ph.filter(p=>p.k===q.k).map(p=>p.n))||'—'])});
     if(t(x.sv.note)){H('備註');B.push({t:'p',s:t(x.sv.note)})}
     const eq=list(x);if(eq.length){H('設備清單');B.push({t:'table',head:['項次','設備','型號','數量','位置'],w:[8,25,25,14,28],al:'cllcl',rows:eq.map((r,i)=>[String(i+1),r.n,t(r.m)||'—',`${r.q} ${r.u}${r.sub?`\n${r.sub}`:''}`,r.at||'—'])})}
     if(s.rk.length){H('機櫃配置');B.push({t:'plan',k:'rack',alt:'機櫃配置圖',h:17});

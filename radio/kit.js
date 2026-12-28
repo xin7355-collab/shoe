@@ -7,7 +7,29 @@ const KIT=(()=>{
   /* 文字斷行：先在「（」前面換行（位置和作法分開），太長再切；最多 max 行，切掉的補「…」 */
   function wrap(s,n,max=3){const o=[];for(const part of String(s).split(/(?=（)/))for(let i=0;i<part.length;i+=n)o.push(part.slice(i,i+n));
     if(o.length>max){o.length=max;o[max-1]=o[max-1].slice(0,n-1)+'…'}return o}
-  return {stack,wrap}})();
+  /* ---------- 意思差不多的寫法 ----------
+   * 只用來「建議」哪些可以改成一樣，改不改由使用者決定。寧可漏掉，也不可以把不同的東西湊在一起。
+   * 先把常見的同義字換成同一個，再比有幾個字一樣。順序有關係：桌面要先於桌子，不然「值班桌面」會剩一個「面」 */
+  const SAME=[[/[台檯枱]/g,'臺'],[/銹/g,'鏽'],[/裏/g,'裡'],[/(\d)\/(\d)/g,'$1s$2'],[/(\d)\.(\d)/g,'$1d$2'],/* 1/2、2.5 的符號先換掉，標點要整個拿掉 */
+    [/放不下|擺不下|空間不[夠足]|太小/g,'太小'],[/不夠長|長度不[夠足]|太短|過短|加長|接長/g,'太短'],[/不夠|不足|太少/g,'太少'],[/沒(?:有)?問題|無異常|ok|正常|良好|堪用|完好/g,'正常'],[/(?:接地)?(?:電阻)?數值(?:為|是)?正常/g,'正常'],
+    [/(?:值班|值勤|執勤)(?:臺桌|桌臺|桌|臺)面|桌面|臺面/g,'值班臺上'],[/(?:值班|值勤|執勤)(?:臺桌|桌臺|桌子|桌|臺)/g,'值班臺'],
+    [/(?:維持|沿用|照|同)*(?:原本|原來|原先|原有|既有|現有|舊有|原)的?(?:位置|地點|地方|處|位)|不變|照舊/g,'原位'],[/(?:沿用)?(?:原本|原來|原先|原有|既有|現有|舊有)的?/g,'原'],
+    [/(?:的|正)*(?:下方|底下|下面|桌下|之下)/g,'下'],[/(?:的|正)*(?:上方|上面|桌上|之上)/g,'上'],[/的?(?:旁邊|旁側|側邊|隔壁)/g,'旁'],[/裡面|裡/g,'內'],[/([左右前後上下內外東西南北])(?:手邊|側|邊|方|面|部)/g,'$1'],
+    [/目前|現在|現況|現場/g,'現'],[/增設|加裝|加設|新設|增加|另設|新裝/g,'新增'],[/更換|換新|換掉|汰換|更新|替換|重換/g,'換'],[/重新?(?:拉|佈|布|牽|配)線?/g,'重拉'],[/(?:新增)?延伸插座|新增電源(?:插座)?/g,'新增插座'],[/箱體/g,'接地箱'],
+    [/損壞|壞掉|故障|毀損|損毀|破損/g,'壞'],[/生鏽|鏽蝕|鏽掉|腐蝕/g,'鏽'],[/(?:不|沒有?|未|無)(?:用|需要?|必)?安?裝/g,'無'],[/沒有?|缺少?|未/g,'無'],[/不(?:用|必|需要?)|無須|毋須/g,'免'],
+    [/(\d)(?:公尺|米|m)(?![a-z])/g,'$1m'],[/lmr/g,''],[/(\d\w*)左右/g,'$1'],[/大約|約/g,''],[/(?:需要?|須|要|應該?|建議)+(?=重拉|換|新增|太短|修|檢|補)/g,''],[/[會被](?!議)/g,''],[/放置|裝設|安裝|位於|設置|使用|採用|位置|部[分份]|[的了嗎在於放裝]/g,''],[/[^\p{L}\p{N}]+/gu,'']];
+  const plain=s=>SAME.reduce((t,[a,b])=>t.replace(a,b),RADIO.srt(s).toLowerCase().replace(/\u2044/g,'/').replace(/\s+/g,''));
+  /* 這三樣只要有一樣不同，就不是同一個意思：方位、數目字、有沒有「不、無」 */
+  const guard=k=>[[...new Set(k.match(/[左右前後上下內外東西南北旁]/g)||[])].sort().join(''),(k.match(/\d+/g)||[]).sort().join(','),/[不無免]/.test(k)].join('|');
+  const two=k=>{const o=new Map();for(let i=0;i<k.length-1;i++){const b=k.slice(i,i+2);o.set(b,(o.get(b)||0)+1)}return o};
+  /* 多像：0～1（連著的兩個字有幾組一樣）。part＝看問題的名稱用的，寬一點：短的整句都在長的裡面、或用的字幾乎一樣只是順序不同（冷氣吹主機／主機被冷氣吹到），也算像 */
+  function like(a,b,part){if(a===b)return a?1:0;if(!a||!b||guard(a)!==guard(b))return 0;const A=two(a),B=two(b);let c=0;for(const [k,v] of A)c+=Math.min(v,B.get(k)||0);const d=2*c/(Math.max(1,a.length-1)+Math.max(1,b.length-1));
+    if(!part||d>=.75)return d;const x=new Set(a),y=new Set(b),same=[...x].filter(q=>y.has(q)).length*2/(x.size+y.size);return Math.min(a.length,b.length)>2&&(a.includes(b)||b.includes(a)||same>=.8)?.75:d}
+  /* L：[{v 寫法, n 用了幾次, fix 選單上的, s 拿來比的字（沒給就用 v）}] → 差不多的一組一組，每一組都有兩種以上。選單上的彼此一定不一樣，不放在同一組；同一組裡每兩個都要像，才不會一個拖一個愈拖愈遠 */
+  function near(L,part=false,min=.7){const G=[];
+    for(const q of L.map(q=>({...q,p:plain(q.s??q.v)})).sort((a,b)=>!!b.fix-!!a.fix||b.n-a.n)){let best=null,top=0;for(const g of G){if(q.fix&&g[0].fix)continue;const s=Math.min(...g.map(z=>like(z.p,q.p,part)));if(s>=min&&s>top){top=s;best=g}}if(best)best.push(q);else G.push([q])}
+    return G.filter(g=>g.length>1)}
+  return {stack,wrap,plain,like,near}})();
 /*@@PURE-END*/
 /* 圖紙：深色藍圖底。點到設備、或它旁邊的字，就選那一個（圖形帶 data-obj） */
 const kCan=(d,act,lab,cls='')=>`<div class="kcan ${cls}" data-act="${act}" role="img" aria-label="${esc(lab)}">${toSVG(d,0,0,TH_DARK)}</div>`;

@@ -31,14 +31,14 @@ const MOB=(()=>{
      * own＝自己打的文字，圖上沒有對應的座標：先放在建議的位置，由使用者用方向鍵移過去 */
     function plan(x){const c=x[K],s=T[c.type];if(!s)return null;const {L,W}=size(x),kx=W/s.W,ky=L/s.L,P={},S={},pt=o=>({x:o[1]*kx,y:o[2]*ky,z:o[3],how:o[4],...(o[4]==='none'?{off:true}:{})}),y={L,W,P,S,y0:(s.win?s.win[0]:0)*ky,y1:s.win?s.win[1]*ky:L,hs:1};
       d.seq(y,(f,A,good)=>{const sg=(good&&A.find(o=>good(pt(o))))||A[0],hit=A.find(o=>o[0]===c[f]),p=pt(hit||sg),mv=(c.pos&&c.pos[f])||[0,0];S[f]=sg[0];
-        P[f]={...p,x:p.x+mv[0],y:p.y+mv[1],at:c[f]||sg[0],ok:!!c[f],own:!!c[f]&&!hit};if(f==='host')y.hs=Math.sign(Math.round(P.host.x))||1},s,c,kx,(f,p)=>wire(byF[f],p,y,{i:0}).len);return y}
+        const na=RADIO.naOf(x,K+'.'+f);P[f]={...p,x:p.x+mv[0],y:p.y+mv[1],at:c[f]||sg[0],ok:!!c[f],own:!!c[f]&&!hit,/* 標了「沒有資料」「不必要」＝沒有要裝，圖上不畫、線也不算 */...(na?{na:RADIO.NAV[na],...(na==='ask'?{}:{off:true})}:{})};if(f==='host')y.hs=Math.sign(Math.round(P.host.x))||1},s,c,kx,(f,p)=>wire(byF[f],p,y,{i:0}).len);return y}
     /* 選單的順序：建議的放第一個 */
     function opts(x,f){const y=plan(x);if(!y)return [];const L=cand(x[K].type,f,y.hs).map(o=>o[0]);return [y.S[f],...L.filter(n=>n!==y.S[f])]}
     /* 線長＝圖上的路徑＋高低差，再多抓一成、加 0.3 m 接頭，進位到半公尺。只是估算，實際以現場拉過為準。n＝已經排了幾條（並排的線要錯開） */
     function wire(q,a,y,n){const r=d.route(q,a,y,n),pts=r.pts.filter((p,j,A)=>!j||Math.hypot(p[0]-A[j-1][0],p[1]-A[j-1][1])>1);
       const m=pts.slice(1).reduce((t,p,j)=>t+Math.hypot(p[0]-pts[j][0],p[1]-pts[j][1]),0)/1000+r.up;return {pts,len:Math.ceil((m*1.1+.3)*2)/2}}
-    function cables(x,y=plan(x)){if(!y)return [];const n={i:0};
-      return DEV.filter(q=>q.ln).map(q=>({f:q.f,n:q.ln,L:q.L,...wire(q,y.P[q.f],y,n),ok:y.P[q.f].ok&&y.P.host.ok}))}
+    function cables(x,y=plan(x)){if(!y||y.P.host.off)return [];const n={i:0};
+      return DEV.filter(q=>q.ln&&!y.P[q.f].off).map(q=>({f:q.f,n:q.ln,L:q.L,...wire(q,y.P[q.f],y,n),ok:y.P[q.f].ok&&y.P.host.ok}))}
     const lenOf=(x,f)=>(cables(x).find(c=>c.f===f)||{}).len;
     /* 要改的地方：f＝哪一項 */
     function warns(x){const y=plan(x);if(!y)return [];const P=y.P,o=[],put=(f,s)=>o.push({f,s}),g=dist(P.gps,P.ant),w=dist(P.wifi,P.ant),pl=lenOf(x,'panel');
@@ -49,19 +49,21 @@ const MOB=(()=>{
       for(const q of DEV)if(P[q.f].own&&!(x[K].pos&&x[K].pos[q.f]))put(q.f,`「${P[q.f].at}」是自己打的位置：到「${d.nm.pl}」用方向鍵移到實際的地方，線長才會準。`);
       return o}
     /* 選了這個位置就一定要講的（平面圖頁有完整說明）：會勘清單和架設報告都會印出來 */
-    const must=(x,f)=>{const y=plan(x),p=y&&y.P[f];return p&&!p.own&&MUST[p.how]||''};
+    const must=(x,f)=>{const y=plan(x),p=y&&y.P[f];return p&&!p.own&&!p.off&&MUST[p.how]||''};
     /* 選到一項時的說明：為什麼放這裡、要注意什麼 */
-    function tip(x,f){const y=plan(x);if(!y)return '';const p=y.P[f],o=d.lead(x,f,y,p);
+    function tip(x,f){const y=plan(x);if(!y||y.P[f].na&&y.P[f].off)return '';const p=y.P[f],o=d.lead(x,f,y,p);
       if(f==='ant'&&!p.own&&Math.sign(Math.round(p.x))===y.hs)o.push('和主機同一側，饋線最短。');
-      if(f==='gps'||f==='wifi')o.push(`離無線電天線約 ${m1(dist(p,y.P.ant))} m（要 1 m 以上）。`);
+      if((f==='gps'||f==='wifi')&&!y.P.ant.off)o.push(`離無線電天線約 ${m1(dist(p,y.P.ant))} m（要 1 m 以上）。`);
       const h=!p.own&&HOW[f]&&HOW[f][p.how];if(h)o.push(typeof h==='function'?h(x):h);return [...o,...d.tail(x,f,y,p)].join('')}
     const bom=x=>{const y=plan(x);return y?d.bom(x,y,cables(x,y)):[]};
     /* 沒有位置的欄位（電從哪裡拉…）的建議值；沒有建議就是空白 */
     const sug=(x,f)=>{const q=d.pick.find(q=>q.f===f);if(q)return x[K].type?q.v(x):'';return byF[f]&&!byF[f].fact?(plan(x)||{S:{}}).S[f]||'':''};
+    /* 還空著、也沒有標原因的 */
+    const bare=(x,f)=>!x[K][f]&&!RADIO.naOf(x,K+'.'+f),asks=x=>[...DEV,...d.pick].filter(q=>RADIO.naOf(x,K+'.'+q.f)==='ask').map(q=>q.n);
     /* 還沒選、可以照建議的項目：f＝欄位、v＝建議值 */
-    function left(x){if(!T[x[K].type])return [];const c=x[K],y=plan(x);return [...DEV.filter(q=>!q.fact&&!c[q.f]).map(q=>({f:q.f,n:q.n,v:y.S[q.f]})),...d.pick.filter(q=>!c[q.f]&&q.v(x)).map(q=>({f:q.f,n:q.n,v:q.v(x)}))]}
+    function left(x){if(!T[x[K].type])return [];const c=x[K],y=plan(x);return [...DEV.filter(q=>!q.fact&&bare(x,q.f)).map(q=>({f:q.f,n:q.n,v:y.S[q.f]})),...d.pick.filter(q=>bare(x,q.f)&&q.v(x)).map(q=>({f:q.f,n:q.n,v:q.v(x)}))]}
     /* 還沒選、而且要到現場看才知道的（沒有建議可以按） */
-    const facts=x=>{const c=x[K];return T[c.type]?[...DEV.filter(q=>q.fact&&!c[q.f]),...d.pick.filter(q=>!c[q.f]&&!q.v(x))].map(q=>({f:q.f,n:q.n})):[]};
+    const facts=x=>{const c=x[K];return T[c.type]?[...DEV.filter(q=>q.fact&&bare(x,q.f)),...d.pick.filter(q=>bare(x,q.f)&&!q.v(x))].map(q=>({f:q.f,n:q.n})):[]};
     /* 建議的項目一項都還沒選 */
     const fresh=x=>!DEV.some(q=>!q.fact&&x[K][q.f])&&!d.pick.some(q=>q.v(x)&&x[K][q.f]);
     /* 換車種（船型）：原本選的位置在新的裡面沒有、或變成不適合的（hot），就清掉重選（自己打的留著）；移動過的距離也歸零。回傳清掉哪幾項 */
@@ -72,13 +74,13 @@ const MOB=(()=>{
     function move(x,f,dx,dy){const y=plan(x);if(!y||!y.P[f]||y.P[f].off)return false;const p=y.P[f],c=x[K],q=c.pos[f]||[0,0],lim=(v,a,b)=>Math.min(b,Math.max(a,v)),ex=y.W/2+(d.over?d.over(y):150);
       const nx=lim(p.x+dx,Math.min(-ex,p.x),Math.max(ex,p.x)),ny=lim(p.y+dy,Math.min(y.y0,p.y),Math.max(y.y1,p.y));if(Math.abs(nx-p.x)+Math.abs(ny-p.y)<1)return false;
       if(!c[f])c[f]=y.S[f];c.pos={...c.pos,[f]:[Math.round(q[0]+nx-p.x),Math.round(q[1]+ny-p.y)]};return true}
-    const missing=x=>[x[K].type?'':d.nm.type,x[K][d.nm.idk]?'':d.nm.id,RADIO.unitLabel(x.unit)?'':'單位',x.sv.date?'':'日期',...left(x).map(q=>q.n),...facts(x).map(q=>q.n)].filter(Boolean);
+    const missing=x=>{const {lack,UNIT}=REPORT;return [x[K].type?'':d.nm.type,lack(x,x[K][d.nm.idk],[K+'.'+d.nm.idk],d.nm.id),lack(x,RADIO.unitLabel(x.unit),UNIT,'單位'),lack(x,x.sv.date,['sv.date'],'日期'),...left(x).map(q=>q.n),...facts(x).map(q=>q.n),...asks(x)].filter(Boolean)};
     /* 架設報告的內容（Word 與 PDF 共用）。還沒選的位置照建議印，註明尚未確認 */
-    function report(x,ph){const {t,NA,pairs,span}=REPORT,B=[],H=REPORT.heads(B),y=plan(x),c=x[K],R=d.rep,w=(l,v,wide)=>[l,t(v)||NA,wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[];
+    function report(x,ph){const {t,NA,nil,UNIT,pairs,span}=REPORT,B=[],H=REPORT.heads(B),y=plan(x),c=x[K],R=d.rep,w=(l,v,wide,...P)=>[l,t(v)||nil(x,...P),wide],opt=(l,v)=>t(v)?[[l,t(v)]]:[];
       const memo=()=>{if(t(x.sv.note)){H('備註');B.push({t:'p',s:t(x.sv.note)})}H('注意事項');B.push({t:'list',items:R.notes(x)})};
       B.push({t:'title',s:`${RADIO.nameOf(x)}\n無線電${d.kind.n}架設報告`});H('基本資料');
-      B.push({t:'kv',rows:pairs([...R.kv(x,y,w),w('設備型號',x.model),w('日期',x.sv.date),...opt('主機序號',x.sn),...opt('面板型號',x.head),...opt('安裝日期',x.installed)])});
-      if(y){const C=cables(x,y),at=f=>y.P[f].ok?y.P[f].at:byF[f].fact?NA:y.P[f].at+NOT,val=f=>t(c[f])||(sug(x,f)?sug(x,f)+NOT:NA),len=f=>{const l=C.find(q=>q.f===f);return `${l.n}約 ${m1(l.len)} m`};
+      B.push({t:'kv',rows:pairs([...R.kv(x,y,w,UNIT),w('設備型號',x.model),w('日期',x.sv.date,0,'sv.date'),...opt('主機序號',x.sn),...opt('面板型號',x.head),...opt('安裝日期',x.installed)])});
+      if(y){const C=cables(x,y),na=f=>RADIO.naText(x,K+'.'+f),/* pre＝接在位置前面的字；標了原因的改成「lab：原因」 */at=(f,pre='',lab='')=>na(f)?(lab&&lab+'：')+na(f):pre+(y.P[f].ok?y.P[f].at:byF[f].fact?NA:y.P[f].at+NOT),val=f=>t(c[f])||na(f)||(sug(x,f)?sug(x,f)+NOT:NA),len=f=>{const l=C.find(q=>q.f===f);return l?`${l.n}約 ${m1(l.len)} m`:''};
         H('架設位置');B.push({t:'table',head:['項次','項目','位置與作法','照片'],w:[8,20,58,14],al:'cllc',rows:d.steps.map((s,i)=>[String(i+1),s.n,[...R.row(x,s,{at,val,len}),must(x,s.dv)].filter(Boolean).join('\n'),span(ph.filter(q=>q.k===s.k).map(q=>q.n))||'—'])});
         memo();H(R.fig);B.push(...R.figs(x,y));
         H('材料（估算）');B.push({t:'table',head:['品名','規格','數量','說明'],w:[25,17,14,44],al:'llrl',rows:bom(x).map(b=>[b.name,b.spec||'—',`${m1(b.n)} ${b.unit}`,b.note||'—'])});
@@ -154,7 +156,7 @@ const mbPick=x=>{const {M,thumb,pickNote}=mbOf(x);return `<div class="panel pad 
   <div class="cpick">${Object.keys(M.T).map(t=>`<button data-act="mbType" data-v="${t}">${toSVG(thumb(t),0,0,TH_DARK)}<span>${esc(mbName(M,t))}</span></button>`).join('')}</div></div>`};
 function mbInfo(x){const U=mbOf(x),{M}=U,F=stForm(x),{T,Dt}=F,c=x[M.k];
   return `<div class="panel form">
-      <label class="fld full"><span>${M.nm.type}</span><select data-kd="type"><option value="">選${M.nm.type}…</option>${Object.keys(M.T).map(k=>`<option value="${k}" ${k===c.type?'selected':''}>${esc(mbName(M,k))}</option>`).join('')}</select></label>
+      <label class="fld full"><span>${M.nm.type}${F.na(M.k+'.type')}</span><select data-kd="type"><option value="">選${M.nm.type}…</option>${Object.keys(M.T).map(k=>`<option value="${k}" ${k===c.type?'selected':''}>${esc(mbName(M,k))}</option>`).join('')}</select></label>
       ${U.own(F,M.T[c.type])}
       ${F.unit}
       ${T('code','設備編號',`例：${RADIO.kindOf(x).pre}001`,'fld','enterkeyhint="done"')}${T('sn','主機序號')}
@@ -181,12 +183,12 @@ function mbPlan(x){const U=mbOf(x),{M}=U,C=M.cables(x),b=M.bom(x);
       <p class="note" style="margin:6px 0 0">線長照圖上的走法估算，已多抓一成。裁線前先在${M.nm.on}拉一次。</p></div>
     <div class="stack" style="margin:14px 0 30px"><button class="b primary" data-act="stReport">📄 匯出架設報告（Word／PDF）</button>
       <div class="two"><button class="b" data-act="mbPNG">存成圖片</button><button class="b" data-act="mbDXF">匯出 CAD</button></div></div>`}
-function mbTip(x){const U=mbOf(x),{M}=U,f=mbSel(x),p=M.plan(x).P[f],q=M.byF[f];return `<div><b>${esc(q.n)}</b>　${p.ok||!q.fact?esc(p.at):''}${p.ok?'':`　<span class="ktag">${q.fact?p.off?`還沒確認，圖上先當作「${esc(p.at)}」`:'還沒確認在哪裡，圖上先放在常見的地方':'建議，還沒確認'}</span>`}</div>${mbWarn(x)}<p class="note" style="margin:0">${esc(M.tip(x,f))}</p>${p.off?'':`<p class="note" style="margin:0">方向鍵按一下移 ${U.step(x)/10} 公分，按住會一直走。</p>`}`}
+function mbTip(x){const U=mbOf(x),{M}=U,f=mbSel(x),p=M.plan(x).P[f],q=M.byF[f],no=p.na&&p.off;return `<div><b>${esc(q.n)}</b>　${no?'':p.ok||!q.fact?esc(p.at):''}${p.ok?'':`　<span class="ktag">${no?p.na+'，圖上不畫':p.na?p.na+'，要再問':q.fact?p.off?`還沒確認，圖上先當作「${esc(p.at)}」`:'還沒確認在哪裡，圖上先放在常見的地方':'建議，還沒確認'}</span>`}</div>${mbWarn(x)}<p class="note" style="margin:0">${esc(M.tip(x,f))}</p>${p.off?'':`<p class="note" style="margin:0">方向鍵按一下移 ${U.step(x)/10} 公分，按住會一直走。</p>`}`}
 /* 底下固定一排：選哪個設備、放哪裡、方向鍵。不用在圖上拖。要上船看的，寫出圖上現在放在哪裡，按「確認」才知道確認了什麼 */
 function mbDock(x,t){const {M}=mbOf(x),c=x[M.k];if(t!=='plan'||!c.type)return '';const f=mbSel(x),p=M.plan(x).P[f],mv=c.pos[f],L=M.opts(x,f),own=p.own?[[p.at,p.at]]:[],GP=f==='gps'?M.io.map(g=>({g,o:L.filter(o=>M.inOut(c.type,o)===g).map(o=>[o,o])})):L.map(o=>[o,o]);
   const op=A=>A.map(d=>[d.f,mbShort(M,d.f)]),old=M.DEV.filter(d=>d.old),dv=old.length?[{g:'無線電設備',o:op(M.DEV.filter(d=>!d.old))},{g:M.nm.on+'原有的',o:op(old)}]:op(M.DEV);
-  return `<div class="dock"><div class="kd"><div class="kd-s">${kSel('f','選設備',dv,f)}${kSel('at','放在哪裡',[...(p.ok?[]:[['',M.byF[f].fact?(p.off?'':'在')+p.at+'？':'建議：'+p.at]]),...own,...GP,['__own','✏️ 自己打…']],p.ok?p.at:'')}</div>
-    <div class="kd-n">${kArrows()}<button type="button" class="t" data-act="${p.ok?'mbHome':'mbOK'}" ${p.ok&&!mv?'disabled':''}>${p.ok?'放回原位':'✓ 確認'}</button></div></div></div>`}
+  return `<div class="dock"><div class="kd"><div class="kd-s">${kSel('f','選設備',dv,f)}${kSel('at','放在哪裡',[...(p.ok?[]:[['',p.na||(M.byF[f].fact?(p.off?'':'在')+p.at+'？':'建議：'+p.at)]]),...own,...GP,['__own','✏️ 自己打…']],p.ok?p.at:'')}</div>
+    <div class="kd-n">${kArrows()}<button type="button" class="t" data-act="${p.ok?'mbHome':'mbOK'}" ${p.ok?mv?'':'disabled':p.na&&p.off?'disabled':''}>${p.ok?'放回原位':'✓ 確認'}</button></div></div></div>`}
 /* 換了內容之後只換看得到的那幾塊；方向鍵按住的時候只換圖，按鈕不能動 */
 const mbDraw=x=>{const c=$('#mbcan'),m=$('#mbmore');if(c)c.innerHTML=mbCan(x);if(m)m.innerHTML=mbOf(x).draw(x)};
 function mbSet(x){if(stTabOf(x)==='plan')return kRedraw(x);
@@ -204,7 +206,7 @@ function addMob(M,U){const K=M.k,dv=q=>q.dv;MB[K]={M,...U};for(const d of M.DEV)
     peers:x=>stOf(K).filter(q=>q[K].type===x[K].type),
     grp:(x,q,o)=>q.p===K+'.gps'?M.inOut(x[K].type,o):'',hint:(x,q)=>M.sug(x,q.p.slice(K.length+1)),
     note(x,q){const f=dv(q),y=M.plan(x),l=M.lenOf(x,f);if(!y)return '';const u=M.must(x,f);
-      return `${l?`<p class="note" style="margin:0">${esc(M.byF[f].ln)}約 <b>${M.m1(l)} m</b>${f==='gps'||f==='wifi'?`・離無線電天線 ${M.m1(M.dist(y.P[f],y.P.ant))} m`:f==='panel'?'（最長 5 m）':f==='bat'?'（紅、黑各一條）':''}${u?`<br>${esc(u)}`:''}</p>`:''}${U.note?U.note(x,q,y):''}${mbWarn(x,q.w||[f])}`},
+      return `${l?`<p class="note" style="margin:0">${esc(M.byF[f].ln)}約 <b>${M.m1(l)} m</b>${f==='gps'||f==='wifi'?`${y.P.ant.off?'':`・離無線電天線 ${M.m1(M.dist(y.P[f],y.P.ant))} m`}`:f==='panel'?'（最長 5 m）':f==='bat'?'（紅、黑各一條）':''}${u?`<br>${esc(u)}`:''}</p>`:''}${U.note?U.note(x,q,y):''}${mbWarn(x,q.w||[f])}`},
     /* 主機換位置，天線、線長的建議都會跟著變，所以整張清單一起換；換了位置就從那個位置重新移 */
     picked(x,k){delete x[K].pos[k.slice(K.length+1)];rTouch(x);mbSet(x);return true},
     nud:{step(dx,dy){const x=curSt(),f=mbSel(x),s=U.step(x);if(!M.move(x,f,dx*s,dy*s)){const p=M.plan(x).P[f];toast(!p.off?'已經到邊了':p.ok?`選了「${p.at}」，不用移`:`先選${M.byF[f].n}在哪裡`);return false}rTouch(x);return true},live(){mbDraw(curSt())},end(){mbSet(curSt())}},

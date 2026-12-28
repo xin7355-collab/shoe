@@ -106,7 +106,7 @@ const BOAT=(()=>{
     if(a<FAR.ant)put('ant',`天線離雷達只有 ${f1(a)} m，要 ${FAR.ant} m 以上，最好裝得比雷達高。${yet(P.radar,'雷達')}`);
     if(g<FAR.gps)put('gps',`GPS 離雷達只有 ${f1(g)} m，要 1 m 以上。${yet(P.radar,'雷達')}`);
     if(inBeam(P.gps,P.radar))put('gps',`GPS 和雷達差不多高，會被雷達波束掃到：裝高一點或低一點。${yet(P.radar,'雷達')}`);
-    if(P.gps.how==='dash'&&metal(x))put('gps',`${hullOf(x)}的艙頂會擋住 GPS 訊號，要裝到外面。`);
+    if(P.gps.how==='dash'&&!P.gps.off&&metal(x))put('gps',`${hullOf(x)}的艙頂會擋住 GPS 訊號，要裝到外面。`);
     for(const [f,n] of [['host','主機'],['panel','控制面板（喇叭有磁鐵）']]){const d=dist(P[f],P.comp);if(d<FAR.comp)put(f,`${n}離磁羅經只有 ${f1(d)} m，要 1 m 以上。空間真的不夠，裝好後要開機、發射各看一次，羅經的指針不可以偏。${yet(P.comp,'磁羅經')}`)}
     if(fl>30)put('ant',`饋線約 ${m1(fl)} m，超過 30 米：改用 1/2 饋線。`)}
   /* 每一種裝法要注意的事；內容跟船有關的寫成函式 */
@@ -128,7 +128,7 @@ const BOAT=(()=>{
   function lead(x,f,y,p){const o=[],P=y.P,d=(b,m)=>P[b].off?'':`離${b==='radar'?'雷達':'磁羅經'}約 ${m1(dist(p,P[b]))} m（要 ${m} m 以上）。`;if(M.byF[f].fact&&!p.ok)o.push('上船看過再選。');
     if(f==='host'||f==='panel')o.push(d('comp',FAR.comp));if(f==='ant')o.push(d('radar',FAR.ant));if(f==='gps')o.push(d('radar',FAR.gps));return o.filter(Boolean)}
   /* 材料：長度已含一成餘裕 */
-  function bom(x,y,C){const P=y.P,c=x.boat,A=P.ant.how,fe=c.feed||FEED[0],R=[{name:'無線電天線',spec:metal(x)&&A!=='arch'?'船用型':'船用、免接地板型',n:1,unit:'支',note:'頻率照核定的，買之前先確認'},{name:'天線座',spec:'不鏽鋼',n:1,unit:'組',note:P.ant.at}];
+  function bom(x,y,C){const P=y.P,c=x.boat,A=P.ant.how,fe=c.feed||FEED[0],R=P.ant.off?[]:[{name:'無線電天線',spec:metal(x)&&A!=='arch'?'船用型':'船用、免接地板型',n:1,unit:'支',note:'頻率照核定的，買之前先確認'},{name:'天線座',spec:'不鏽鋼',n:1,unit:'組',note:P.ant.at}];
     for(const q of C)R.push({name:q.n,spec:q.f==='bat'?'紅、黑各一條':q.f==='ant'?q.len>30?'1/2':'400':'',n:q.len,unit:'m',note:q.f==='bat'?'每一條的長度；用鍍錫的船用電線，線徑照原廠手冊':q.f==='panel'?'最長 5 m':q.f==='ant'?'30 米內用 400、超過用 1/2':''});
     if(conv(x))R.push({name:'降壓器',spec:`${c.volt} 轉 13.8 V`,n:1,unit:'臺',note:'輸出電流要比發射時用的大（50 W 機型約 13 A，100 W 機型查原廠規格）；裝在主機旁邊通風的地方'});
     R.push({name:'保險絲座（防水）',spec:'',n:1,unit:'組',note:P.bat.how==='batt'?'裝在電瓶正極 18 公分內':'配電盤沒有專用開關時才需要，裝在配電盤旁邊'});
@@ -137,8 +137,8 @@ const BOAT=(()=>{
     if(metal(x)&&/分開/.test(c.gnd))R.push({name:'絕緣墊、絕緣套筒',spec:'',n:1,unit:'組',note:'主機支架和天線座用；要不要裝先問輪機人員'});
     return [...R,{name:'自黏防水膠帶',spec:'',n:1,unit:'捲',note:'室外的接頭都要包，外面再包一層耐曬膠帶'}]}
   const rep={fig:'船圖',
-    kv:(x,y,w)=>[w('船名或編號',x.boat.no),w('設備編號',x.code),w('單位',RADIO.unitLabel(x.unit),1),w('船型',y?T[x.boat.type].n:''),w('船體材質',x.boat.hull||(y?hullOf(x)+'（照船型估的）':'')),w('停靠港',x.boat.port)],
-    row(x,s,{at,val,len}){const k=s.k,c=x.boat;return k==='bfeed'?[val('feed')]:k==='bgnd'?[val('gnd'),gndTip(x)]:k==='bold'?['雷達：'+at('radar'),'磁羅經：'+at('comp')]:k==='bpwr'?['船上電壓：'+(c.volt||REPORT.NA),'接在'+at('bat'),val('pwr'),len('bat'),conv(x)?volTip(x):'']:[at(s.dv),s.dv==='host'?'':len(s.dv)]},
+    kv:(x,y,w,U)=>[w('船名或編號',x.boat.no,0,'boat.no'),w('設備編號',x.code),w('單位',RADIO.unitLabel(x.unit),1,...U),w('船型',y?T[x.boat.type].n:'',0,'boat.type'),w('船體材質',x.boat.hull||(y?hullOf(x)+'（照船型估的）':'')),w('停靠港',x.boat.port,0,'boat.port')],
+    row(x,s,{at,val,len}){const k=s.k,c=x.boat;return k==='bfeed'?[val('feed')]:k==='bgnd'?[val('gnd'),gndTip(x)]:k==='bold'?['雷達：'+at('radar'),'磁羅經：'+at('comp')]:k==='bpwr'?['船上電壓：'+(c.volt||REPORT.nil(x,'boat.volt')),at('bat','接在','接在哪裡'),val('pwr'),len('bat'),conv(x)?volTip(x):'']:[at(s.dv),s.dv==='host'?'':len(s.dv)]},
     notes:x=>['主機只能接 12 V 系統（13.8 V、負極接地）。船上是 24 V 的要加降壓器，不可以只接其中一顆電瓶。','船上的電力要改接時，先由輪機人員或合格電匠／電機技師確認；保險絲裝在電瓶或配電盤旁邊、愈近愈好。','艙頂、甲板開的孔都要做防水；線進艙前留一段往下彎，水才不會順著線流進去。','天線離雷達 1.2 m 以上，天線之間保持 1 m 以上；發射時人不要靠近天線。',
       '裝好後要測：通話、GPS 定位、WiFi 連線；引擎、雷達都開著的時候有沒有雜音；發射時磁羅經、儀表、自動舵有沒有跟著動。'],
     figs:(x,y)=>[{t:'plan',alt:'船圖（俯視）',h:12,loose:1},{t:'plan',k:'side',alt:'船圖（側面）',h:7},{t:'p',s:`${T[x.boat.type].n}，船長 ${y.L} mm、船寬 ${y.W} mm${x.boat.L&&x.boat.W?'':'（沒填的用一般船型的參考尺寸）'}。船頭朝上${T[x.boat.type].win?'，只畫駕駛艙附近':''}。這是一般船型的示意圖，不是船廠的圖面，實際位置以船上看到的為準。`,small:1}]};
@@ -149,9 +149,9 @@ const BOAT=(()=>{
   const M=MOB.make({k:'boat',nm:{type:'船型',idk:'no',id:'船名或編號',on:'船上',pl:'船圖'},T,DEV,HOW,MUST,io:['艙內','艙外'],out:new Set(['roof','mast','arch','rail','open']),list,seq,route,rules,steps,bom,rep,far:20000,over:()=>300,
     pick:[{f:'volt',n:'船上電壓',v:()=>''},{f:'pwr',n:'電怎麼接',v:x=>(M.plan(x).P.bat.how==='batt'?PWR[1]:PWR[0])},{f:'feed',n:'饋線進艙',v:()=>FEED[0]},{f:'gnd',n:'接地系統',v:x=>metal(x)?'':GND[0]}],
     lead,tail:(x,f)=>f==='bat'?[volTip(x),gndTip(x)].filter(Boolean):[],
-    kind:{n:'船臺',pre:'APX6500-B',F:{no:['s',30],port:['s',30],hull:['s',20],L:['n',2000,150000],W:['n',800,25000]},words:x=>[x.boat.no,x.boat.port,x.boat.type?T[x.boat.type].n:''],
+    /* was＝從固定臺移過來的（post：船名本來寫在安檢所那一格）。畫面上不顯示，移回去時才知道怎麼放 */kind:{n:'船臺',pre:'APX6500-B',F:{no:['s',30],port:['s',30],hull:['s',20],L:['n',2000,150000],W:['n',800,25000],was:['s',10]},words:x=>[x.boat.no,x.boat.port,x.boat.type?T[x.boat.type].n:''],
       /* 複製到下一艘：同型船的裝法通常一樣，位置、電壓都留著；船名是那一艘自己的 */
-      renew(x){x.boat.no=''}}});
+      renew(x){x.boat.no=x.boat.was=''}}});
   return Object.assign(M,{shape,profile,cut,HULL,VOLT,PWR,FEED,GND,BEAM,FAR,hullOf,metal,volts,conv,volTip,gndTip,inBeam});
 })();
 /*@@PURE-END*/

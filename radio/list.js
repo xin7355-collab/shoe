@@ -76,7 +76,7 @@ function outMark(){for(const el of app.querySelectorAll('.our')){const y=view.oi
  * 記住這次選的，下一次先帶出來（App 重開就回到預設） */
 const OUTO={w:'sv',f:'docx',one:'1',ph:'1'};
 function outAsk(X){return new Promise(res=>{const o=OUTO,ph=X.reduce((a,x)=>a+outPh(x),0),S=ISS.sum(X,pbList),pn=S.open.length+S.ok.length,left=X.filter(x=>{const g=RADIO.progress(x);return g.n<g.all}).length,sel=(k,lab,L)=>`<label class="fld"><span>${lab}</span><select data-oo="${k}">${kOpt(L,o[k])}</select></label>`;if(!pn)o.w='sv';
-  const m=modal(`<p><b>匯出 ${X.length} 處的報告</b></p><div class="stack">${sel('w','內容',[['sv','每一處的報告'],...(pn?[['pb',`問題彙整（${S.open.length} 件待處理）`]]:[])])}${sel('f','檔案',[['docx','Word（可以再修改）'],['pdf','PDF（適合傳送、列印）']])}
+  const m=modal(`<p><b>匯出 ${X.length} 處的報告</b></p><div class="stack">${sel('w','內容',[['sv','每一處的報告'],...(pn?[['pb',`問題彙整（${S.n} 件待處理）`]]:[])])}${sel('f','檔案',[['docx','Word（可以再修改）'],['pdf','PDF（適合傳送、列印）']])}
       ${X.length>1?sel('one','幾個檔案',[['1','合成一個檔案，第一頁是目錄'],['0','每一處各一個檔案']]):''}${ph?sel('ph','照片',[['1',`放進去（${ph} 張）`],['0','不放照片，檔案比較小']]):''}<p class="note" style="margin:0" id="outn"></p></div>
     <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">開始匯出</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r==='1'?{...o}:null)});
   const note=()=>{const sv=o.w==='sv',one=X.length>1&&o.one==='1',V=sv&&one?LST.split(X,outMB(o)):[],k=sv&&X.length>1&&!one?X.length:V.length;m.querySelector('[data-oo="one"]')?.closest('.fld').toggleAttribute('hidden',!sv);
