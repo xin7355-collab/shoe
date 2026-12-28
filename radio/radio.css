@@ -19,7 +19,7 @@
 .kd{display:grid;gap:8px}
 /* 第一格最少要放得下三個字（磁羅經），小手機才不會變成「磁…」 */
 .kd-s{display:grid;grid-template-columns:minmax(96px,2fr) 5fr;gap:8px}
-.dock .kd-s select{min-height:46px;font-size:16px;font-weight:600;text-align:left;text-align-last:left;border:1px solid var(--line);background-color:var(--bg);color:var(--ink);padding-right:26px;text-overflow:ellipsis}
+.dock .kd-s select{min-height:46px;font-size:16px;font-weight:600;text-align:left;text-align-last:left;border:1px solid var(--line);background-color:var(--bg);color:var(--ink);padding-right:26px}
 .kd-n{display:grid;grid-template-columns:repeat(4,1fr) 1.5fr;gap:8px}
 .kd-n button{appearance:none;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:22px;font-weight:700;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .kd-n button.t{font-size:15px;padding:0;background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -72,10 +72,22 @@
 .tdc .ksb{display:flex;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line)}.tdc .ksb select{flex:999 1 auto;width:auto;min-width:0;max-width:100%}.tdc .ksb .b{flex:1 0 auto}
 /* 底部那一排不換行（高度固定，畫面才不會跳），改成什麼寫在上面 */
 #ksn{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35;overflow-wrap:anywhere}
-.dock .ksb select{min-height:50px;font-size:16px;text-align:left;text-align-last:left;border:1px solid var(--line);background-color:var(--bg);color:var(--ink);padding-right:30px;text-overflow:ellipsis}
-.tds+.tds{border-top:1px solid var(--line)}.tds .pbr{border-top:0}.tds .form{background:var(--chip);padding:4px 14px 14px}
+.dock .ksb select{min-height:50px;font-size:16px;text-align:left;text-align-last:left;border:1px solid var(--line);background-color:var(--bg);color:var(--ink);padding-right:30px}
 /* 修改一種問題：一處一段 */
 .tdy{padding:0 12px 12px;border-top:1px solid var(--line)}.tdy:first-child{border-top:0}.tdy>textarea:first-child{margin-top:12px}.tdy .pbh{padding:10px 2px 8px;flex-wrap:wrap}.tdy .pbh>small{flex:1;min-width:0;color:var(--dim);font-size:14px;line-height:1.4}.tdy .pbh>b+small{flex:1 1 100%;order:3}.tdy textarea{min-height:52px;max-height:50vh;field-sizing:content;margin-bottom:8px}.tdy select{min-height:46px}
 .tdw{border-top:1px solid var(--line)}.tdw:first-child{border-top:0}
 /* 種類窄、欄位寬 */
-.soh.tdh{display:flex;align-items:center}.tdh .chip{flex:none}.tdh select{flex:1;min-width:0;text-overflow:ellipsis}.tdh select[data-td="kind"]{flex:0 0 auto;width:auto;max-width:38%}
+.soh.tdh{display:flex;align-items:center}.tdh .chip{flex:none}.tdh select{flex:1;min-width:0}.tdh select.knd{flex:0 0 auto;width:auto;max-width:38%}
+/* 依項目看：選哪一項的那一排跟著捲，隨時可以換。上面的標題列高 68 */
+.lkt{position:sticky;top:calc(env(safe-area-inset-top,0px) + 68px);z-index:9;background:var(--bg);margin:0 -14px 4px;padding:8px 14px}.lkt select{font-weight:600}
+/* 一個地點一張卡：地點、單位；寫了什麼；照片 */
+.lkc{margin-bottom:12px;padding:10px 14px 14px;display:grid;gap:10px}.lkb{display:grid;gap:8px;align-content:start;min-width:0}
+/* 只有一格的：文字佔兩格、第一張照片在右邊，其他的排下面 */
+.lkc.one{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}.one .lkb{grid-column:span 2}.one .lkp{display:contents}
+.lkh{appearance:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left;font-weight:700;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.lkh small{display:block;color:var(--muted);font-size:14px;font-weight:500}.lkh i{font-style:normal;color:var(--muted)}
+/* 看不見的選單蓋在文字上面 */
+.lkn .chip{position:relative;display:block;cursor:pointer}.lkn .chip select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
+.lkf{min-height:0;padding-block:8px;border:0;background:var(--chip);line-height:1.45}
+.lkf small{display:block;color:var(--muted);font-size:13px;font-weight:600}.lkn .chip:focus-within{outline:3px solid var(--dim);outline-offset:1px}
+.lkn,.lkm{margin:0}

@@ -243,26 +243,26 @@ const ISS=(()=>{
   return {CAT,BY,LV,ST,ASK,LEN,money,nameIn,isCode,tkey,root,nameOf,unite,split,under,many,told,auto,clean,list,edit,make,merge,typed,count,same,sum,wires,wireText,asks,ways,yuan,roc,when,pics,album,lead,report,talk,talkText}})();
 /*@@PURE-END*/
 /* ================= 畫面 =================
- * m＝記下來的（設備 id → Map(代號 → 那一筆)）；pend＝還沒寫進手機的 key，和設備一起在 rFlush 寫（同一個交易）；
+ * m＝記下來的（設備 id → Map(代號 → 那一筆)）；改了用 later 排進去，和設備一起存（同一個交易）；
  * seg／kind／unit＝彙整頁停在哪一頁、只看哪些；from＝從哪裡點進去改的，返回時回到同一個位置；box＝會勘頁那一塊現在的內容 */
-const PB={m:new Map(),pend:new Set(),err:false,seg:'q',kind:'',unit:'',from:null,box:''};
+const PB={m:new Map(),err:false,seg:'q',kind:'',unit:'',from:null,box:''};
 const PBERR='讀不到之前記下來的問題，請關閉 App 再重新打開。';
 const pbKey=(sid,id)=>RADIO.K.iss+sid+':'+id,pbCut=k=>{const s=String(k).slice(RADIO.K.iss.length),i=s.indexOf(':');return [s.slice(0,i),s.slice(i+1)]};
 const pbGet=(sid,id)=>PB.m.has(sid)?PB.m.get(sid).get(id):undefined,pbRecs=x=>PB.m.has(x.id)?[...PB.m.get(x.id).values()]:[],pbList=x=>ISS.list(x,pbRecs(x),radio.cfg.pg);
 function pbHold(r){if(!PB.m.has(r.sid))PB.m.set(r.sid,new Map());PB.m.get(r.sid).set(r.id,r)}
-function pbPut(r){pbHold(r);PB.pend.add(pbKey(r.sid,r.id));rTouch(null)}
+function pbPut(r){pbHold(r);later(pbKey(r.sid,r.id))}
 /* 讀不到之前記的，就不可以改：一存就會把它們蓋掉 */
 const pbOk=()=>!PB.err||(toast(PBERR),false);
 /* 所有看得到的設備（藏起來的種類不算），照首頁的順序 */
 const pbOrd=k=>RADIO.group(stOf(k)).flatMap(g=>g.list),pbAll=()=>kindsOn().flatMap(pbOrd),pbNm=x=>RADIO.names(pbAll()).get(x.id)||RADIO.nameOf(x),pbOpenN=x=>ISS.many(pbList(x).filter(q=>!q.off&&q.st!=='ok'));
 Object.assign(RX,{
   async load(){const L=await store.list(RADIO.K.iss);if(!L){PB.err=true;return}for(const [k,v] of L){const r=ISS.clean(v,...pbCut(k));if(r)pbHold(r)}},
-  out(){const K=[...PB.pend],puts=[],dels=[];PB.pend.clear();for(const k of K){const r=pbGet(...pbCut(k));if(r)puts.push([k,r]);else dels.push(k)}return {puts,dels,undo(){for(const k of K)PB.pend.add(k)}}},
+  val:k=>pbGet(...pbCut(k))||null,
   pack(st){if(PB.err)throw new Error(PBERR);return {issues:st.flatMap(pbRecs)}},
   unpack(o,list){const ids=new Set(list.map(x=>x.id)),inc=(Array.isArray(o.issues)?o.issues:[]).slice(0,20000).map(q=>q&&ISS.clean(q,String(q.sid),String(q.id))).filter(Boolean);if(PB.err&&inc.length)throw new Error(PBERR);
     const L=ISS.merge(pbGet,inc,id=>ids.has(id));return {puts:L.map(r=>[pbKey(r.sid,r.id),r]),done(){for(const r of L)pbHold(r);return L.length?`、問題紀錄 ${L.length} 筆`:''}}},
-  drop(id){const K=[...PB.pend].filter(k=>pbCut(k)[0]===id);for(const k of K)PB.pend.delete(k);return {keys:[...new Set([...K,...pbRecs({id}).map(r=>pbKey(id,r.id))])],done(){PB.m.delete(id)},undo(){for(const k of K)PB.pend.add(k)}}},
-  home(){const X=pbAll(),n=X.reduce((a,x)=>a+pbOpenN(x),0);return X.length?`<button class="b" data-act="pbGo">🗂 問題彙整${n?`（${n}）`:''}</button>`:''},
+  drop(id){PB.m.delete(id)},
+  home(){const X=pbAll(),n=X.reduce((a,x)=>a+pbOpenN(x),0);return X.length?[`<button class="b" data-act="pbGo">🗂 問題彙整${n?`（${n}）`:''}</button>`]:[]},
   brief(x){const n=pbOpenN(x);return n?`・問題 ${n}`:''},
   survey:x=>`<div class="panel" id="pbsv">${PB.box=pbBox(x)}</div>`,
   /* 內容一樣就不要換掉：剛打完字接著點這裡的按鈕，換掉的話那一下會落空 */
@@ -297,9 +297,9 @@ function pbPlaces(S,V){let h='';return S.X.map(x=>{const L=S.open.filter(q=>q.x=
       ${note?`<p class="note pbn">會勘備註：${esc(note)}</p>`:''}<div class="pbf">${pbPlus(x)}<button class="chip" data-act="pbSv" data-s="${x.id}">看會勘 ›</button></div></div>`}).join('')}
 const pbDock=()=>`<div class="dock"><div><div class="two">${PB.seg==='t'?'<button class="b" data-act="pbCopy">複製講稿</button>':'<button class="b" data-act="pbAdd" data-s="">＋ 記一個問題</button>'}<button class="b primary" data-act="pbOut">📄 匯出報告</button></div></div></div>`;
 /* 看著講稿唸的時候螢幕不要暗掉 */
-PG.pb={dock:pbDock,wake:()=>PB.seg==='t',show(){const V=pbScope(),{S,K,U}=V;if(!K.length)return go('list');wakeView();
+PG.pb={n:'問題彙整',dock:pbDock,wake:()=>PB.seg==='t',st(v){if(!v)return {seg:PB.seg,kind:PB.kind,unit:PB.unit};if(['q','p','t'].includes(v.seg))PB.seg=v.seg;for(const k of ['kind','unit'])if(typeof v[k]==='string')PB[k]=v[k]},show(){const V=pbScope(),{S,K,U}=V;if(!K.length)return go('list');wakeView();
   const pick=(k,lab,all,L)=>L.length>1?`<select data-pbs="${k}" aria-label="${lab}">${kOpt([['',all],...L],PB[k])}</select>`:'',sc=[pick('kind','只看哪一種設備','全部種類',K.map(k=>[k,RADIO.KIND[k].n])),pick('unit','只看哪個單位','全部單位',U.map(u=>[u,u]))].filter(Boolean);
-  app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.KIND[homeKind()].n}</button><div class="title">問題彙整</div>`)
+  app.innerHTML=bar(`${backBtn()}<div class="title">問題彙整</div>`)
   +`<main>${PB.err?`<p class="warn">⚠ ${PBERR}</p>`:''}${sc.length?`<div class="${sc.length>1?'two':'stack'}" style="margin-bottom:10px">${sc.join('')}</div>`:''}
     <div class="tabs" role="tablist">${[['q','照問題'],['p','照地點'],['t','講稿']].map(([v,t])=>`<button role="tab" aria-selected="${PB.seg===v}" class="${PB.seg===v?'on':''}" data-act="pbSeg" data-v="${v}">${t}</button>`).join('')}</div>
     ${PB.seg==='t'?`<div class="panel pad pbt">${ISS.talk(S).map(p=>`<p><b>${esc(p.b)}</b>${esc(p.s)}</p>`).join('')}</div><p class="note">照現在的內容自動寫的。想改字，先按「複製講稿」，貼到備忘錄再改。</p>`
@@ -313,14 +313,12 @@ function pbReCard(el){const {S}=pbScope(),g=S.groups.find(g=>g.key===el.dataset.
 /* ---------- 改一個問題 ---------- */
 const pbNow=()=>{const x=view.name==='pbe'&&radio.st.find(q=>q.id===view.pid),q=x&&pbList(x).find(q=>q.id===view.iid);return q?{x,q}:null};
 /* 別的地點同樣的問題（待處理的）。從彙整頁點進來的，只算那時候看得到的地點 */
-const pbSame=(x,q)=>(PB.from&&PB.from.name!=='station'?pbScope().S.X:pbAll()).filter(y=>y!==x).flatMap(y=>pbList(y).filter(r=>r.key===q.key&&!r.off&&r.st!=='ok').map(r=>({x:y,q:r})));
+const pbSame=(x,q)=>((NAV[NAV.length-1]||{name:'station'}).name!=='station'?pbScope().S.X:pbAll()).filter(y=>y!==x).flatMap(y=>pbList(y).filter(r=>r.key===q.key&&!r.off&&r.st!=='ok').map(r=>({x:y,q:r})));
 function pbSet(ch){const c=pbNow();if(c)pbPut(ISS.edit(c.x,c.q,ch,rNow()))}
-function pbOpen(sid,id){if(view.name!=='pbe')PB.from={name:view.name,pid:view.pid,y:scrollY};go('pbe',sid,id)}
-function pbBack(){const f=PB.from;PB.from=null;if(f&&f.name==='station'&&radio.st.some(x=>x.id===f.pid))go('station',f.pid);else if(f&&f.name==='pbf')go('pbf',f.pid);else go('pb');if(f)scrollTo(0,f.y)}
-PG.pbe={dock:camDock,show(){const c=pbNow();if(!c)return pbBack();const {x,q}=c,sp=svProjOf(x),all=sp?phOrder(sp):[],on=ISS.pics(q,all),same=q.off?[]:pbSame(x,q),st=RADIO.stepBy[q.k];
+PG.pbe={n:'問題',dock:camDock,show(){const c=pbNow();if(!c)return back();const {x,q}=c,sp=svProjOf(x),all=sp?phOrder(sp):[],on=ISS.pics(q,all),same=q.off?[]:pbSame(x,q),st=RADIO.stepBy[q.k];
   const sel=(f,L,lab,full)=>`<label class="fld${full?' full':''}"><span>${lab}</span><select data-pbf="${f}">${kOpt(L,q[f])}</select></label>`,txt=(f,lab,ph)=>`<label class="fld full"><span>${lab}</span><textarea data-pbf="${f}" maxlength="${ISS.LEN[f]}" placeholder="${ph}">${esc(q[f])}</textarea></label>`;
   const th=o=>{const y=on.includes(o.id);return `<button class="ph${y?' sel':''}" data-act="pbPh" data-id="${o.id}" aria-pressed="${y}" aria-label="照片 ${o.n}"><img data-pid="${o.id}" alt=""><i class="phn">${o.n}</i></button>`},A=all.filter(o=>q.k&&o.k===q.k||on.includes(o.id)),R=all.filter(o=>!A.includes(o));
-  app.innerHTML=bar(`<button class="back" data-act="pbBack">‹ ${{station:stUI[x.kind].sv,pbf:'修改問題'}[PB.from&&PB.from.name]||'問題彙整'}</button><div class="title">${esc(pbNm(x))}</div>`)
+  app.innerHTML=bar(`${backBtn()}<div class="title">${esc(pbNm(x))}</div>`)
   +`<main>${q.off?'<div class="panel pad stack" style="margin-bottom:10px"><b>這個問題沒有列入彙整</b><button class="b primary" data-act="pbOff" data-v="0">放回彙整</button></div>':''}${q.gone?'<p class="warn">會勘改過了，現在看不出這個問題。還要報告就留著，不用就按最下面的「刪除」。</p>':''}
     <div class="panel form"><div class="full pbq"><small>${[x.code,st&&st.s,q.auto?'從會勘帶進來的':q.man?'自己加的':''].filter(Boolean).map(esc).join('・')}</small>${ISS.isCode(q.id)?`<b>${esc(q.t)}</b>`:`<input data-pbf="t" value="${esc(q.t0)}" maxlength="${ISS.LEN.t}" aria-label="問題" autocomplete="off">`}${q.t===q.t0?'':`<small>${ISS.isCode(q.id)?`原本的名稱：${esc(q.t0)}`:`彙整時算在「${esc(q.t)}」`}</small>`}</div>
       ${txt('d','現場狀況','例：箱蓋鏽穿，打不開')}${txt('do','建議作法','例：更換接地箱')}
@@ -351,7 +349,7 @@ function pbAdd(x0){if(!pbOk())return;let x=x0||null,v='',own=[];const more=new S
       const c=e.target.closest('[data-y]');if(c){const on=!more.delete(c.dataset.y);if(on)more.add(c.dataset.y);c.classList.toggle('on',on);c.setAttribute('aria-pressed',on);return}
       const b=e.target.closest('[data-r]');if(!b)return;if(b.dataset.r==='0')return mm.remove();
       const t=own[+v.slice(2)],o=v==='__own'?{t:$t.value.trim()}:v.startsWith('t:')?t:null;if(!x)return toast('先選是哪一個地點');if(!v)return toast('先選是什麼問題');if(o&&!o.t){$t.focus();return toast('請寫是什麼問題')}
-      const L=[x,...pbOrd(x.kind).filter(y=>more.has(y.id))],ids=L.map(y=>pbNew(y,o?'':v,o||{}));mm.remove();if(L.length===1)return pbOpen(x.id,ids[0]);soRender();toast(`已加到 ${L.length} 個地點`)});
+      const L=[x,...pbOrd(x.kind).filter(y=>more.has(y.id))],ids=L.map(y=>pbNew(y,o?'':v,o||{}));mm.remove();if(L.length===1)return go('pbe',x.id,ids[0]);soRender();toast(`已加到 ${L.length} 個地點`)});
   m.classList.add('top');const [$q,$t,$m]=['q','t','more'].map(k=>m.querySelector(`[data-pa="${k}"]`));
   /* 別的地點也有：同一種設備才列；已經有這個問題的不列 */
   const others=()=>{more.clear();const id=v&&!/^(__own|t:)/.test(v)?v:'',Y=x&&v?pbOrd(x.kind).filter(y=>y!==x&&!(id&&pbList(y).some(q=>q.id===id&&!q.off))):[];
@@ -376,10 +374,10 @@ async function pbOut(){const {S,name}=pbScope(),A=pbAlbum(S),n=A.L.length,no=S.g
 
 /* ---------- 按鈕、欄位 ---------- */
 Object.assign(ACT,{
-  pbGo(){PB.from=null;go('pb')},pbSeg(b){PB.seg=b.dataset.v;render();scrollTo(0,0)},pbBack,pbOut,pbCopy(){copyText(ISS.talkText(pbScope().S))},
-  pbEdit(b){if(pbOk())pbOpen(b.dataset.s,b.dataset.id)},pbAdd(b){pbAdd(radio.st.find(x=>x.id===b.dataset.s))},pbSv(b){stTab[b.dataset.s]='sv';go('station',b.dataset.s)},
-  pbOff(b){const v=+b.dataset.v;pbSet({off:v});if(!v)return soRender();pbBack();toast('不列入了。要放回來，到問題彙整最下面的「不列入的」')},
-  async pbDel(){const c=pbNow();if(!c||!await ask2(`刪除「${c.q.t}」？`,`這是「${pbNm(c.x)}」的問題。寫過的說明會一起刪除，照片會留著。`))return;const r=PB.m.get(c.x.id);if(r)r.delete(c.q.id);PB.pend.add(pbKey(c.x.id,c.q.id));rTouch(null);pbBack();toast('已刪除')},
+  pbGo(){go('pb')},pbSeg(b){PB.seg=b.dataset.v;render();scrollTo(0,0)},pbOut,pbCopy(){copyText(ISS.talkText(pbScope().S))},
+  pbEdit(b){if(pbOk())go('pbe',b.dataset.s,b.dataset.id)},pbAdd(b){pbAdd(radio.st.find(x=>x.id===b.dataset.s))},pbSv(b){stTab[b.dataset.s]='sv';go('station',b.dataset.s)},
+  pbOff(b){const v=+b.dataset.v;pbSet({off:v});if(!v)return soRender();back();toast('不列入了。要放回來，到問題彙整最下面的「不列入的」')},
+  async pbDel(){const c=pbNow();if(!c||!await ask2(`刪除「${c.q.t}」？`,`這是「${pbNm(c.x)}」的問題。寫過的說明會一起刪除，照片會留著。`))return;const r=PB.m.get(c.x.id);if(r)r.delete(c.q.id);later(pbKey(c.x.id,c.q.id));back();toast('已刪除')},
   async pbSame(){const c=pbNow(),L=c?pbSame(c.x,c.q):[];const nm=RADIO.names(pbAll()),at=L.map(o=>nm.get(o.x.id));if(!L.length||!await ask(`${at.length>12?`${at.slice(0,10).join('、')}等 ${at.length} 處`:at.join('、')}，這 ${at.length} 處的建議作法、急迫程度、要上級協助什麼${c.q.ask==='fund'?'、概估金額':''}，都改成和這裡一樣？`,'套用'))return;
     const {do:d,lv,ask:a,cost}=c.q;for(const o of L)pbPut(ISS.edit(o.x,o.q,{do:d,lv,ask:a,...(a==='fund'?{cost}:{})},rNow()));toast(`已套用到 ${L.length} 處`)},
   /* 打勾只換那一格的樣子；照片照編號排，不照打勾的順序 */

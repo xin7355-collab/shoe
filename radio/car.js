@@ -131,7 +131,7 @@ const CAR=(()=>{
     figs:(x,y)=>[{t:'plan',alt:'車子平面圖',h:13},{t:'p',s:`${T[x.car.type].n}，車長 ${y.L} mm、車寬 ${y.W} mm${x.car.L&&x.car.W?'':'（沒填的用一般車款的參考尺寸）'}。車頭朝上，左邊是駕駛座。`,small:1}]};
   const steps=[['chost','主機','主機','host','放在哪裡'],['cpanel','控制面板','面板','panel','裝在哪裡'],['cant','無線電天線','天線','ant','架在哪裡'],['cgps','GPS 天線','GPS','gps','裝在哪裡'],['cwifi','WiFi 天線','WiFi','wifi','裝在哪裡'],['cpwr','電源（接電瓶）','電源','bat','電瓶在哪裡']]
     .map(([k,n,s,dv,l])=>({k,n,s,dv,f:[{p:'car.'+dv,l,o:x=>M.opts(x,dv)},...(dv==='bat'?[{p:'car.pwr',l:'電從哪裡拉',o:PWR}]:[])]}));
-  const M=MOB.make({k:'car',nm:{type:'車種',idk:'plate',id:'車牌',on:'車上',pl:'平面圖'},T,DEV,HOW,MUST,hot:['hot'],io:['車內','車外'],out:new Set(['roof','lid','bonnet','bed','mir']),list,seq,route,steps,bom,rep,
+  const M=MOB.make({k:'car',nm:{it:'車',type:'車種',idk:'plate',id:'車牌',on:'車上',pl:'平面圖'},T,DEV,HOW,MUST,hot:['hot'],io:['車內','車外'],out:new Set(['roof','lid','bonnet','bed','mir']),list,seq,route,steps,bom,rep,
     pick:[{f:'pwr',n:'電從哪裡拉',v:()=>PWR[0]}],
     lead:(x,f)=>f==='host'&&T[x.car.type].eng?[ENG]:[],tail:(x,f)=>f==='bat'?[PTIP]:[],
     kind:{n:'車裝臺',pre:'APX6500-V',F:{plate:['s',20],make:['s',40],L:['n',2000,15000],W:['n',1000,3500]},words:x=>[x.car.plate,x.car.make,x.car.type?T[x.car.type].n:''],

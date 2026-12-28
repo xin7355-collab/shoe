@@ -88,7 +88,7 @@ const MOB=(()=>{
       else memo();
       if(ph.length)B.push({t:'photos',s:'附件　現場照片',items:ph});return B}
     const str=n=>['s',n],far=d.far||6000,kd=d.kind,FS=[...DEV.map(q=>q.f),...d.pick.map(q=>q.f)];
-    RADIO.addKind(K,{n:kd.n,pre:kd.pre,steps:d.steps,words:kd.words,renew:kd.renew,place:x=>[x.unit.post&&RADIO.unitName(x.unit),x[K][d.nm.idk]].filter(Boolean).join(' ')||RADIO.unitName(x.unit),
+    RADIO.addKind(K,{n:kd.n,pre:kd.pre,steps:d.steps,words:kd.words,renew:kd.renew,/* 沒有車牌、船名的只剩單位，和那裡的固定臺分不出來，所以加「的車」「的船」 */place:x=>{const at=RADIO.unitName(x.unit),id=x[K][d.nm.idk];return id?(x.unit.post?at+' ':'')+id:at&&at+'的'+d.nm.it},
       F:{[K+'.type']:str(10),...Object.fromEntries(Object.entries(kd.F).map(([f,v])=>[K+'.'+f,v])),...Object.fromEntries(FS.map(f=>[K+'.'+f,str(40)]))},
       init(x){const o={type:''};for(const [f,v] of Object.entries(kd.F))o[f]=v[0]==='n'?null:'';x[K]={...o,...Object.fromEntries(FS.map(f=>[f,''])),pos:{}}},
       clean(x,o){const c=x[K],q=o[K]&&typeof o[K]==='object'&&o[K].pos;if(!Object.hasOwn(T,c.type))c.type='';

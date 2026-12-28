@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,CAM:CM,FIT:FT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,CAM,FIT};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,CAM:CM,FIT:FT,PATH:PA,SWP:SW}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,CAM,FIT,PATH,SWP};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -1150,6 +1150,8 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
 {const {RADIO:Q,DOCX:D,LST:S}=radPure(['kit.js','mob.js','car.js','boat.js','site.js','issue.js','list.js']),now='2026-12-26T00:00:00.000Z',J=JSON.stringify,rnd=RND(41),KS=Object.keys(Q.KIND),MS=S.MODE.map(m=>m[0]),
     st=(id,o={})=>{const x=Q.blank(id,now,o.kind||'fixed');Object.assign(x,{code:'',updated:'',unit:{br:'甲分署',grp:'第八岸巡隊',post:''}},o);if(o.date!=null)x.sv.date=o.date;return x},ids=L=>L.map(x=>x.id).join('');
   ok(MS.join()===',name,code,new,date,todo,prob,own'&&S.MODE.every(m=>m[1]),'排序方式的代號（存在設定裡，只能新增）：'+MS);
+  {const u=post=>({br:'甲分署',grp:'第八岸巡隊',post}),c=(k,id,un)=>{const x={...Q.blank('a',now,k),unit:un};x[k][k==='car'?'plate':'no']=id;return Q.nameOf(x)},g=[c('car','KAA-0001',u('')),c('car','KAA-0001',u('甲山安檢所')),c('car','',u('')),c('boat','',u('甲山安檢所')),c('boat','PP-0001',{br:'',grp:'',post:''}),c('car','',{br:'',grp:'',post:''})].join('｜');
+    ok(g===`KAA-0001｜甲山安檢所 KAA-0001｜第八岸巡隊的車｜甲山安檢所的船｜PP-0001｜未編號`,'車、船還沒填車牌、船名：不會跟那裡的固定臺同名：'+g)}
   /* 設定可能是壞的、別支手機來的 */
   ok([{},{sort:null},{sort:[]},{sort:'name'},{sort:{fixed:'xx'}},{sort:{fixed:{}}},{sort:JSON.parse('{"__proto__":"name"}')}].every(s=>S.mode(s,'fixed')==='')&&S.mode({sort:{fixed:'name'}},'fixed')==='name'&&S.mode({sort:{fixed:'name'}},'car')===''&&S.mode({sort:{}},'constructor')==='','看不懂的排序設定當成「照單位」');
   ok([{},{ord:null},{ord:{fixed:'a'}},{ord:{fixed:{length:2}}}].every(s=>S.own(s,'fixed').length===0)&&S.own({ord:{fixed:['a',1,null,'a','b"<',{},'c']}},'fixed').join()==='a,c'&&S.own({ord:{fixed:Array.from({length:6000},(_,i)=>'i'+i)}},'fixed').length===5000,'自己排的順序：清掉壞的、重複的');
@@ -1328,7 +1330,10 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     const g=T.dups(L).map(q=>q.map(x=>x.id).join('')).join();ok(g==='abm,gh,no,pq','同一個地方的不同寫法找得到；左右、第一第二、沒填單位的不會湊在一起：'+g);
     const d=T.dups(L)[0];ok(!T.dups(d,T.pairs(d)).length&&T.dups(d,[T.pairs(d)[0]]).length===1,'說過不是重複的就不再出現；又多一筆才再問');
     const V=[mk('v1','car',{'car.plate':'abc-1234'},u('甲','')),mk('v2','car',{'car.plate':'ABC 1234'},u('乙','')),mk('v3','car',{'car.plate':'KKK-1'},u('甲','')),mk('v4','car',{},u('甲','')),mk('s1','boat',{'boat.no':'PP-0003'},u('丙','')),mk('s2','boat',{'boat.no':'PP0003艇'},u('丁','')),mk('s3','boat',{'boat.no':'PP-0004'},u('丙','')),mk('t1','site',{'site.name':'大崗中繼站'}),mk('t2','site',{'site.name':'大崗'})];
-    ok(T.dups(V).map(q=>q.map(x=>x.id).join('')).join()==='v1v2v3v4,s1s2,t1t2'&&!T.canJoin('site')&&T.canJoin('car'),'車看車牌、船看船名、站臺看站名；還沒填車牌的跟同單位的一起問：'+T.dups(V).map(q=>q.map(x=>x.id).join('')).join());
+    const ids=L=>T.dups(L).map(q=>q.map(x=>x.id).join('')).join();
+    ok(ids(V)==='v1v2,s1s2,t1t2'&&!T.canJoin('site')&&T.canJoin('car'),'車看車牌、船看船名、站臺看站名：'+ids(V));
+    const v5=mk('v5','car',{},u('甲',''));ok(ids([V[0],V[3]])==='v1v4'&&ids([V[0],V[2],V[3],v5])==='v4v5','還沒填車牌的：同單位只有一個車牌就一起問，有兩個以上只跟沒填的比');
+    {const r=RND(35),P=['','','KAA-0001','KAA-0002','kaa 0001'],nk=x=>x.car.plate.toLowerCase().replace(/[^a-z0-9]/g,'');let bad=0,n=0;for(let t=0;t<500;t++){const X=Array.from({length:r(9)},(_,i)=>mk('c'+i,'car',{'car.plate':P[r(P.length)]},u(['甲','乙',''][r(3)],'')));for(const g of T.dups(X)){n++;if(new Set(g.map(nk).filter(Boolean)).size>1)bad++}}ok(n>300&&!bad,`車牌不一樣的車不可以放在同一組（${n} 組，錯 ${bad}）`)}
     /* 亂數：一臺只在一組、同一種、照順序、不會出錯 */
     const r=RND(34),AB=['甲山','乙水','','值班臺','甲山安檢所','第一港','第二港','PP-1','二樓','（備用）'];let bad=0;for(let t=0;t<600;t++){const X=Array.from({length:r(12)},(_,i)=>mk('x'+i,KS[r(9)?0:r(4)],{},u(AB[r(AB.length)],AB[r(AB.length)]))),nd=X.length>1&&r(2)?[T.pairs(X)[r(T.pairs(X).length)]]:[],G=T.dups(X,nd),ids=G.flat().map(x=>x.id);if(new Set(ids).size!==ids.length||G.some(q=>q.length<2||new Set(q.map(x=>x.kind)).size>1||q.some((x,i)=>i&&X.indexOf(x)<X.indexOf(q[i-1]))||!T.hints(q).every(s=>s&&!/undefined/.test(s))))bad++}ok(!bad,'亂數 600 次：'+bad)}
   /* ---------- 合成一臺：任何字、照片、問題都不可以不見 ---------- */
@@ -1346,23 +1351,28 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     /* 問題紀錄 */
     const rec=(sid,id,o={},u='2026-12-10T00:00:00.000Z')=>I.clean({t:'值班臺太小',k:'host',man:1,...o,updated:u,created:u},sid,id),R=T.joinRec([[rec('a','host-room',{d:'甲寫的',own:['d'],lv:'hi',ph:['x1']})],[rec('b','host-room',{d:'乙寫的',own:['d'],ask:'fund',cost:500,ph:['x3']},'2026-12-12T00:00:00.000Z'),rec('b','u7',{d:'別的'})]],'a');
     ok(R.length===2&&R.every(q=>q.sid==='a')&&R[0].d==='甲寫的；乙寫的'&&R[0].lv==='hi'&&R[0].ask==='fund'&&R[0].cost===500&&R[0].ph.join()==='x1,x3'&&R[1].id==='u7','同一個問題兩邊都寫過：兩邊的字都留著：'+J(R))}
-  /* ---------- 固定臺移到船臺，再移回來 ---------- */
-  {const x=mk('a','fixed',{'sv.host':'駕駛艙右側','sv.mast':'抱箍','sv.floors':2,'sv.feed':'重拉\n第二行'+'長'.repeat(60),'sv.bat':'主機旁','fdr.type':'400','fdr.len':20,addr:'某港','bat.brand':'甲牌',note:'鑰匙在值班臺'},{grp:'第八隊',post:'PP-0003艇'});x.geo={lat:24.5,lng:120.5};x.freqs=[{mhz:155.5,use:'甲'}];Q.naSet(x,'sv.gnd','skip');
-    const s=T.ship(x);ok(s.no==='PP-0003艇'&&s.post,'安檢所那一格寫的就是船名');const old=J(x),b=T.toBoat(x,{...s,type:'cab'},now);ok(J(x)===old&&b.id==='a'&&b.kind==='boat'&&b.boat.no==='PP-0003艇'&&b.unit.post===''&&Q.nameOf(b)==='PP-0003艇'&&b.boat.host==='駕駛艙右側'&&b.boat.feed.length===40&&b.na['boat.gnd']==='skip'&&b.boat.bat==='','欄位搬到對的地方；電瓶的位置不會變成「電源接在哪裡」：'+J(b.boat));
-    ok(['怎麼固定＝抱箍','幾層樓＝2','饋線種類＝400','饋線長度＝20 m','電瓶放在哪裡＝主機旁','地址＝某港','座標＝','電瓶廠牌＝甲牌','核定頻率＝155.5 MHz 甲','長'.repeat(60)].every(w=>b.note.includes(w))&&b.note.startsWith('鑰匙在值班臺\n〔從固定臺移過來的〕')&&!/undefined|\n第二行/.test(b.note),'船臺沒有地方放的都在備註：'+b.note);
-    const rp=J(B.report(b,[]));ok(!/155\.5|某港|甲牌|24\.5/.test(rp),'備註裡的頻率、地址、座標不會印在報告');
-    const f=T.toFixed(T.toBoat(x,{...s,type:''},now),now);ok(fixN(f)===fixN(Q.cleanStation(x,'a')),'沒改過就移回來：跟原本一模一樣：'+fixN(f).slice(0,300));
-    b.boat.host='船長室下';b.boat.port='某漁港';b.boat.gps='駕駛艙頂（吸盤式）';const g=T.toFixed(b,now);ok(g.sv.host==='船長室下'&&g.sv.feed===x.sv.feed&&g.note.startsWith('鑰匙在值班臺\n〔從船臺移回來的〕')&&/船型＝多功能艇/.test(g.note)&&/停靠港＝某漁港/.test(g.note)&&/GPS 天線＝駕駛艙頂/.test(g.note)&&!g.note.includes('從固定臺移過來的')&&g.unit.post==='PP-0003艇'&&!('boat' in g),'在船臺改過的帶回來、只有船臺才有的寫在備註：'+g.note);
-    const h=mk('h','fixed',{'sv.host':'主機在駕駛艙，船號 PP-0051'},{post:'己嶺安檢所'}),hs=T.ship(h),hb=T.toBoat(h,{...hs,type:''},now);ok(hs.no==='PP-0051'&&!hs.post&&Q.nameOf(hb)==='己嶺安檢所 PP-0051','安檢所是停靠的地方：留著');
+  /* ---------- 填一格 ---------- */
+  {const x=mk('a','fixed',{'sv.host':'機櫃內',sn:'S1'}),s=J(x),q=T.set(x,'sv.host','','ask',now).x;ok(J(x)===s&&q.sv.host===''&&Q.naOf(q,'sv.host')==='ask'&&q.updated===now,'已經有寫的，改標「沒有資訊」：清掉再標上去（v34 標了沒有反應），傳進來的不動：'+J([q.sv.host,q.na]));
+    const w=T.set(q,'sv.host','桌下','',now).x;ok(w.sv.host==='桌下'&&!Object.keys(w.na).length&&T.set(x,'sv.panel','桌面','',now).x.sv.panel==='桌面'&&T.set(x,'sn','','skip',now).x.sn===''&&T.set(x,'fdr.len','很長','',now).err&&T.set(x,'fdr.len','28','',now).x.fdr.len===28,'再填回來，標記拿掉；數字亂打會說');
+    x.geo={lat:24.5,lng:120.5};const y=mk('b');ok(T.set(x,'geo.lat','','ask',now).err&&T.set(x,'geo.lat','24','',now).err&&x.geo.lat===24.5&&Q.naOf(T.set(y,'geo.lat','','ask',now).x,'geo.lat')==='ask'&&T.set(y,'freqs','1','',now).err,'座標、頻率不是一格：有填的不可以在這裡被清掉，還沒填的可以標原因');
+    for(const [k,M] of [['car',C],['boat',B]]){const z=mk('m',k);T.set(z,k+'.type',Object.keys(M.T)[0],'',now);const v=T.set(z,k+'.type',Object.keys(M.T)[1],'',now).x;ok(v[k].type===Object.keys(M.T)[1],k+'：可以選種類');
+      const O=M.opts(v,'host'),put=(h,p)=>{const u=JSON.parse(J(v));u[k].host=h;u[k].pos={host:p};return u},on=u=>!!u[k].pos.host;
+      ok(!on(T.set(put(O[0],[90,0]),k+'.host',O[1],'',now).x)&&!on(T.set(put(O[0],[90,0]),k+'.host','','none',now).x)&&!on(T.set(put('自己打的甲',[90,0]),k+'.host',O[1],'',now).x)&&on(T.set(put('自己打的甲',[90,0]),k+'.host','自己打的乙','',now).x)&&on(T.set(put(O[0],[90,0]),'sn','A','',now).x),k+'：換了位置，方向鍵移過的距離歸零；只是換說法就留著')}}
+  /* ---------- v34 整臺移過去變成船臺的，要移得回來（v35 起只移照片） ----------
+   * tests/boat-v34.json＝v34 真正的程式換好的 [原本的固定臺, 換成的船臺]，全部是虛構的 */
+  {const OLD=require('./boat-v34.json'),at=id=>OLD.find(q=>q[0].id===id).map(x=>Q.cleanStation(x,x.id)),A=at('a');ok(!('toBoat' in T),'不再整臺換成船臺');
+    for(const [{id}] of OLD){const [x,b]=at(id),s=J(b),f=T.toFixed(b,now);ok(b.kind==='boat'&&b.boat.was&&f.kind==='fixed'&&f.id===id&&fixN({...f,note:''})===fixN({...x,note:''})&&f.note.startsWith(x.note)&&/^(\n?〔從船臺移回來的〕[^\n]+)?$/.test(f.note.slice(x.note.length))&&J(b)===s,id+'：在船臺沒改過，移回來每一格跟原本一模一樣，船型、船名寫在備註：'+J(f.note))}
+    ok(T.ship(A[0]).no==='PP-0003艇'&&T.ship(A[0]).post&&T.ship(at('b')[0]).no==='PP-0051'&&!T.ship(at('b')[0]).post,'船名：安檢所那一格寫的就是船名，或寫在別的地方');
     ok([['甲山安檢所',{}],['乙水安檢所',{'sv.host':'APX6500 主機放機櫃'}],['丙港安檢所',{'sv.ant':'漁船進出處旁的立桿'}],['丁溪安檢所',{note:'船員休息室旁'}]].every(([p,o])=>!T.ship(mk('n','fixed',o,{post:p}))),'一般的安檢所不會被當成船');
-    /* 亂數來回 */
-    const r=RND(342),W=['駕駛艙','甲\n乙','長'.repeat(55),'左側（夾式）','PP-1','24V',''];let bad=0,lost=0;for(let t=0;t<800;t++){const y=mk('r'),FX=Q.BASE.filter(p=>p!=='code');for(const p of FX)if(!r(3)){const v=Q.parse(p,Q.F[p][0]==='n'?String(1+r(9)):Q.F[p][0]==='d'?'2026-12-01':W[r(7)]).v;if(v!=null)Q.put(y,p,v)}if(r(2))Q.naSet(y,'sv.panel',['none','ask','skip'][r(3)]);const y0=Q.cleanStation(y,'r'),sh=r(2)?{no:y0.unit.post.slice(0,30),post:!!y0.unit.post,type:''}:{no:'',type:'',post:false},m=T.toBoat(y0,sh,now),z=T.toFixed(m,now);if(fixN(z)!==fixN(y0))bad++;
-        if(y0.note.length<300)for(const p of ['sv.host','sv.panel','sv.ant','sv.feed','sv.bat','sv.mast','addr']){const s=Q.get(y0,p).replace(/\n/g,'，');if(s&&!(J(m.boat)+m.note).includes(s))lost++}}ok(!bad&&!lost,`亂數來回 800 次：變了 ${bad}、少了 ${lost}`);
+    const b=A[1];b.boat.host='船長室下';b.boat.port='某漁港';b.boat.gps='駕駛艙頂（吸盤式）';const g=T.toFixed(b,now);ok(g.sv.host==='船長室下'&&g.sv.feed===A[0].sv.feed&&g.note.startsWith('鑰匙在值班臺\n〔從船臺移回來的〕')&&/船型＝多功能艇/.test(g.note)&&/停靠港＝某漁港/.test(g.note)&&/GPS 天線＝駕駛艙頂/.test(g.note)&&!g.note.includes('從固定臺移過來的')&&g.unit.post==='PP-0003艇'&&!('boat' in g),'在船臺改過的帶回來、只有船臺才有的寫在備註：'+g.note);
+    /* 亂改以後再移回來 */
+    const r=RND(342),W=['駕駛艙','甲乙丙','左側（夾式）','PP-1','24V','第二甲板'],P=Object.keys(Q.KIND.boat.F).filter(p=>Q.F[p][0]==='s'&&!['boat.was','boat.type','boat.hull'].includes(p)),ST=['sn','head','addr','sv.mast','sv.floors','sv.bat','fdr.type','fdr.len'];let lost=[],ch=0;
+    for(let t=0;t<600;t++){const [x,y]=at('abcde'[r(5)]),S=[];for(const p of P)if(!r(3)){const v=W[r(6)]+t;Q.put(y,p,v.slice(0,Q.F[p][1]));S.push(v.slice(0,Q.F[p][1]))}const z=T.toFixed(y,now),txt=J(z);for(const v of S)if(!txt.includes(v))lost.push(v);if(ST.some(p=>Q.get(z,p)!==Q.get(x,p)))ch++}ok(P.length>8&&!lost.length&&!ch,`亂改 600 次再移回來：少了 ${lost.slice(0,5)}，固定臺原本的動到 ${ch} 次`);
     /* 照片、問題的分類 */
     for(const [k,o] of [['boat','fixed'],['fixed','boat']])ok(Object.entries(Q.KIND[k].alias).every(([a,b])=>Q.KIND[k].steps.some(q=>q.k===b)&&Q.KIND[o].steps.some(q=>q.k===a))&&Q.KIND[o].steps.filter(q=>!(q.k in Q.KIND[k].alias)).every(q=>['bgps','bwifi','bold'].includes(q.k)),`照片的分類：${o} 每一項在 ${k} 都有地方放`);
     ok(J(Q.fitTags('boat',{a:'host',b:'bat',c:'gnd',d:'亂寫'}))===J({a:'bhost',b:'bpwr',c:'bgnd',d:'亂寫'})&&T.recKind(I.clean({t:'x',k:'bat'},'a','u1'),'boat').k==='bpwr'&&T.recKind(I.clean({t:'x',k:'bgps'},'a','u1'),'fixed').k==='','分類跟著換')}
-  /* 兩支手機：一邊移到船臺、一邊還是固定臺，不管誰的比較新，照片和問題都要在清單上看得到的那一列 */
-  {const x=Q.cleanStation({...mk('a','fixed',{'sv.host':'駕駛艙'},{grp:'甲隊',post:'PP-0003艇'}),updated:'2026-12-20T00:00:00.000Z'},'a'),p={id:'p1',radio:'a',name:'',photos:['x1','x2'],pt:{x1:'host',x2:'bat'},items:[]},b=T.toBoat(x,{no:'PP-0003艇',type:'cab',post:true},'2026-12-21T00:00:00.000Z'),pb=H.fit(p,'boat'),y={...x,updated:'2026-12-22T00:00:00.000Z'},p2={...p,id:'p2',photos:['x1','x3'],pt:{x1:'host',x3:'gnd'}},okRow=(st,L)=>L.every(q=>Object.values(q.pt||{}).every(k=>Q.KIND[st.kind].steps.some(s=>s.k===k)));
+  /* 兩支手機：一邊是船臺（v34 移過去的）、一邊還是固定臺，不管誰的比較新，照片和問題都要在清單上看得到的那一列 */
+  {const [x,b]=require('./boat-v34.json').find(q=>q[0].id==='a').map(q=>Q.cleanStation(q,'a')),p={id:'p1',radio:'a',name:'',photos:['x1','x2'],pt:{x1:'host',x2:'bat'},items:[]},pb=H.fit(p,'boat'),y={...x,updated:'2026-12-22T00:00:00.000Z'},p2={...p,id:'p2',photos:['x1','x3'],pt:{x1:'host',x3:'gnd'}},okRow=(st,L)=>L.every(q=>Object.values(q.pt||{}).every(k=>Q.KIND[st.kind].steps.some(s=>s.k===k)));
     const r1=N.plan([b],[pb],[x],[p2]),r2=N.plan([y],[p2],[b],[pb]);ok(r1.mg.list[0].kind==='boat'&&okRow(b,r1.take)&&J(r1.take[0].pt)==='{"x1":"bhost","x2":"bpwr","x3":"bgnd"}'&&r2.mg.list[0].kind==='fixed'&&okRow(y,r2.take)&&r2.take[0].photos.length===3,'匯入：照片的分類跟著比較新的那一邊：'+J([r1.take,r2.take]));
     const r3=I.list(b,[I.clean({t:'甲',k:'bat',man:1,updated:now},'a','u1'),I.clean({t:'乙',k:'以後的',man:1,updated:now},'a','u2')]);ok(r3.find(q=>q.id==='u1').k==='bpwr'&&r3.find(q=>q.id==='u2').k==='','問題的分類也是：'+J(r3.map(q=>[q.id,q.k])))}
   /* ---------- 用詞 ---------- */
@@ -1395,6 +1405,29 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
         const N=see(p).map(g=>I.tkey(g.t));if(new Set(N).size!==N.length){bad.push(log.join('；'));break}}}ok(!bad.length,'合併、改名、拆開 400 輪，沒有兩種同名：'+bad.length+' '+bad.slice(0,2))}
 }
 // ===== v34 結束 =====
+// ===== 依項目看、換頁、往右滑（v35） =====
+{const MODS=fs.readFileSync(path.join(__dirname,'..','tools','build-radio.js'),'utf8').match(/MODS=\[([^\]]+)\]/)[1].split(',').map(f=>f.replace(/['\s]/g,'')),{RADIO:Q,CAR:C,BOAT:B,TIDY:T,LOOK:L}=radPure(MODS),J=JSON.stringify;
+  /* 一臺一筆：每一格寫的字、空著的原因、放在那一項的照片都在；沒有漏掉哪一臺 */
+  const r=RND(351),W=['值班臺桌下','機櫃內','甲\n乙','<b>','長'.repeat(50)];let bad=[],n=0;
+  for(const k of Object.keys(Q.KIND))for(const s of Q.KIND[k].steps){const X=Array.from({length:12},(_,i)=>{const x=Q.blank('x'+i,'2026-12-01T00:00:00.000Z',k);if(C.T&&k==='car')x.car.type=Object.keys(C.T)[r(3)];if(k==='boat')x.boat.type=Object.keys(B.T)[r(3)];x.model=r(2)?'甲型':'乙型';
+        for(const f of s.f){const t=Q.F[f.p][0],z=r(3);if(z===1)Q.put(x,f.p,t==='n'?1+r(9):W[r(5)].slice(0,Q.F[f.p][1]));else if(z===2)Q.naSet(x,f.p,['none','ask','skip'][r(3)])}return x}),ph=X.map(()=>Array.from({length:r(4)},(_,i)=>({id:'p'+(n++),k:r(2)?s.k:''}))),R=L.rows(X,s.k,x=>ph[X.indexOf(x)]);
+      R.forEach((q,i)=>{const x=X[i];if(q.x!==x||q.f.length!==s.f.length||q.ph.length!==ph[i].filter(o=>o.k===s.k).length)bad.push(k+s.k);for(const f of q.f){const v=Q.get(x,f.f.p),t=String(v??'').replace(/\n/g,'，');if(t&&!f.t.includes(t)||!t&&f.t||f.na!==Q.naOf(x,f.f.p))bad.push(k+s.k+f.f.p+'｜'+f.t)}});
+      const S=L.split(R),G=L.say(S.on);if(S.on.length+S.off.length!==12||S.off.some(q=>q.ph.length||q.f.some(f=>f.t))||G.reduce((a,g)=>a+g.list.length,0)!==S.on.length||G.some((g,i)=>g.list.some(q=>q.t!==g.t)||i&&(!G[i-1].t||g.t&&G[i-1].list.length<g.list.length)))bad.push(k+s.k+'分組')}
+  ok(!bad.length,'四種設備的每一項：一臺都沒有少、寫的字和照片都對：'+bad.slice(0,4));
+  for(const [k,P] of Object.entries(L.MORE)){const kind=Object.keys(Q.KIND).find(q=>Q.KIND[q].steps.some(s=>s.k===k));ok(kind&&P.every(p=>T.field(kind,p)),`${k} 旁邊多列的欄位在「設備資料」都有`)}
+  const x=Q.blank('a','','fixed'),y=Q.blank('b','','fixed');x.fdr.len=28;x.sv.floors=2;x.sn='S1';x.ant.h=3;const f=L.rows([x],'feed',()=>[])[0].f.map(q=>q.t).filter(Boolean);ok(f.includes('28 m')&&!f.some(t=>/^長/.test(t)),'旁邊有寫是哪一格，單位前面的字不重複：'+f);
+  ok(!L.rows([x,y],'host',()=>[])[0].more.some(q=>/型號/.test(q[0]))&&(y.model='別的',L.rows([x],'host',()=>[],[x,y])[0].more[0][1]===x.model)&&L.rows([x,y],'host',()=>[])[0].more.some(q=>q[1]==='S1')&&L.rows([x],'ant',()=>[])[0].more.some(q=>q[1]==='3 m')&&!L.rows([],'host',()=>[]).length,'型號都一樣就不列；序號、天線高度有填才列；沒有設備也不會壞')}
+/* 換頁的路線 */
+{const J=JSON.stringify,e=(name,pid=null,iid=null)=>({name,pid,iid,t:'',y:5}),li=PA.HOME,st=e('station','a'),so=e('sort','a'),td=e('tidy');
+  let q=PA.go([],li,st);ok(q.L.length===1&&q.L[0]===li&&q.old===null,'首頁 → 某一臺');q=PA.go(q.L,st,so);ok(J(q.L.map(z=>z.name))==='["list","station"]','→ 整理照片');
+  const b=PA.go(q.L,so,st);ok(J(b.L.map(z=>z.name))==='["list"]'&&b.old===st,'點到上一頁＝返回：不會多一層，記得上次停在哪裡');ok(J(PA.go(q.L,so,e('station','b')).L.map(z=>z.name))==='["list","station","sort"]'&&J(PA.go([li,st],so,e('station','b'),1).L.map(z=>z.name))==='["list","station"]','swap：複製成新的一臺以後，不會回到舊的那一頁');
+  ok(!PA.go([li,st],so,e('list')).L.length&&PA.go([li],st,e('station','a')).old===null&&PA.go([li],st,e('station','a')).L.length===1,'回首頁就清空；點自己不會多一層');
+  const L=[li,td,st];ok(PA.back(L,()=>true).to===st&&PA.back(L,z=>z.name!=='station').to===td&&PA.back(L,()=>false).to===li&&PA.back([],()=>true).to===li&&L.length===3,'刪掉的那一頁跳過，都沒有了就回首頁；傳進來的不動');
+  const r=RND(35),P=[td,...['a','b','c'].flatMap(i=>[e('station',i),e('sort',i)]),e('look'),e('tidy',null,'sn')];let bad=0;for(let t=0;t<400;t++){let L=[],now=li;for(let i=0;i<40;i++){const s=J(L);if(r(4)){const to=P[r(P.length)],w=PA.go(L,now,to,!r(6));if(J(L)!==s||w.L.some((a,i)=>w.L.some((c,j)=>i!==j&&PA.same(a,c)))||w.L.some(a=>PA.same(a,to)))bad++;if(!PA.same(now,to)){L=w.L;now=to}}else{const w=PA.back(L,()=>!!r(5));L=w.L;now=w.to}}
+      let k=0;while(now!==li&&k++<60){const w=PA.back(L,()=>true);L=w.L;now=w.to}if(now!==li)bad++}ok(!bad,'亂點 400 輪：同一頁不會疊兩層，一直按返回一定回得到首頁');
+  const c=PA.clean([{name:'station',pid:'a',iid:null,t:'sv',y:120.5,f:'host',to:'__bt',s:{k:'ant'}},{name:'<b>'},{name:'list',y:-5},null,5,{name:'sort',pid:{}},{name:'look',y:'亂',t:5}]);ok(c.length===3&&c[0].y===120.5&&c[0].f==='host'&&c[0].to==='__bt'&&c[0].s.k==='ant'&&c[1].y===0&&c[2].y===0&&c[2].t===''&&!PA.clean('壞掉').length&&PA.clean(Array.from({length:90},()=>e('look'))).length===40,'上次記的位置：看不懂的不收：'+J(c));
+  ok(SW.dir(5,3,50)===''&&SW.dir(20,4,80)==='back'&&SW.dir(-20,2,80)==='no'&&SW.dir(14,10,80)==='no'&&SW.dir(3,20,80)==='no'&&SW.dir(30,2,900)==='no','滑的方向：往右才算；往左、斜的、上下捲、按住很久才動（選字）都不算');
+  ok(SW.ok(90,10,600)&&SW.ok(45,5,70)&&!SW.ok(45,5,400)&&!SW.ok(20,2,20)&&!SW.ok(100,90,300)&&!SW.ok(-90,0,100),'放開時：拉得夠遠或很快甩一下才算，又拉回來、歪掉的不算')}
   /* 兩個同名的函式，後面的會蓋掉前面的，語法檢查抓不到（v29 差點讓「存到相簿」壞掉） */
   {const h=require('../tools/build-radio.js').build()['index.html'].toString('utf8'),n=new Map();for(const m of h.matchAll(/^(?:async )?function\*? ?(\w+)/gm))n.set(m[1],(n.get(m[1])||0)+1);const d=[...n].filter(q=>q[1]>1).map(q=>q[0]);ok(n.size>400&&!d.length,`沒有同名的函式（${n.size} 個）：${d}`)}
   console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0)

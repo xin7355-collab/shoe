@@ -51,8 +51,8 @@ function odDock(){const {L,i}=odNow();if(!L.length)return '';const x=radio.st.fi
 function odDraw(){const {L,i}=odNow(),box=$('#odl');if(!box)return;for(const [n,id] of L.entries()){let el=box.children[n];if(el.dataset.id!==id){el=box.querySelector(`[data-id="${id}"]`);box.insertBefore(el,box.children[n])}el.firstElementChild.textContent=n+1;el.classList.toggle('on',n===i);el.setAttribute('aria-pressed',n===i)}
   const el=box.children[i],r=el.getBoundingClientRect(),top=$('.bar').getBoundingClientRect().bottom,bot=$('.dock').getBoundingClientRect().top;if(r.top<top+60||r.bottom>bot-60)scrollBy(0,(r.top+r.bottom-top-bot)/2)}
 function odTo(n){const {L,i}=odNow(),to=Math.min(L.length-1,Math.max(0,n));if(to===i)return false;view.od=L[i];odSave(view.pid,LST.move(L,L[i],to));return true}
-PG.ord={dock:odDock,show(){const k=view.pid,X=LST.sort(stOf(k),'own',lsO(k));if(X.length<2)return go('list');if(!view.od)view.od=X[0].id;
-    app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.KIND[k].n}</button><div class="title">調整順序</div>`)
+PG.ord={n:'調整順序',dock:odDock,show(){const k=view.pid,X=LST.sort(stOf(k),'own',lsO(k));if(X.length<2)return go('list');if(!view.od)view.od=X[0].id;
+    app.innerHTML=bar(`${backBtn()}<div class="title">調整順序</div>`)
     +`<main><p class="note" style="margin-top:0">點一${RADIO.KIND[k].q}，再用下面的按鈕移。</p><div class="panel" id="odl">${X.map(x=>`<button class="pbr odr" data-act="odPick" data-id="${x.id}"><i class="idx"></i><span>${esc(RADIO.nameOf(x))}${x.code&&x.code!==RADIO.nameOf(x)?`<small>${esc(x.code)}</small>`:''}</span></button>`).join('')}</div></main>${odDock()}`;odDraw()},
   nud:{step(dx,dy){if(odTo(odNow().i+dy))return true;toast(dy<0?'已經在最上面了':'已經在最下面了');return false},live(){odDraw()},end(){odDraw();kDock(odDock())}}};
 /* ================= 勾選匯出 ================= */
@@ -64,9 +64,9 @@ const outPh=x=>{const sp=svProjOf(x);return sp?sp.photos.length:0};
 function outDock(){const X=view.oi?outX():[],n=X.length,ph=X.reduce((a,x)=>a+outPh(x),0),off=n?'':'disabled';
   return `<div class="dock"><div><div class="dock-s"><span>${n?`已勾 ${n} 處${ph?`・照片 ${ph} 張`:''}`:'點一下打勾，再選要匯出什麼'}</span></div><div class="two"><button class="b" data-act="outBak" ${off}>匯出備份</button><button class="b primary" data-act="outRep" ${off}>匯出報告</button></div></div></div>`}
 const outRow=x=>{const y=view.oi.has(x.id),t=RADIO.nameOf(x);return `<button class="pbr our${y?' on':''}" data-act="outPick" data-id="${x.id}" aria-pressed="${y}"><i class="tk"></i><span>${esc(t)}<small>${x.code&&x.code!==t?esc(x.code)+'・':''}${stBrief(x)}</small></span></button>`};
-PG.out={dock:outDock,show(){const K=kindsOn().filter(k=>stOf(k).length);if(!K.length)return go('list');if(!view.oi){view.oi=new Set();view.ok=K.includes(homeKind())&&K.length>1?homeKind():''}
+PG.out={n:'勾選匯出',dock:outDock,show(){const K=kindsOn().filter(k=>stOf(k).length);if(!K.length)return go('list');if(!view.oi){view.oi=new Set();view.ok=K.includes(homeKind())&&K.length>1?homeKind():''}
     const G=outGroups(),A=G.flatMap(g=>g.X);for(const id of [...view.oi])if(!A.some(x=>x.id===id))view.oi.delete(id);
-    app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.KIND[homeKind()].n}</button><div class="title">勾選匯出</div>`)
+    app.innerHTML=bar(`${backBtn()}<div class="title">勾選匯出</div>`)
     +`<main><div class="soh ouh">${K.length>1?`<select data-ls="kind" aria-label="要看哪一種設備">${kOpt([['','全部種類'],...K.map(k=>[k,`${RADIO.KIND[k].n}（${stOf(k).length}）`])],view.ok)}</select>`:`<b>共 ${A.length} 處</b>`}<button class="chip" data-act="outAll">全選</button><button class="chip" data-act="outNone">全不選</button></div>
       ${G.map((g,i)=>`${g.label?`<div class="ouk"><h2>${esc(g.label)}</h2>${G.length>1?`<button class="chip" data-act="outGrp" data-i="${i}">選這組</button>`:''}</div>`:''}<div class="panel"${g.label?'':' style="margin-bottom:10px"'}>${g.X.map(outRow).join('')}</div>`).join('')}
       <p class="note">備份檔只有勾選的這幾處，傳到另一支手機按「匯入備份檔」就會合併進去。怕手機壞掉或要換手機，請到「設定」按「備份全部資料」。</p></main>${outDock()}`}};

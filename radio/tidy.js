@@ -1,8 +1,8 @@
-/* 整理資料：找重複的、固定臺移到船臺、查漏填、統一用詞。由 tools/build-radio.js 接進無線電大師，要等每一種設備和問題彙整都登記好 */
+/* 整理資料：找重複的、船上的照片移到船臺、查漏填、統一用詞。由 tools/build-radio.js 接進無線電大師，要等每一種設備和問題彙整都登記好 */
 /*@@PURE-START*/
 /* ================= 整理資料（純邏輯） =================
  * 一律回傳新的物件，不改傳進來的：畫面上的「復原」就是把舊的那一份放回去。
- * 不可以默默丟掉使用者打過的字：合併時沒用到的、船臺沒有地方放的，都寫進設備備註（備註不會印在報告裡）。 */
+ * 不可以默默丟掉使用者打過的字：合併時沒用到的、固定臺沒有地方放的，都寫進設備備註（備註不會印在報告裡）。 */
 const TIDY=(()=>{
   const {KIND,F,BASE,get,put,filled,naOf}=RADIO,MK={car:CAR,boat:BOAT},clone=o=>JSON.parse(JSON.stringify(o)),/* 換行接成一行：前面已經有標點就不再加逗號 */flat=s=>String(s??'').trim().replace(/([，、。；：,;:])?\s*\n\s*/g,(m,a)=>a||'，'),nk=s=>RADIO.codeKey(RADIO.srt(s)),add=(a,b)=>[a,b].filter(s=>s&&s.trim()).join('\n');
   /* 固定臺和船臺的清單怎麼對：照片、自己記的問題要跟著放到對的那一列。船臺沒有電瓶那一列，放在「電源」；移回來就在「電源插座」 */
@@ -29,9 +29,12 @@ const TIDY=(()=>{
   /* 可以選的：[[值, 文字]…]。peers＝也可以抄這幾臺打過的 */
   function options(x,f,peers=[]){const M=MK[f.p.split('.')[0]],sh=v=>f.q&&f.q.u?f.q.u.replace('#',v):String(v);if(M&&f.p.endsWith('.type'))return Object.keys(M.T).map(k=>[k,M.T[k].n]);if(PICK[f.p])return PICK[f.p].map(v=>[v,v]);
     return ['open','d'].includes(how(f.p))?[]:RADIO.picks(peers,f.p,f.q?RADIO.optsOf(x,f.q):[]).map(v=>[String(v),sh(v)])}
-  /* 填一格，或標上空著的原因（na）。回傳 {x} 或 {err} */
-  function set(x,p,v,na,now){const n=clone(x),M=MK[p.split('.')[0]];if(na)RADIO.naSet(n,p,na);else if(M&&p.endsWith('.type'))M.retype(n,v);else{const r=RADIO.parse(p,v);if(r.err)return r;put(n,p,r.v)}
-    if(!na&&!filled(n,p))RADIO.naSet(n,p,'');RADIO.naTidy(n);n.updated=now;return {x:n}}
+  /* 填一格，或標上空著的原因（na；原本有寫的就清掉，不然標了不會生效）。回傳 {x} 或 {err} */
+  function set(x,p,v,na,now){const n=clone(x),[K,q]=p.split('.'),M=MK[K],type=M&&q==='type',open=how(p)==='open',was=get(x,p);if(open&&(!na||filled(x,p)))return {err:'這一格要打開那一臺去改'};
+    if(type)M.retype(n,na?'':v);else if(!open){const r=RADIO.parse(p,na?'':v);if(r.err)return r;put(n,p,r.v)}
+    if(M&&!type&&n[K].pos[q]&&far(x,M,q,was,get(n,p)))delete n[K].pos[q];RADIO.naSet(n,p,na||'');RADIO.naTidy(n);n.updated=now;return {x:n}}
+  /* 用方向鍵移過的距離是從那個位置算的，換了位置就不準；兩種都是自己打的（只是換說法）才留著 */
+  const far=(x,M,q,a,b)=>!b||M.opts(x,q).some(o=>o===a||o===b);
   /* 這一格的情形：no＝空著也沒說原因、none／ask／skip＝標了原因的、got＝填了的 */
   function gaps(X,p){const o={no:[],none:[],ask:[],skip:[],got:[]};for(const x of X)o[filled(x,p)?'got':naOf(x,p)||'no'].push(x);return o}
 
@@ -39,13 +42,13 @@ const TIDY=(()=>{
    * 固定臺看地點：有沒有寫「安檢所」、臺或台、第一或第 1，都算同一個。安檢所那格空著、或寫的是屋子裡的位置，就看是不是同一隊 */
   const bare=s=>nk(s).replace(/\([^()]*\)$/,'')||nk(s),core=(s,g='')=>{let k=bare(s);const t=nk(g);if(t&&k.startsWith(t)&&k.length>t.length)k=k.slice(t.length);return k.replace(/(?:安檢所|安檢站|安檢|所|站)$/,'')||k};
   const team=u=>nk(u.grp)||nk(u.br),loose=u=>!u.post||RADIO.spot(u.post),pair=(a,b)=>[a.id,b.id].sort().join('|');
-  /* 車、船、站臺看車牌、船名、站名；還沒填的才看單位 */
+  /* 車、船、站臺看車牌、船名、站名。還沒填的看單位：那個單位只有一個車牌，才可能就是它；有兩個以上的話不知道是哪一臺，只拿沒填的互相比，不然車牌不一樣的車會被放在同一組、叫人合成一臺 */
   const IDP={car:['car.plate',/(?!)/],boat:['boat.no',/(?:巡邏艇|巡防艇|快艇|艇|艦|船|號)$/],site:['site.name',/(?:中繼站|中繼臺|基地臺|站臺|站)$/]},own=x=>{const [p,cut]=IDP[x.kind],k=nk(get(x,p)).replace(/[-_.·/]/g,'');return k.replace(cut,'')||k};
   const bucket=(L,key)=>{const m=new Map();for(const x of L){const k=key(x);if(k)m.set(k,[...(m.get(k)||[]),x])}return [...m.values()]};
   function fixedDup(L){const at=L.filter(x=>loose(x.unit)),G=bucket(L.filter(x=>!loose(x.unit)),x=>core(x.unit.post,x.unit.grp));
     for(const T of bucket(at,x=>team(x.unit)||'?')){const known=!!team(T[0].unit),blank=T.some(x=>!x.unit.post);G.push(...(known&&blank?[T]:bucket(T,x=>bare(x.unit.post))))}return G}
   function idDup(L){let G=L.map(x=>[x]);const link=A=>{const hit=G.filter(g=>g.some(x=>A.includes(x)));G=[...G.filter(g=>!hit.includes(g)),hit.flat()]};
-    for(const A of bucket(L,own))link(A);for(const A of bucket(L,x=>loose(x.unit)?team(x.unit)&&team(x.unit)+'|'+bare(x.unit.post):core(x.unit.post,x.unit.grp)))if(A.some(x=>!own(x)))link(A);return G}
+    for(const A of bucket(L,own))link(A);for(const A of bucket(L,x=>loose(x.unit)?team(x.unit)&&team(x.unit)+'|'+bare(x.unit.post):core(x.unit.post,x.unit.grp))){const no=A.filter(x=>!own(x));if(no.length)link(new Set(A.map(own)).size>2?no:A)}return G}
   /* nd＝使用者說過不是重複的（兩臺一對）。回傳一組一組，每組至少兩臺，照傳進來的順序 */
   function dups(X,nd=[]){const no=new Set(nd),at=new Map(X.map((x,i)=>[x.id,i])),G=[];for(const [k,L] of Object.entries(Object.groupBy?Object.groupBy(X,x=>x.kind):X.reduce((o,x)=>{(o[x.kind]=o[x.kind]||[]).push(x);return o},{})))G.push(...(k==='fixed'?fixedDup(L):idDup(L)));
     return G.filter(g=>g.length>1&&g.some((a,i)=>g.slice(i+1).some(b=>!no.has(pair(a,b))))).map(g=>g.sort((a,b)=>at.get(a.id)-at.get(b.id))).sort((a,b)=>at.get(a[0].id)-at.get(b[0].id))}
@@ -57,7 +60,7 @@ const TIDY=(()=>{
     if(far)o.push('只寫到隊，沒有寫安檢所，要看照片才知道是不是同一個地方。');
     if(E.length)o.push(E.length===L.length?'每一筆都還沒填，多半是多打的。':`${E.map(nm).join('、')} 還沒填東西，多半是多打的。`);if(H.length&&N.length<L.length)o.push(`${H.map(nm).join('、')} 只有照片，還沒填內容。`);
     if(SN.length>1)o.push(new Set(SN).size<SN.length?'主機序號一樣，是同一臺。':'主機序號不一樣，應該是兩臺機器。');
-    if(L[0].kind==='fixed'){const B=L.filter(x=>ship(x));if(B.length)o.push(`${B.map(nm).join('、')} 看起來是船上的，可以移到船臺。`);if(G.size>1)o.push('隊別寫的不一樣，先確認是不是同一個地方。')}
+    if(L[0].kind==='fixed'){const B=L.filter(x=>ship(x));if(B.length)o.push(`${B.map(nm).join('、')} 看起來是船上的，照片可以移到船臺。`);if(G.size>1)o.push('隊別寫的不一樣，先確認是不是同一個地方。')}
     if(!o.length)o.push(diff(L).some(r=>r.p!=='code'&&r.p!=='unit')?'每一筆都有內容，先看一下再決定。':'填的內容沒有不一樣的地方，多半是重複輸入。');return o}
   /* 哪幾格寫得不一樣：[{p, l, v 每一臺寫的, i 先選哪一臺的}]。先選前面那一臺的；別臺寫得比較完整（把前面的整句都包進去）就選完整的 */
   function diff(L){return [{p:'code',l:'設備編號'},{p:'unit',l:'單位'},...fields(L[0].kind).filter(f=>!f.p.startsWith('unit.')&&f.p!=='freqs'),{p:'sv.who',l:'會勘人員'}].map(f=>{const v=L.map(x=>text(x,f.p));if(new Set(v.filter(Boolean)).size<2)return null;
@@ -86,22 +89,20 @@ const TIDY=(()=>{
       q.d=A&&B&&!A.includes(B)?B.includes(A)?B:`${A}；${B}`:A||B||n.d;q.do=mine(n,'do')||mine(o,'do')||n.do;m.set(r.id,q)}
     return [...m.values()].map(r=>ISS.clean(r,sid,r.id)).filter(Boolean)}
 
-  /* ---------- 固定臺移到船臺 ----------
-   * id、編號不變，照片、平面圖、問題都還在。固定臺原本填的欄位留在資料裡（畫面上看不到），移回來就跟原來一樣 */
+  /* ---------- 船臺移回固定臺 ----------
+   * v34 的「移到船臺」是把整臺換成船臺（x.boat.was）：id、編號不變，固定臺原本填的欄位留在資料裡（畫面上看不到），沒地方放的寫進備註（TAG 那一段）。
+   * v35 起只移照片，不再這樣換；已經換過去的，移回來要跟原來一樣 */
   const MAP=['host','panel','ant','feed','pwr','gnd'],one=v=>flat(v).slice(0,F['boat.host'][1]),TAG='〔從固定臺移過來的〕',BACK='〔從船臺移回來的〕';
-  /* 船臺沒有地方放的，寫成一段放進設備備註。電瓶：船臺的「接在哪裡」是電從哪裡來，不是電瓶放哪裡，不可以直接搬過去 */
+  /* 移過去時寫進備註的那一段：沒改過的才認得出來、才可以拿掉 */
   function rest(x){const o=[['sv.mast','天線怎麼固定'],['sv.floors','往上幾層樓'],['sv.fh','每層樓高','m'],['fdr.type','饋線種類'],['fdr.len','饋線長度','m'],['sv.bat','電瓶放在哪裡'],...AT,...OLD].filter(q=>filled(x,q[0])).map(([p,l,u])=>`${l}＝${text(x,p)}${u?' '+u:''}`);
     for(const k of MAP){const v=get(x,'sv.'+k);if(flat(v)!==one(v))o.unshift(`${field('fixed','sv.'+k).l}＝${flat(v)}`)}return o.length?TAG+o.join('；'):''}
-  /* 放不下就切短：完整的還留在原本的欄位裡，移回來看得到 */
+  /* 放不下就切短 */
   const fit=(note,s)=>{const n=F.note[1]-note.length-(note?1:0);return !s||n<20?note:add(note,s.length<=n?s:s.slice(0,n-1)+'…')};
   /* 船名：安檢所那一格寫的就是船名（post），或別的地方寫到船的編號。只是先填好，使用者看得到、可以改 */
   function ship(x){const p=x.unit.post.trim(),no=/(?:^|[^A-Za-z0-9])((?:CG|CP|PP|RB)-?\d{2,6})(?!\d)/i,T=[x.sv.host,x.sv.panel,x.sv.ant,x.sv.mast,x.sv.feed,x.sv.pwr,x.sv.bat,x.sv.gnd,x.sv.note,x.note],own=/(?:[艇艦船]|舢舨)(?:\([^()]*\))?$/.test(p.normalize('NFKC'))||/^[A-Za-z]{1,3}-?\d{2,6}(?:號|艇)?$/.test(p);
     if(own)return {no:p,post:true};const m=[x.code,...T].join(' ').normalize('NFKC').match(no);if(m)return {no:m[1].toUpperCase(),post:false};
     return /[艇艦舷桅舵]|甲板|羅經|駕駛[艙臺台]|輪機|船(?![席舶隻員])/.test([p,...T].join(' ').replace(/[漁商造]船/g,''))?{no:'',post:false}:null}
-  /* post＝安檢所那一格寫的是船名：拿掉，不然名稱會重複（was 記下來，移回去時放回來） */
-  function toBoat(x,{no='',type='',post=false},now){const o=clone(x);o.kind='boat';o.boat={was:post?'post':'fixed',type,no,...Object.fromEntries(MAP.map(k=>[k,one(get(x,'sv.'+k))]))};if(post)o.unit.post='';o.note=fit(x.note,rest(x));
-    const n=RADIO.cleanStation(o,x.id);for(const k of MAP)RADIO.naSet(n,'boat.'+k,naOf(x,'sv.'+k));RADIO.naTidy(n);n.updated=now;return n}
-  /* 移回來：在船臺改過的才換掉原本的字；只有船臺才有的寫進備註 */
+  /* 在船臺改過的才換掉原本的字；只有船臺才有的寫進備註。was==='post'＝安檢所那一格原本寫的就是船名，移過去時拿掉了，要放回來 */
   function toFixed(x,now){const b=x.boat,o=clone(x),L=x.note.split('\n'),was=rest(x);o.kind='fixed';if(b.was==='post'&&!o.unit.post)o.unit.post=b.no.slice(0,F['unit.post'][1]);
     for(const k of MAP){const old=get(x,'sv.'+k);if(b[k]&&b[k]!==one(old))put(o,'sv.'+k,b[k])}
     const mine=INFO.boat.filter(([p])=>p.startsWith('boat.')&&!(p==='boat.no'&&b.was==='post')).map(([p,l,u])=>[p,l,u]).concat([['boat.gps','GPS 天線'],['boat.wifi','WiFi 天線'],['boat.volt','船上電壓'],['boat.bat','電源接在哪裡'],['boat.radar','雷達'],['boat.comp','磁羅經']]).filter(q=>filled(x,q[0])).map(([p,l,u])=>`${l}＝${text(x,p)}${u?' '+u:''}`);
@@ -124,16 +125,15 @@ const TIDY=(()=>{
   /* 把寫成 from（Set）的都改成 to。keep＝原來寫的留在設備備註；備註放不下的不改，列在 full。回傳 st：[[舊, 新]…] */
   function reword(X,f,from,to,keep,now){const st=[],full=[],r=RADIO.parse(f.p,to);if(r.err||!String(r.v).trim())return {err:r.err||'要改成什麼還沒填'};
     for(const x of X){const v=get(x,f.p);if(v===r.v||!from.has(v))continue;const n=clone(x),[K,q]=f.p.split('.'),M=MK[K];put(n,f.p,r.v);if(keep){n.note=add(x.note,`〔原本寫的〕${f.l}＝${flat(v)}`);if(n.note.length>F.note[1]){full.push(x);continue}}
-      /* 圖上移過的距離是從那個位置算的，換了位置就不準；兩種都是自己打的（只是換說法）才留著 */
-      if(M&&n[K].pos[q]&&M.opts(x,q).some(o=>o===v||o===r.v))delete n[K].pos[q];n.updated=now;st.push([x,n])}return {st,full}}
+      if(M&&n[K].pos[q]&&far(x,M,q,v,r.v))delete n[K].pos[q];n.updated=now;st.push([x,n])}return {st,full}}
   /* 單位清單也要一起改，不然選單裡還是舊的寫法 */
   const unitWord=(U,p,from,to)=>RADIO.mergeUnits(U.map(u=>from.has(u[p.slice(5)])?{...u,[p.slice(5)]:to}:u),[]);
-  return {fields,field,how,text,options,set,gaps,dups,pairs,bulk,hints,diff,canJoin,join,planOf,joinPj,joinRec,ship,toBoat,toFixed,recKind,wordy,presets,words,alike,reword,unitWord}})();
+  return {fields,field,how,text,options,set,gaps,dups,pairs,bulk,hints,diff,canJoin,join,planOf,joinPj,joinRec,ship,toFixed,recKind,wordy,presets,words,alike,reword,unitWord}})();
 /*@@PURE-END*/
 /* ================= 畫面 =================
- * tab 停在哪一頁、kind 看哪一種設備、f 沒填的看哪一欄、w 用詞看哪一欄、ids 沒填那一頁列的那幾臺（填好了也先留在原位，不然接著點的那一下會點到別臺）、
- * ship 要移到船臺的（設備 id → 船名、船型）、join 正在合的那幾筆、un 可以復原的、back 從這裡點進哪一臺 */
-const TD={tab:'dup',kind:'',f:'',w:'',ids:null,ship:new Map(),join:null,un:[],back:null};
+ * tab 停在哪一頁、kind 看哪一種設備、w 用詞看哪一欄、ids 沒填那一頁列的那幾臺（填好了也先留在原位，不然接著點的那一下會點到別臺）、
+ * join 正在合的那幾筆、un 可以復原的。沒填的看哪一欄是下一層的頁面，放在 view.iid（返回鈕回到全部欄位） */
+const TD={tab:'dup',kind:'',w:'',ids:null,join:null,un:[]},tdF=()=>view.name==='tidy'&&view.iid||'';
 const TDT=[['dup','重複'],['gap','沒填'],['word','用詞'],['ship','移到船臺']];
 const tdAll=()=>kindsOn().flatMap(stList),tdSp=x=>{const sp=svProjOf(x);return sp?sp.photos.length+sp.items.length:0},tdDups=()=>radio.err?[]:TIDY.dups(tdAll(),radio.cfg.nd),tdId=x=>x.code||stFull(x);
 
@@ -145,11 +145,11 @@ function tdMem(c){view.wd=view.pn=null;const swap=(L,P)=>{const m=new Map(P.filt
   radio.st=swap(radio.st,c.st);projects=swap(projects,c.pj);for(const [a] of c.is)if(a&&PB.m.has(a.sid))PB.m.get(a.sid).delete(a.id);for(const q of c.is)if(q[1])pbHold(q[1]);
   if(Object.keys(c.cfg).length)radio.cfg={...radio.cfg,...Object.fromEntries(Object.entries(c.cfg).map(([k,q])=>[k,q[1]]))}}
 async function tdSave(c){
-  if(!c.pj.length&&!c.is.length&&c.st.every(q=>q[0]&&q[1])){tdMem(c);for(const [,x] of c.st)radio.dirty.add(x.id);if(Object.keys(c.cfg).length)radio.cfgDirty=true;rTouch(null);return true}
+  if(!c.pj.length&&!c.is.length&&c.st.every(q=>q[0]&&q[1])){tdMem(c);later(...c.st.map(q=>RADIO.K.st+q[1].id),...(Object.keys(c.cfg).length?[RADIO.K.cfg]:[]));return true}
   busy(true,'正在整理…');
-  try{/* 還沒寫進手機的先寫完：等一下存不進去時，才退得回去 */if(!await rFlush())return false;clearTimeout(saveT);tdMem(c);
+  try{/* 還沒寫進手機的先寫完：等一下存不進去時，才退得回去 */if(!await flush())return false;const was=[radio.st,projects];tdMem(c);
     const key=(P,f)=>{const on=P.map(q=>q[1]).filter(Boolean),k=new Set(on.map(f));return [on.map(q=>[f(q),q]),P.map(q=>q[0]).filter(q=>q&&!k.has(f(q))).map(f)]},[a,b]=key(c.st,x=>RADIO.K.st+x.id),[d,e]=key(c.is,r=>pbKey(r.sid,r.id));
-    const ok=await store.batchRetry([...a,...d,['projects',projects],...(Object.keys(c.cfg).length?[[RADIO.K.cfg,radio.cfg]]:[])],[...b,...e]);if(!ok)tdMem(tdFlip(c));saveFail(ok);return ok}
+    const ok=await store.batchRetry([...a,...d,['projects',projects],...(Object.keys(c.cfg).length?[[RADIO.K.cfg,radio.cfg]]:[])],[...b,...e]);if(!ok){tdMem(tdFlip(c));/* 連順序都要跟原來一樣 */[radio.st,projects]=was}saveFail(ok);return ok}
   finally{busy(false)}}
 /* 改，並記下來可以復原。回傳有沒有存進去 */
 async function tdDo(c,msg){c={...tdNo(),...c};if(!await tdSave(c))return false;c.msg=msg;c.in=tdIn();c.at=c.st.map(q=>q[1]&&q[1].updated);TD.un.push(c);if(TD.un.length>20)TD.un.shift();return true}
@@ -184,7 +184,7 @@ function tdDup(L,i,many){const D=TIDY.diff(L).filter(r=>r.p!=='code'),k=RADIO.KI
   return `<div class="panel tdg" data-g="${L.map(x=>x.id).join('|')}"><div class="pbh"><b>${esc(RADIO.nameOf(L[0]))}</b><span>${many?k.n+'　':''}${L.length} 筆</span></div>${TIDY.hints(L,tdSp).map(s=>`<p class="note pbn">${esc(s)}</p>`).join('')}
     ${L.map(tdLine).join('')}${D.length?`<details class="tdd" data-sec="tdd${L[0].id}"${isOpen('tdd'+L[0].id,false)?' open':''}><summary>寫得不一樣的（${D.length}）</summary>${D.map(r=>`<p><b>${esc(r.l)}</b>${r.v.map((s,j)=>`<small>${esc(tdId(L[j]))}：${esc(s||'沒填')}</small>`).join('')}</p>`).join('')}</details>`:''}
     <div class="pad stack"><div class="two"><button class="b" data-act="tdNot">不是重複</button>${TIDY.canJoin(L[0].kind)?'<button class="b primary" data-act="tdJoin">合成一'+k.q+'</button>':'<button class="b danger" data-act="tdDel">刪除一筆</button>'}</div>
-      ${TIDY.canJoin(L[0].kind)?`<div class="chips">${L.some(x=>x.kind==='fixed'&&TIDY.ship(x))?'<button class="chip" data-act="tdShips">🚢 移到船臺</button>':''}<button class="chip" data-act="tdDel">刪除其中一筆</button></div>`:''}</div></div>`}
+      ${TIDY.canJoin(L[0].kind)?`<div class="chips">${L.some(tdMaybe)?'<button class="chip" data-act="tdShips">🚢 照片移到船臺</button>':''}<button class="chip" data-act="tdDel">刪除其中一筆</button></div>`:''}</div></div>`}
 const tdPick=b=>b.closest('[data-g]').dataset.g.split('|').map(id=>radio.st.find(x=>x.id===id)).filter(Boolean);
 function tdDupPage(){const G=tdDups(),many=new Set(tdAll().map(x=>x.kind)).size>1;
   return `<p class="note">${G.length?`找到 ${G.length} 組可能是同一個地方。先點進去看，再決定。`:'沒有看起來重複的。'}</p>${G.map((L,i)=>tdDup(L,i,many)).join('')}${G.length?'<p class="note">合成一臺：照片、平面圖、問題都會留著；兩邊寫得不一樣的由你選，沒選到的寫進設備備註（報告不會印）。</p>':''}`}
@@ -194,10 +194,11 @@ const tdJL=()=>{const J=TD.join,L=J?J.ids.map(id=>radio.st.find(x=>x.id===id)).f
 const tdPlans=L=>L.map((x,i)=>planReady(svPlanOf(svProjOf(x)))?i:-1).filter(i=>i>=0);
 /* 單位只寫不一樣的那一段：前面的分署都一樣，寫出來後面就被切掉 */
 const tdShort=V=>{const A=V.map(s=>s.split(' › '));while(A.every(a=>!a[0]||a.length>1&&a[0]===A.find(b=>b[0])[0])&&A.some(a=>a.length>1))A.forEach(a=>a[0]&&a.shift());return A.map(a=>a.join(' › '))};
-PG.tdj={dock(){const L=tdJOn(),ph=L.reduce((a,x)=>a+((svProjOf(x)||{photos:[]}).photos.length),0),n=ISS.many(L.flatMap(x=>pbList(x).filter(q=>!q.off&&q.st!=='ok')).map(q=>({sid:'',key:q.key})));
-    return `<div class="dock"><div><div class="dock-s"><span>${L.length<2?'至少要勾兩筆':[`照片 ${ph} 張`,`問題 ${n} 件`].join('、')+'，都會留著'}</span></div><div class="two"><button class="b" data-act="tdGo">取消</button><button class="b primary" data-act="tdJoinRun" ${L.length<2?'disabled':''}>合成一臺</button></div></div></div>`},
-  show(){const J=TD.join,A=tdJL();if(A.length<2)return go('tidy');const L=tdJOn(),D=(L.length>1?TIDY.diff(L):[]).map(r=>r.p==='unit'?{...r,v:tdShort(r.v)}:r),pl=tdPlans(L),at=(x,i)=>[String(i),`${tdId(x)} 的平面圖`];
-    app.innerHTML=bar(`<button class="back" data-act="tdGo">‹ 整理資料</button><div class="title">合成一臺</div>`)
+/* tmp＝做到一半的，App 重開不接著開 */
+PG.tdj={n:'合成一臺',tmp:1,dock(){const L=tdJOn(),ph=L.reduce((a,x)=>a+((svProjOf(x)||{photos:[]}).photos.length),0),n=ISS.many(L.flatMap(x=>pbList(x).filter(q=>!q.off&&q.st!=='ok')).map(q=>({sid:'',key:q.key})));
+    return `<div class="dock"><div><div class="dock-s"><span>${L.length<2?'至少要勾兩筆':[`照片 ${ph} 張`,`問題 ${n} 件`].join('、')+'，都會留著'}</span></div><div class="two"><button class="b" data-act="back">取消</button><button class="b primary" data-act="tdJoinRun" ${L.length<2?'disabled':''}>合成一臺</button></div></div></div>`},
+  show(){const J=TD.join,A=tdJL();if(A.length<2)return back();const L=tdJOn(),D=(L.length>1?TIDY.diff(L):[]).map(r=>r.p==='unit'?{...r,v:tdShort(r.v)}:r),pl=tdPlans(L),at=(x,i)=>[String(i),`${tdId(x)} 的平面圖`];
+    app.innerHTML=bar(`${backBtn()}<div class="title">合成一臺</div>`)
     +`<main>${A.length>2?`<h2>要合哪幾筆</h2><div class="panel">${A.map(x=>{const y=J.on.has(x.id);return `<button class="pbr our${y?' on':''}" data-act="tdjTick" data-id="${x.id}" aria-pressed="${y}"><i class="tk"></i><span>${esc(tdId(x))}<small>${esc(RADIO.unitLabel(x.unit))}・${stBrief(x)}</small></span></button>`}).join('')}</div>`:''}
       ${D.length||pl.length>1?`<h2>寫得不一樣的，用哪一筆的</h2><div class="panel form">${D.map(r=>`<label class="fld full"><span>${esc(r.l)}</span><select data-tdj="${r.p}">${kOpt(r.v.map((s,i)=>[String(i),r.p==='code'?s:`${s}（${tdId(L[i])}）`]).filter((q,i)=>r.v[i]),String(J.pick[r.p]??r.i))}</select></label>`).join('')}
         ${pl.length>1?`<label class="fld full"><span>平面圖（另一張會留著，在平面圖那一頁可以換）</span><select data-tdj="*plan">${kOpt(pl.map(i=>at(L[i],i)),String(J.plan??pl[0]))}</select></label>`:''}</div><p class="note">沒選到的會寫進設備備註，不會不見。備註不會印在報告裡。</p>`
@@ -205,35 +206,38 @@ PG.tdj={dock(){const L=tdJOn(),ph=L.reduce((a,x)=>a+((svProjOf(x)||{photos:[]}).
 async function tdJoinRun(){const J=TD.join,L=tdJOn();if(L.length<2||!pbOk())return;const x=L[0],r=TIDY.join(L,J.pick,rNow());if(r.over)return toast(`合起來的「${r.over}」太長，放不下。先到那一臺把${r.over}刪短，再回來合`);
   const P=L.map(svProjOf),pj=TIDY.joinPj(P,x.id,J.plan??tdPlans(L)[0]??-1,uid),old=P.filter(Boolean),R=L.map(pbRecs),n=TIDY.joinRec(R,x.id);
   if(!await tdDo({st:[[x,r.x],...L.slice(1).map(y=>[y,null])],pj:old.map((p,i)=>[p,i?null:pj]),is:[...R.flat().map(q=>[q,null]),...n.map(q=>[null,q])]},`合成一臺（${tdId(r.x)}）`))return toast('存不進去，兩筆都還在：請關閉 App 重開後再試');
-  TD.un[TD.un.length-1].in='dup';TD.tab='dup';TD.join=null;go('tidy');toast(`已經合成一臺：${RADIO.nameOf(r.x)}。要拆回來按「復原」`)}
+  TD.un[TD.un.length-1].in='dup';TD.join=null;back();toast(`已經合成一臺：${RADIO.nameOf(r.x)}。要拆回來按「復原」`)}
 
 /* ---------- 沒填 ---------- */
-const tdKinds=()=>kindsOn().filter(k=>stOf(k).length),tdKind=()=>{const K=tdKinds();if(!K.includes(TD.kind))TD.kind=K.includes(homeKind())?homeKind():K[0]||'fixed';return TD.kind},tdKindSel=()=>{const K=tdKinds();return K.length>1?`<select data-td="kind" aria-label="哪一種設備">${kOpt(K.map(k=>[k,RADIO.KIND[k].n]),tdKind())}</select>`:''};
+const tdKinds=()=>kindsOn().filter(k=>stOf(k).length),/* S＝記在哪裡（TD，或「依項目看」的 LK），a＝選單的 data-名稱 */tdKindOf=S=>{const K=tdKinds();if(!K.includes(S.kind))S.kind=K.includes(homeKind())?homeKind():K[0]||'fixed';return S.kind},tdKind=()=>tdKindOf(TD),tdKindSel=(a='td',S=TD)=>{const K=tdKinds();return K.length>1?`<select class="knd" data-${a}="kind" aria-label="哪一種設備">${kOpt(K.map(k=>[k,RADIO.KIND[k].n]),tdKindOf(S))}</select>`:''};
 /* 設備型號新增時就有預設的，不會沒填 */
 const tdFields=k=>TIDY.fields(k).filter(f=>f.p!=='model').map(f=>({f,g:TIDY.gaps(stList(k),f.p)}));
-function tdGapPage(){const k=tdKind(),{q}=RADIO.KIND[k],A=tdFields(k),now=A.find(a=>a.f.p===TD.f);
+function tdGapPage(){const k=tdKind(),{q}=RADIO.KIND[k],A=tdFields(k),now=A.find(a=>a.f.p===tdF());
   const row=a=>`<button class="pbr" data-act="tdField" data-p="${a.f.p}"><span>${esc(a.f.l)}<small>${[`已填 ${a.g.got.length}`,...Object.entries(RADIO.NAV).filter(([v])=>a.g[v].length).map(([v,t])=>`${t} ${a.g[v].length}`)].join('・')}</small></span><i class="${a.g.no.length?'tdn':''}">${a.g.no.length?`${a.g.no.length} ${q}沒填`:'✓'} ›</i></button>`;
   if(!now){const S=A.filter(a=>a.f.q||a.f.p==='sv.date'),I=A.filter(a=>!S.includes(a)),sec=(t,L)=>{const no=L.filter(a=>a.g.no.length);return no.length?`<h2>${t}</h2><div class="panel">${no.map(row).join('')}</div>`:''},ok=A.filter(a=>!a.g.no.length);
     return `${tdKindSel()}<p class="note">選一欄，看哪幾${q}沒填過，再標是沒有資料、沒有資訊，還是不必要。</p>${sec(stUI[k].sv+'清單',S)}${sec('設備資料',I)}${ok.length?`<details class="panel" data-sec="tdok"${isOpen('tdok',false)?' open':''} style="margin-top:14px"><summary>都看過的（${ok.length}）</summary><div>${ok.map(row).join('')}</div></details>`:''}`}
   const {f,g}=now;if(!TD.ids)TD.ids=g.no.map(x=>x.id);const on=new Set(TD.ids),X=stList(k),G=RX.groups(k,X.filter(x=>on.has(x.id))),mk=X.filter(x=>!on.has(x.id)&&RADIO.naOf(x,f.p));
-  return `<div class="soh tdh"><button class="chip" data-act="tdField" data-p="">‹ 全部欄位</button><select data-td="f" aria-label="看哪一欄">${kOpt(A.map(a=>[a.f.p,`${a.f.l}（${a.g.no.length}）`]),f.p)}</select></div>
+  return `<div class="soh tdh"><select data-td="f" aria-label="看哪一欄">${kOpt(A.map(a=>[a.f.p,`${a.f.l}（${a.g.no.length}）`]),f.p)}</select></div>
     <p class="note">${f.u||f.q&&f.q.u?`單位：${esc(f.u||f.q.u.replace('#','').trim())}。`:''}${TIDY.how(f.p)==='open'?'這一欄要點進去填。':''}${Object.entries(RADIO.NAX).map(([v,t])=>`${RADIO.NAV[v]}＝${t}`).join('；')}。標好的會寫在報告裡。</p>
     ${G.map(q=>`${q.label&&G.length>1?`<h2>${esc(q.label)}</h2>`:''}<div class="panel" style="margin-bottom:10px">${q.list.map(x=>tdRow(x,f)).join('')}</div>`).join('')||'<p class="empty">每一臺都填過、或標過原因了。</p>'}
     ${mk.length?`<details class="panel" data-sec="tdmk"${isOpen('tdmk',false)?' open':''}><summary>之前標過原因的（${mk.length}）</summary><div>${mk.map(x=>tdRow(x,f)).join('')}</div></details>`:''}`}
-/* 一臺一列：右邊直接選，不用點進去。填好了也留在原位 */
-function tdRow(x,f){const h=TIDY.how(f.p),na=RADIO.naOf(x,f.p),got=TIDY.text(x,f.p),O=TIDY.options(x,f,stList(x.kind)),raw=got?String(RADIO.get(x,f.p)):'',in0=O.some(o=>o[0]===raw);
+/* 一格的選單：空著的原因、選單上有的、別臺打過的、自己打 */
+function tdOpts(x,f){const h=TIDY.how(f.p),na=RADIO.naOf(x,f.p),got=TIDY.text(x,f.p),O=TIDY.options(x,f,stOf(x.kind)),raw=got?String(RADIO.get(x,f.p)):'',in0=O.some(o=>o[0]===raw);
   const own=h==='open'?[['__open','打開這一臺去填 ›']]:h==='k'?[]:[['__own',{n:'🔢 填數字…',d:'📅 選日期…'}[h]||'✏️ 自己打…']];
-  return `<div class="tdr${got||na?' on':''}" data-id="${x.id}"><button data-act="tdOpen" data-id="${x.id}">${esc(RADIO.nameOf(x))}<small>${esc(x.code)}</small></button><select data-tdf="${x.id}" aria-label="${esc(RADIO.nameOf(x))}">${kOpt([['','選一個…'],...(got&&!in0?[['__now',got]]:[]),{g:'空著，因為…',o:Object.entries(RADIO.NAV).map(([v,t])=>['__na:'+v,t])},{g:'要填內容',o:[...O,...own]}],na?'__na:'+na:got?in0?raw:'__now':'')}</select></div>`}
-function tdGapDock(){const f=TIDY.field(tdKind(),TD.f),{q}=RADIO.KIND[tdKind()];if(!f)return tdLast()?tdMsg():'';const n=tdLeft(f).length;
+  return kOpt([['','選一個…'],...(got&&!in0?[['__now',got]]:[]),{g:'空著，因為…',o:Object.entries(RADIO.NAV).map(([v,t])=>['__na:'+v,t])},{g:'要填內容',o:[...O,...own]}],na?'__na:'+na:got?in0?raw:'__now':'')}
+/* 一臺一列：右邊直接選，不用點進去。填好了也留在原位 */
+function tdRow(x,f){
+  return `<div class="tdr${RADIO.filled(x,f.p)||RADIO.naOf(x,f.p)?' on':''}" data-id="${x.id}"><button data-act="tdOpen" data-id="${x.id}">${esc(RADIO.nameOf(x))}<small>${esc(x.code)}</small></button><select data-tdf="${x.id}" aria-label="${esc(RADIO.nameOf(x))}">${tdOpts(x,f)}</select></div>`}
+function tdGapDock(){const f=TIDY.field(tdKind(),tdF()),{q}=RADIO.KIND[tdKind()];if(!f)return tdLast()?tdMsg():'';const n=tdLeft(f).length;
   return `<div class="dock"><div><div class="dock-s"><span>${n?`還有 ${n} ${q}沒填`:'這一欄都看過了'}</span>${tdUn()}</div>${n?`<select data-td="rest" aria-label="其餘的全部標成">${kOpt([['',`其餘 ${n} ${q}全部標成…`],...Object.entries(RADIO.NAV).map(([v,t])=>[v,`${t}（${RADIO.NAX[v]}）`])],'')}</select>`:tdNextF(f)}</div></div>`}
 /* 往下找還有沒填的，找到底就從頭 */
-const tdNext=(A,p,ok)=>{const i=A.findIndex(a=>a.f.p===p);return [...A.slice(i+1),...A.slice(0,Math.max(0,i))].find(ok)},tdNextF=f=>{const a=tdNext(tdFields(tdKind()),f.p,a=>a.g.no.length);return a?`<button class="b primary" data-act="tdField" data-p="${a.f.p}">下一欄：${esc(a.f.l)}（${a.g.no.length}）›</button>`:'<button class="b" data-act="tdField" data-p="">‹ 全部欄位</button>'};
+const tdNext=(A,p,ok)=>{const i=A.findIndex(a=>a.f.p===p);return [...A.slice(i+1),...A.slice(0,Math.max(0,i))].find(ok)},tdNextF=f=>{const a=tdNext(tdFields(tdKind()),f.p,a=>a.g.no.length);return a?`<button class="b primary" data-act="tdField" data-p="${a.f.p}">下一欄：${esc(a.f.l)}（${a.g.no.length}）›</button>`:'<button class="b" data-act="back">‹ 全部欄位</button>'};
 const tdLeft=f=>stList(tdKind()).filter(x=>!RADIO.filled(x,f.p)&&!RADIO.naOf(x,f.p)),tdMsg=()=>`<div class="dock"><div><div class="dock-s" style="margin:0"><span>剛剛：${esc(TD.un[TD.un.length-1].msg)}</span>${tdUn()}</div></div></div>`;
-/* 填一格。只換那一列和底下的操作列 */
-async function tdFill(x,f,v){const h=TIDY.how(f.p),back=()=>tdRowSet(x,f);let na='',val=v;if(v==='__open'){back();return tdOpen(x.id,f.p.startsWith('sv.')||f.q?'sv':'info')}if(v==='__now')return;
+/* 填一格。set(這一臺, 哪一格)＝只換畫面上的那一列和底下的操作列 */
+async function tdFill(x,f,v,set=tdRowSet){const h=TIDY.how(f.p),back=()=>set(x,f);let na='',val=v;if(v==='__open'){back();return tdOpen(x.id,f.p.startsWith('sv.')||f.q?'sv':'info')}if(v==='__now')return;
   if(v.startsWith('__na:')){na=v.slice(5);val=''}else if(v==='__own'){val=await kAsk(`${RADIO.nameOf(x)}：${f.l}`,h==='s'||h==='t'?TIDY.text(x,f.p):'',{type:h==='d'?'date':'',num:h==='n',u:f.u||'',max:h==='s'||h==='t'?RADIO.F[f.p][1]:20});if(val==null)return back()}
-  const y=radio.st.find(q=>q.id===x.id);if(!y)return;const r=TIDY.set(y,f.p,val,na,rNow());if(r.err){back();return toast(r.err)}await tdDo({st:[[y,r.x]]},`${tdId(y)} 的${f.l}`);tdRowSet(r.x,f)}
-function tdRowSet(x,f){const el=app.querySelector(`.tdr[data-id="${x.id}"]`);if(el&&TD.f===f.p)el.outerHTML=tdRow(x,f);const d=$('.dock');if(d&&view.name==='tidy')d.outerHTML=tdDock()}
+  const y=radio.st.find(q=>q.id===x.id);if(!y)return;const r=TIDY.set(y,f.p,val,na,rNow());if(r.err){back();return toast(r.err)}await tdDo({st:[[y,r.x]]},`${stFull(y)} 的${f.l}`);set(r.x,f)}
+function tdRowSet(x,f){const el=app.querySelector(`.tdr[data-id="${x.id}"]`);if(el&&tdF()===f.p)el.outerHTML=tdRow(x,f);const d=$('.dock');if(d&&view.name==='tidy')d.outerHTML=tdDock()}
 
 /* ---------- 用詞 ---------- */
 /* 單位是每一種設備共用的，要一起改 */
@@ -256,39 +260,43 @@ const tdKs={btn:'改成一樣',pre:'改成：',rows(id){const {a}=tdWNow();if(!a
     const u=f.p.startsWith('unit.')?{units:[radio.cfg.units,TIDY.unitWord(radio.cfg.units,f.p,on,to.t)]}:{};if(!await tdDo({st:q.st,cfg:u},`${q.st.length} 處改成「${to.t}」`))return;
     view.ks=null;soRender();toast(`已把 ${q.st.length} 處改成「${to.t}」${q.full.length?`。設備備註放不下，沒有改的：${q.full.map(tdId).join('、')}`:''}`)}};
 
-/* ---------- 移到船臺 ---------- */
-const tdShipOf=x=>TD.ship.get(x.id)||{no:'',type:'',post:false,...(TIDY.ship(x)||{})},tdTypes=()=>[['','之後再選'],...Object.keys(BOAT.T).map(t=>[t,BOAT.T[t].n])];
-const tdShipIn=(x,s)=>`<label class="fld"><span>船名或編號</span><input data-tds="no" data-id="${x.id}" value="${esc(s.no)}" maxlength="${RADIO.F['boat.no'][1]}" placeholder="例：PP-0003" autocomplete="off"></label><label class="fld"><span>船型</span><select data-tds="type" data-id="${x.id}">${kOpt(tdTypes(),s.type)}</select></label>`;
-function tdShipRow(x){const y=TD.ship.has(x.id);return `<div class="tds" data-id="${x.id}"><button class="pbr our${y?' on':''}" data-act="tdShip" data-id="${x.id}" aria-pressed="${y}"><i class="tk"></i><span>${esc(RADIO.nameOf(x))}<small>${esc(x.code)}・${stBrief(x)}</small></span></button>${y?`<div class="form">${tdShipIn(x,tdShipOf(x))}</div>`:''}</div>`}
-function tdShipPage(){const X=stList('fixed'),A=X.filter(TIDY.ship),B=X.filter(x=>!A.includes(x)),C=stList('boat').filter(x=>x.boat.was);for(const id of [...TD.ship.keys()])if(!X.some(x=>x.id===id))TD.ship.delete(id);
-  const sec=(t,L)=>L.length?`<h2>${t}</h2><div class="panel">${L.map(tdShipRow).join('')}</div>`:'';
-  return `<p class="note">以前記在固定臺的船，勾起來一次移過去。照片、問題、寫過的字都會跟著走。</p>${sec('看起來是船上的',A)}${sec(A.length?'其他固定臺':'固定臺',B)||(A.length?'':'<p class="empty">沒有固定臺。</p>')}
-    ${C.length?`<details class="panel" data-sec="tdwas"${isOpen('tdwas',false)?' open':''} style="margin-top:14px"><summary>從固定臺移過來的（${C.length}）</summary><div>${C.map(x=>`<div class="pbh tdw"><b>${esc(RADIO.nameOf(x))}</b><button class="chip" data-act="tdOpen" data-id="${x.id}">打開</button><button class="chip" data-act="tdBack" data-id="${x.id}">移回固定臺</button></div>`).join('')}</div></details>`:''}`}
+/* ---------- 船上的照片移到船臺 ----------
+ * 只移照片：在「整理照片」打勾、選哪一艘；到了船臺先放在「還沒分類」，由使用者自己分。這一臺的文字、平面圖、問題都不動 */
+const tdPhN=x=>{const sp=svProjOf(x);return sp?sp.photos.length:0},tdMaybe=x=>x.kind==='fixed'&&!!tdPhN(x)&&!!TIDY.ship(x),tdBoat=id=>go('sort',id,null,{f:SO_ALL,to:'__bt'});
+RX.so=x=>x.kind==='fixed'?{__bt:{t:'🚢 移到船臺',say:'點船上的照片打勾',pick:tdPickBoat}}:{};
+/* 選哪一艘；還沒有那一艘就當場新增，名稱空著也可以，之後再補。取消回 null */
+function tdPickBoat(x,n){return new Promise(res=>{const B=stList('boat'),key=s=>RADIO.codeKey(s).replace(/[-_.·/\s]/g,''),find=s=>key(s)?B.find(b=>key(b.boat.no)===key(s)):null,g=TIDY.ship(x),hit=g&&find(g.no);let v=hit?hit.id:g&&g.no||!B.length?'new':'';
+  const m=modal(`<p><b>把${n>1?`這 ${n} 張照片`:'這張照片'}移到船臺</b></p><div class="stack"><select data-bt="s" aria-label="哪一艘船">${kOpt([...(v?[]:[['','哪一艘…']]),...B.map(b=>[b.id,stLab(b)]),['new','＋ 新的船臺']],v)}</select>
+      <label class="fld"><span>船名或編號（可以之後再填）</span><input data-bt="no" value="${esc(g?g.no:'')}" maxlength="${RADIO.F['boat.no'][1]}" placeholder="例：PP-0003" autocomplete="off"></label>
+      <p class="note" style="margin:0">只移照片，會放在「還沒分類」，到船臺再分。這一臺的文字、平面圖、問題都不會動。</p></div>
+    <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">移過去</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;const s=mm.querySelector('[data-bt="no"]').value.trim();mm.remove();if(b.dataset.r!=='1')return res(null);
+      /* 打的名稱已經有了，就是那一艘 */const y=v==='new'?find(s):radio.st.find(q=>q.id===v);res(y?{x:y,k:''}:{x:tdNewBoat(x,s),k:'',undo:tdEmptyBoat})});
+  const set=()=>{m.querySelector('.fld').hidden=v!=='new';m.querySelector('[data-r="1"]').disabled=!v};set();m.classList.add('top');m.addEventListener('click',e=>{if(e.target===m)res(null)});m.addEventListener('change',e=>{if(e.target.dataset.bt==='s'){v=e.target.value;set()}})})}
+/* 單位、會勘日期先照原本那一臺的 */
+function tdNewBoat(x,no){const y=RADIO.blank(uid(),rNow(),'boat');y.code=RADIO.nextCode(stOf('boat'),RADIO.KIND.boat.pre);y.unit={...x.unit,post:''};y.sv.date=x.sv.date||today();y.sv.who=x.sv.who;y.boat.no=no;radio.st.push(y);rTouch(y);return y}
+/* 復原：剛才新增的那一艘還是空的，就一起拿掉 */
+const tdEmptyBoat=y=>tdSp(y)||TIDY.bulk(y)>(y.boat.no?1:0)||pbRecs(y).length?null:stDrop(y);
+function tdShipPage(){const X=stList('fixed').filter(tdPhN),A=X.filter(TIDY.ship),B=X.filter(x=>!A.includes(x)),C=stList('boat').filter(x=>x.boat.was);
+  const row=x=>`<button class="pbr" data-act="tdBoat" data-id="${x.id}"><span>${esc(RADIO.nameOf(x))}<small>${x.code&&x.code!==RADIO.nameOf(x)?esc(x.code)+'・':''}照片 ${tdPhN(x)} 張</small></span><i aria-hidden="true">›</i></button>`,sec=(t,L)=>L.length?`<h2>${t}</h2><div class="panel">${L.map(row).join('')}</div>`:'';
+  return `<p class="note">點一臺，把船上的照片打勾移到船臺。只移照片，到船臺再分類。</p>${sec('看起來是船上的',A)}${sec(A.length?'其他固定臺':'固定臺',B)||(A.length?'':'<p class="empty">固定臺都沒有照片。</p>')}
+    ${C.length?`<details class="panel" data-sec="tdwas"${isOpen('tdwas',false)?' open':''} style="margin-top:14px"><summary>以前整臺移過來的（${C.length}）</summary><div>${C.map(x=>`<div class="pbh tdw"><b>${esc(RADIO.nameOf(x))}</b><button class="chip" data-act="tdOpen" data-id="${x.id}">打開</button><button class="chip" data-act="tdBack" data-id="${x.id}">移回固定臺</button></div>`).join('')}</div></details>`:''}`}
 /* 換種類：設備、照片放在哪一項、記下來的問題一起換。L＝[[設備, 換好的]…] */
 async function tdKindTo(L,msg){if(!pbOk())return false;const pj=L.map(([x,n])=>{const sp=svProjOf(x);return sp&&[sp,PHO.fit(sp,n.kind)]}).filter(Boolean),is=L.flatMap(([x,n])=>pbRecs(x).map(r=>[r,TIDY.recKind(r,n.kind)]));
   /* 全部走同一個交易：設備換了種類、照片還在舊的分類，會有一段時間對不起來 */
   if(!await tdDo({st:L,pj,is},msg)){toast('存不進去，都還在原來的地方：請關閉 App 重開後再試');return false}for(const [x] of L)delete stTab[x.id];return true}
-const TDSAY='照片、問題、寫過的字都會跟著過去。固定臺才有的（線長、天線怎麼固定、電瓶、地址…）會寫進設備備註。平面圖會留著，但船臺沒有平面圖那一頁，移回固定臺才看得到。';
-async function tdShipRun(){const L=stList('fixed').filter(x=>TD.ship.has(x.id));if(!L.length)return;const no=L.filter(x=>!tdShipOf(x).no.trim()).length;if(!await choose(`把 ${L.length} 臺移到船臺？`,`${no?`有 ${no} 臺還沒填船名，可以之後再補。`:''}${TDSAY}`,[['1','移過去','primary']]))return;
-  const now=rNow();if(!await tdKindTo(L.map(x=>[x,TIDY.toBoat(x,tdShipOf(x),now)]),`${L.length} 臺移到船臺`))return;TD.ship.clear();soRender();toast(`已把 ${L.length} 臺移到船臺。要拿回來按「復原」`)}
-/* 只移這一臺：在「設備資料」最下面 */
-function tdShipOne(x){const s={type:'',...(TIDY.ship(x)||{no:'',post:false})};const m=modal(`<p><b>把「${esc(stFull(x))}」移到船臺</b></p><p class="note">${TDSAY}</p><div class="form" style="padding:0">${tdShipIn(x,s)}</div><div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">移過去</button></div>`,async(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();if(b.dataset.r!=='1')return;
-    if(await tdKindTo([[x,TIDY.toBoat(x,s,rNow())]],`${tdId(x)} 移到船臺`)){render();scrollTo(0,0);toast('已移到船臺。要拿回來，在「設備資料」最下面按「移回固定臺」')}});m.classList.add('top');
-  for(const ev of ['input','change'])m.addEventListener(ev,e=>{const k=e.target.dataset.tds;if(k)s[k]=e.target.value;e.stopPropagation()})}
 async function tdBack(x){if(!await ask(`把「${stFull(x)}」移回固定臺？照片、問題都會跟著回去；只有船臺才有的（船型、停靠港…）會寫進設備備註。`,'移回去'))return;
   if(await tdKindTo([[x,TIDY.toFixed(x,rNow())]],`${tdId(x)} 移回固定臺`)){soRender();toast('已移回固定臺')}}
 
 /* ---------- 這一頁 ---------- */
-const tdDock=()=>{const {tab}=TD;if(tab==='gap')return tdGapDock();if(tab==='word')return tdWNow().a?ksDock():'';if(tab==='ship'&&TD.ship.size)return `<div class="dock"><div><div class="dock-s"><span>已勾 ${TD.ship.size} 臺</span>${tdUn()}</div><button class="b primary" data-act="tdShipRun">🚢 移到船臺</button></div></div>`;return tdLast()?tdMsg():''};
-PG.tidy={dock:tdDock,ks:tdKs,show(){if(radio.err||!radio.st.length)return go('list');const n={dup:tdDups().length};
-  app.innerHTML=bar(`<button class="back" data-act="home">‹ ${RADIO.KIND[homeKind()].n}</button><div class="title">整理資料</div>`)
-  +`<main><div class="tabs many" role="tablist">${TDT.map(([v,t])=>`<button role="tab" aria-selected="${TD.tab===v}" class="${TD.tab===v?'on':''}" data-act="tdTab" data-v="${v}">${t}${n[v]?`（${n[v]}）`:''}</button>`).join('')}</div>
+const tdDock=()=>{const {tab}=TD;if(tab==='gap')return tdGapDock();if(tab==='word')return tdWNow().a?ksDock():'';return tdLast()?tdMsg():''};
+PG.tidy={n:'整理資料',dock:tdDock,ks:tdKs,st(v){if(!v)return {tab:TD.tab,kind:TD.kind,w:TD.w};if(TDT.some(q=>q[0]===v.tab))TD.tab=v.tab;for(const k of ['kind','w'])if(typeof v[k]==='string')TD[k]=v[k]},show(){if(radio.err||!radio.st.length)return go('list');const n={dup:tdDups().length},one=TD.tab==='gap'&&!!TIDY.field(tdKind(),tdF());
+  app.innerHTML=bar(`${backBtn()}<div class="title">${one?'查漏填':'整理資料'}</div>`)
+  +`<main>${one?'':`<div class="tabs many" role="tablist">${TDT.map(([v,t])=>`<button role="tab" aria-selected="${TD.tab===v}" class="${TD.tab===v?'on':''}" data-act="tdTab" data-v="${v}">${t}${n[v]?`（${n[v]}）`:''}</button>`).join('')}</div>`}
     ${{dup:tdDupPage,gap:tdGapPage,word:tdWordPage,ship:tdShipPage}[TD.tab]()}</main>${tdDock()}`}};
-/* 點進某一臺看，返回時回到同一個位置 */
-function tdOpen(id,tab){TD.back={id,y:scrollY};if(tab)stTab[id]=tab;go('station',id)}
-{const home=RX.home;RX.home=()=>{TD.back=null;const a=home(),n=a?tdDups().length:0;return a?`<div class="two">${a}<button class="b" data-act="tdGo">🧹 整理資料${n?`（${n}）`:''}</button></div>`:''}}
-RX.from=x=>TD.back&&TD.back.id===x.id?['tdRet','整理資料']:null;
-RX.manage=x=>x.kind==='fixed'?'<button class="b" data-act="tdShipOne" style="margin-bottom:10px">🚢 移到船臺</button>':x.kind==='boat'&&x.boat.was?`<button class="b" data-act="tdBack" data-id="${x.id}" style="margin-bottom:10px">移回固定臺</button>`:'';
+function tdOpen(id,tab){if(tab)stTab[id]=tab;go('station',id)}
+function tdField(p){TD.ids=null;go('tidy',null,p,{swap:!!tdF(),y:0})}
+{const home=RX.home;RX.home=()=>{const a=home(),n=a.length?tdDups().length:0;return a.length?[...a,`<button class="b" data-act="tdGo">🧹 整理資料${n?`（${n}）`:''}</button>`]:a}}
+RX.manage=x=>x.kind==='fixed'?tdPhN(x)?`<button class="b" data-act="tdBoat" data-id="${x.id}" style="margin-bottom:10px">🚢 照片移到船臺</button>`:'':x.kind==='boat'&&x.boat.was?`<button class="b" data-act="tdBack" data-id="${x.id}" style="margin-bottom:10px">移回固定臺</button>`:'';
 
 /* ---------- 問題彙整：合併差不多的問題 ----------
  * 只改名稱怎麼歸類，各地點記的內容不動，所以隨時可以拆開 */
@@ -302,8 +310,8 @@ const pbKs={btn:'合併',pre:'叫做：',rows(id){const {N,G}=pbMg(),g=G[+id.sli
 /* N＝要合在一起的、to＝{k 用哪一個, t 名稱}。自己打的名稱剛好是別的問題（用過的、或選單上的），就併到那一個。回傳要說的話 */
 async function pbUnite(N,to){const {pg}=radio.cfg,own=ISS.tkey(to.t),key=to.k||ISS.root(own,pg),at=to.k||key!==own||pbNames().some(q=>q.k===key)?key:(N.find(q=>q.fix)||N[0]).k,L=N.filter(q=>q.k!==at);
   const msg=L.length?`${L.length+1} 種合成「${to.t}」`:`改名稱：${to.t}`;return await tdDo({cfg:{pg:[pg,ISS.unite(pg,L.map(q=>[q.k,q.t]),at,to.t,rNow())]}},msg)&&(L.length?`已把 ${msg}`:`已改成「${to.t}」`)}
-PG.pbm={dock:()=>ksDock(),ks:pbKs,show(){const {N,G}=pbMg();if(N.length<2&&!tdLast())return go('pb');G.forEach((g,i)=>ksOf('s'+i,g.map(q=>q.k)));
-  app.innerHTML=bar(`<button class="back" data-act="pbGo">‹ 問題彙整</button><div class="title">合併差不多的問題</div>`)
+PG.pbm={n:'合併問題',dock:()=>ksDock(),ks:pbKs,show(){const {N,G}=pbMg();if(N.length<2&&!tdLast())return back();G.forEach((g,i)=>ksOf('s'+i,g.map(q=>q.k)));
+  app.innerHTML=bar(`${backBtn()}<div class="title">合併差不多的問題</div>`)
   +`<main><p class="note">合在一起的，彙整、報告、講稿都算同一種。各地點原本記的不會變，之後按「✏️ 修改」可以拆開。</p>
     ${G.length?`<h2>看起來是同一個意思</h2>${G.map((g,i)=>ksCard('s'+i)).join('')}<p class="note">不一樣的就取消打勾。</p>`:''}
     <h2>全部的問題（${N.length}）</h2><div class="panel">${N.map(r=>ksRow('all',r)).join('')}</div></main>${ksDock()}`}};
@@ -313,9 +321,9 @@ PG.pbm={dock:()=>ksDock(),ks:pbKs,show(){const {N,G}=pbMg();if(N.length<2&&!tdLa
 const pbfL=()=>{const {S,name}=pbScope(),A=[...S.open,...S.ok].filter(q=>q.key===view.pid);return {S,name,L:S.X.flatMap(x=>A.filter(q=>q.x===x))}},pbfK=q=>q.sid+':'+q.id;
 /* 文字框照字數長高，不然寫得長的只看得到前兩行。新的手機會自己長（field-sizing），舊的照字數估 */
 const pbRows=t=>Math.min(8,Math.max(2,t.split('\n').reduce((a,l)=>a+Math.ceil((l.length||1)/17),0)));
-PG.pbf={dock:()=>tdLast()?tdMsg():'',show(){const {S,name,L}=pbfL(),{pg}=radio.cfg;if(!L.length)return go('pb');const W=view.w=ISS.ways(L).map(w=>({...w,k:L.filter(q=>q.do.trim()===w.s).map(pbfK),at:[...new Set(L.filter(q=>q.do.trim()===w.s).map(q=>q.at))]})),U=ISS.under(view.pid,pg),raw=new Map(L.map(q=>[q.key0,q.t0]));
+PG.pbf={n:'修改問題',dock:()=>tdLast()?tdMsg():'',show(){const {pg}=radio.cfg;/* 剛剛併到別的問題了，就看併好的那一個 */view.pid=ISS.root(view.pid,pg);const {S,name,L}=pbfL();if(!L.length)return back();const W=view.w=ISS.ways(L).map(w=>({...w,k:L.filter(q=>q.do.trim()===w.s).map(pbfK),at:[...new Set(L.filter(q=>q.do.trim()===w.s).map(q=>q.at))]})),U=ISS.under(view.pid,pg),raw=new Map(L.map(q=>[q.key0,q.t0]));
   const sel=(f,O,lab)=>{const v=ISS.same(L,f);return `<label class="fld"><span>${lab}</span><select data-pbg2="${f}">${kOpt([...(v===null?[['__','各地點不一樣']]:[]),...O],v===null?'__':v)}</select></label>`};
-  app.innerHTML=bar(`<button class="back" data-act="pbGo">‹ 問題彙整</button><div class="title">修改問題</div>`)
+  app.innerHTML=bar(`${backBtn()}<div class="title">修改問題</div>`)
   +`<main>${name?`<p class="note">只有：${esc(name)}。要改全部地點，先回上一頁選「全部」。</p>`:''}
     <div class="panel form"><label class="fld full"><span>問題的名稱</span><input data-pbn value="${esc(L[0].t)}" maxlength="${ISS.LEN.t}" autocomplete="off"></label>${sel('lv',ISS.LV,'急迫程度')}${sel('ask',ISS.ASK,'要上級協助什麼')}</div>
     <h2>建議作法${W.length>1?`（${W.length} 種寫法）`:''}</h2><div class="panel">${(W.length?W:[{s:'',k:L.map(pbfK),at:[]}]).map((w,i)=>`<div class="tdy">${W.length>1?`<div class="pbh"><small>${esc(w.at.join('、'))}</small>${w.s?`<button class="chip" data-act="pbWay" data-i="${i}">全部用這個</button>`:''}</div>`:''}<textarea data-pbw="${i}" rows="${pbRows(w.s)}" maxlength="${ISS.LEN.do}" aria-label="建議作法" placeholder="例：更換接地箱">${esc(w.s)}</textarea></div>`).join('')}</div>
@@ -333,8 +341,9 @@ const pbfDock=()=>{const d=$('.dock');if(d)d.outerHTML=PG.pbf.dock();else if(tdL
 
 /* ---------- 按鈕、欄位 ---------- */
 Object.assign(ACT,{
-  tdGo(){TD.back=TD.ids=null;go('tidy')},tdRet(){const y=TD.back?TD.back.y:0;TD.back=null;go('tidy');scrollTo(0,y)},tdUndo,tdTab(b){TD.tab=b.dataset.v;TD.f='';TD.ids=null;view.ks=view.wd=null;render();scrollTo(0,0)},tdOpen(b){tdOpen(b.dataset.id)},
-  tdField(b){TD.f=b.dataset.p;TD.ids=null;render();scrollTo(0,0)},
+  tdGo(){TD.ids=null;go('tidy')},tdUndo,tdTab(b){TD.tab=b.dataset.v;TD.ids=null;view.ks=view.wd=null;render();scrollTo(0,0)},tdOpen(b){tdOpen(b.dataset.id)},
+  /* 換看別欄不多疊一層：返回一次就回到全部欄位 */
+  tdField(b){tdField(b.dataset.p)},tdBoat(b){tdBoat(b.dataset.id)},
   tdWord(b){TD.w=b.dataset.p;view.ks=view.wd=null;render();scrollTo(0,0)},
   /* 刪掉的設備不用再記「不是重複」 */
   async tdNot(b){const L=tdPick(b),on=new Set(radio.st.map(x=>x.id)),nd=radio.cfg.nd.filter(s=>s.split('|').every(id=>on.has(id)));if(await tdDo({cfg:{nd:[radio.cfg.nd,[...new Set([...nd,...TIDY.pairs(L)])]]}},`${RADIO.nameOf(L[0])} 不是重複`))soRender()},
@@ -342,9 +351,8 @@ Object.assign(ACT,{
   tdjTick(b){const {on}=TD.join,id=b.dataset.id;if(!on.delete(id))on.add(id);TD.join.pick={};TD.join.plan=null;soRender()},
   async tdDel(b){const L=tdPick(b),id=await choose('刪除哪一筆？','選了之後還會再確認。',L.map(x=>[x.id,`${tdId(x)}（${RADIO.unitLabel(x.unit)||'沒有填單位'}）`,'danger'])),x=L.find(y=>y.id===id);if(!x)return;const sp=svProjOf(x),n=sp?sp.photos.length:0;
     if(!await ask2(`刪除「${tdId(x)}」？`,`這${RADIO.kindOf(x).q}的基本資料、${n?`${n} 張照片、`:''}平面圖、記下來的問題都會一起刪除，無法復原。要留著的話，改用「合成一臺」。`))return;if(!await stDrop(x))return toast('刪除失敗，資料都還在：請關閉 App 重開後再試');soRender();toast('已刪除')},
-  tdShips(b){TD.tab='ship';for(const x of tdPick(b)){const s=x.kind==='fixed'&&TIDY.ship(x);if(s)TD.ship.set(x.id,{type:'',...s})}render();scrollTo(0,0)},
-  tdShip(b){const x=radio.st.find(q=>q.id===b.dataset.id);if(!x)return;if(!TD.ship.delete(x.id))TD.ship.set(x.id,tdShipOf(x));b.closest('.tds').outerHTML=tdShipRow(x);const d=$('.dock');if(d&&TD.ship.size>0)d.outerHTML=tdDock();else soRender()},
-  tdShipRun,tdShipOne(){const x=curSt();if(x)tdShipOne(x)},tdBack(b){const x=radio.st.find(q=>q.id===b.dataset.id);if(x)return tdBack(x)},
+  /* 這一組只有一臺像船上的就直接打開，不只一臺就到那一頁選 */
+  tdShips(b){const L=tdPick(b).filter(tdMaybe);if(L.length===1)return tdBoat(L[0].id);TD.tab='ship';render();scrollTo(0,0)},tdBack(b){const x=radio.st.find(q=>q.id===b.dataset.id);if(x)return tdBack(x)},
   ksTick(b){const id=b.dataset.i,S=ksOf(id),y=!S.on.delete(b.dataset.v);if(y)S.on.add(b.dataset.v);b.classList.toggle('on',y);b.setAttribute('aria-pressed',y);ksSet(id)},
   ksRun(b){const id=b.dataset.i,to=ksTo(id);if(to)return ksP().run(new Set(ksOf(id).on),to)},
   pbMrg(){go('pbm')},pbFix(b){go('pbf',b.closest('[data-pbk]').dataset.pbk)},/* 別處寫的作法會被換掉，所以要能復原。字從格子裡拿：可能剛改過 */
@@ -352,12 +360,11 @@ Object.assign(ACT,{
     if(!is.length)return toast('已經都一樣了');if(await tdDo({is},`${is.length} 處換成同一個建議作法`)){soRender();toast(`${is.length} 處換成同一個建議作法`)}},
   async pbSplit(b){const {pg}=radio.cfg,k=b.dataset.k,t=ISS.nameOf(k,pg);if(await tdDo({cfg:{pg:[pg,ISS.split(pg,k,rNow())]}},`拆開「${t}」`)){soRender();toast(`已拆開，「${t}」自己算一種`)}}});
 FLD.push((e,t)=>{const d=t.dataset,fin=e.type==='change',v=t.value;
-  if(d.td!==undefined){if(!fin)return true;if(d.td==='kind'){TD.kind=v;TD.f=TD.w='';TD.ids=null}else if(d.td==='f'){TD.f=v;TD.ids=null}else if(d.td==='w')TD.w=v;
-    else if(v){const f=TIDY.field(tdKind(),TD.f),L=tdLeft(f),now=rNow();if(L.length)tdDo({st:L.map(x=>[x,TIDY.set(x,f.p,'',v,now).x])},`${L.length} 處標成${RADIO.NAV[v]}`).then(ok=>{soRender();if(ok)toast(`已把 ${L.length} 處的「${f.l}」標成${RADIO.NAV[v]}`)});return true}
+  if(d.td!==undefined){if(!fin)return true;if(d.td==='f'){tdField(v);return true}if(d.td==='kind'){TD.kind=v;TD.w='';TD.ids=null}else if(d.td==='w')TD.w=v;
+    else if(v){const f=TIDY.field(tdKind(),tdF()),L=tdLeft(f),now=rNow();if(L.length)tdDo({st:L.map(x=>[x,TIDY.set(x,f.p,'',v,now).x])},`${L.length} 處標成${RADIO.NAV[v]}`).then(ok=>{soRender();if(ok)toast(`已把 ${L.length} 處的「${f.l}」標成${RADIO.NAV[v]}`)});return true}
     view.ks=view.wd=null;render();scrollTo(0,0);return true}
-  if(d.tdf!==undefined){if(fin){const x=radio.st.find(q=>q.id===d.tdf),f=TIDY.field(tdKind(),TD.f);if(x&&f)tdFill(x,f,v)}return true}
+  if(d.tdf!==undefined){if(fin){const x=radio.st.find(q=>q.id===d.tdf),f=TIDY.field(tdKind(),tdF());if(x&&f)tdFill(x,f,v)}return true}
   if(d.tdj!==undefined){if(fin){if(d.tdj==='*plan')TD.join.plan=+v;else TD.join.pick[d.tdj]=+v}return true}
-  if(d.tds!==undefined){const s=TD.ship.get(d.id);if(s)s[d.tds]=v;return true}
   if(d.ks!==undefined){if(!fin)return true;const S=ksOf(d.ks),old=S.to;if(v!=='new'){S.to=v;ksSet(d.ks)}else kAsk(ksP().pre==='叫做：'?'問題的名稱':'改成什麼？',S.own||(ksTo(d.ks)||{}).t||'',{max:60}).then(s=>{if(s){S.own=s;S.to='own'}else S.to=old;ksSet(d.ks)});return true}
   if(d.pbn!==undefined){if(fin&&pbOk())pbfName(t);return true}
   if(d.pbg2!==undefined){if(fin&&v!=='__'){pbfSet(pbfL().L.map(pbfK),{[d.pbg2]:v});const o=t.querySelector('option[value="__"]');if(o)o.remove()}return true}

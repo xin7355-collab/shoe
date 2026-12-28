@@ -146,7 +146,7 @@ const BOAT=(()=>{
     {k:'bfeed',n:'饋線進艙',s:'饋線進艙',w:[],f:[{p:'boat.feed',l:'從哪裡進艙',o:FEED}]},{k:'bgps',n:'GPS 天線',s:'GPS',dv:'gps',f:[{...at('gps'),l:'裝在哪裡'}]},{k:'bwifi',n:'WiFi 天線',s:'WiFi',dv:'wifi',f:[{...at('wifi'),l:'裝在哪裡'}]},
     {k:'bpwr',n:'電源',s:'電源',dv:'bat',all:1,f:[{p:'boat.volt',l:'船上電壓',u:'船上電壓 #',o:VOLT},{...at('bat'),l:'接在哪裡'},{p:'boat.pwr',l:'電怎麼接',o:PWR}]},{k:'bgnd',n:'接地系統',s:'接地',w:[],f:[{p:'boat.gnd',l:'電源負極和船體',o:GND}]},
     {k:'bold',n:'船上原有的雷達、羅經',s:'雷達羅經',dv:'radar',all:1,w:['radar','comp'],f:[{...at('radar'),l:'雷達在哪裡',u:'雷達：#'},{...at('comp'),l:'磁羅經在哪裡',u:'羅經：#'}]}];
-  const M=MOB.make({k:'boat',nm:{type:'船型',idk:'no',id:'船名或編號',on:'船上',pl:'船圖'},T,DEV,HOW,MUST,io:['艙內','艙外'],out:new Set(['roof','mast','arch','rail','open']),list,seq,route,rules,steps,bom,rep,far:20000,over:()=>300,
+  const M=MOB.make({k:'boat',nm:{it:'船',type:'船型',idk:'no',id:'船名或編號',on:'船上',pl:'船圖'},T,DEV,HOW,MUST,io:['艙內','艙外'],out:new Set(['roof','mast','arch','rail','open']),list,seq,route,rules,steps,bom,rep,far:20000,over:()=>300,
     pick:[{f:'volt',n:'船上電壓',v:()=>''},{f:'pwr',n:'電怎麼接',v:x=>(M.plan(x).P.bat.how==='batt'?PWR[1]:PWR[0])},{f:'feed',n:'饋線進艙',v:()=>FEED[0]},{f:'gnd',n:'接地系統',v:x=>metal(x)?'':GND[0]}],
     lead,tail:(x,f)=>f==='bat'?[volTip(x),gndTip(x)].filter(Boolean):[],
     /* was＝從固定臺移過來的（post：船名本來寫在安檢所那一格）。畫面上不顯示，移回去時才知道怎麼放 */kind:{n:'船臺',pre:'APX6500-B',F:{no:['s',30],port:['s',30],hull:['s',20],L:['n',2000,150000],W:['n',800,25000],was:['s',10]},words:x=>[x.boat.no,x.boat.port,x.boat.type?T[x.boat.type].n:''],
