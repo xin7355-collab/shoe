@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,CAM:CM}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,CAM};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,CAM:CM,FIT:FT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,CAM,FIT};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -1166,7 +1166,11 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
   {const L=['a','b','c','d'];ok(S.move(L,'c',0).join('')==='cabd'&&S.move(L,'a',9).join('')==='bcda'&&S.move(L,'b',2).join('')==='acbd'&&S.move(L,'b',-3).join('')==='bacd'&&S.move(L,'z',1)===L&&L.join('')==='abcd','移到第幾個')}
   bad=0;for(let t=0;t<500;t++){let L=Array.from({length:1+rnd(12)},(_,i)=>'i'+i);const n=L.length;for(let k=0;k<20;k++){const id=L[rnd(n)],to=rnd(n+4)-2,o=S.move(L,id,to);if(o.length!==n||new Set(o).size!==n||o.indexOf(id)!==Math.max(0,Math.min(n-1,to))||o.filter(q=>q!==id).join()!==L.filter(q=>q!==id).join())bad++;L=o}}ok(!bad,'亂移 10000 次：只有那一個動，其他的順序不變：'+bad);
   /* 分冊：不會漏掉，順序不變，每一冊不超過上限（單獨一個就超過的除外） */
-  bad=0;for(let t=0;t<500;t++){const L=Array.from({length:rnd(30)},(_,i)=>({i,m:rnd(5)?rnd(9):30+rnd(40)})),R=S.split(L,q=>q.m,40);if(R.flat().some((q,i)=>q!==L[i])||R.flat().length!==L.length||R.some(v=>!v.length||v.length>1&&v.reduce((a,q)=>a+q.m,0)>40))bad++}ok(!bad&&S.split([],()=>1).length===0&&S.size(10,true)>S.size(10,false)&&S.size(0,false)>0,'太大就分冊：'+bad);
+  bad=0;let lop=0;for(let t=0;t<500;t++){const L=Array.from({length:rnd(30)},(_,i)=>({i,m:rnd(5)?rnd(9):30+rnd(40)})),R=S.split(L,q=>q.m,40),sum=v=>v.reduce((a,q)=>a+q.m,0);if(R.flat().some((q,i)=>q!==L[i])||R.flat().length!==L.length||R.some(v=>!v.length||v.length>1&&sum(v)>40))bad++;
+    /* 冊數最少、最大的那一冊盡量小（和一個一個試出來的最好結果比） */
+    let n=0,s=1e9;for(const q of L){if(s+q.m>40){n++;s=0}s+=q.m}if(!L.length){if(R.length)lop++;continue}let B=L.map((_,i)=>sum(L.slice(0,i+1)));for(let k=1;k<n;k++)B=L.map((_,i)=>{let b=1e9;for(let j=k;j<=i;j++)b=Math.min(b,Math.max(B[j-1],sum(L.slice(j,i+1))));return b});if(R.length!==n||Math.max(...R.map(sum))>B[L.length-1]+.01)lop++}
+  ok(!bad&&!lop&&S.split([],()=>1).length===0,`太大就分冊：超過或漏掉 ${bad}、沒有分平均 ${lop}`);
+  ok([...KS,'沒有這種'].every(k=>S.size(10,true,k)>S.size(10,false,k)&&S.size(0,false,k)>0&&S.size(9,true,k)<S.size(10,true,k)&&S.size(0,true,k)<=S.size(0,true,'沒有這種'))&&S.split(Array(12).fill(10),n=>S.size(n,true,'fixed')).length===2,'估計一處要多大');
   /* 合成一份：目錄、每一處換新頁、圖不可以拿錯 */
   {const L=[st('a',{code:'X-1',date:'2026-12-01',unit:{br:'甲分署',grp:'第八岸巡隊',post:'甲山 <b>&"'}}),st('b',{kind:'car'}),st('c',{code:'X-3',unit:{br:'甲分署',grp:'第八岸巡隊',post:'甲山 <b>&"'}})],figs=i=>({plan:'圖'+i,...(i===1?{side:'側'}:{})}),blk=i=>[{t:'title',s:'題'+i},{t:'h',s:'一、'},{t:'list',items:['甲']},{t:'plan',alt:'圖'},...(i===1?[{t:'plan',k:'side'}]:[]),{t:'photos',s:'附件',items:[{id:'p'+i,cap:'照片'}]}],R=L.map((x,i)=>({x,blocks:blk(i),figs:figs(i),n:i})),old=J(R);
     for(const pdf of [false,true]){const {blocks:B,figs:F}=S.join(R,'彙整',pdf),T=B[1],TI=B.filter(b=>b.t==='title');
@@ -1234,25 +1238,68 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
   /* PDF 報告換頁：用假的畫布只記「在哪裡寫了什麼字」，掃一千種長短組合。標題、表頭不可以落單在頁尾，字不可以超出版面 */
   {const a=html.indexOf('async function repPDF('),b=html.indexOf('async function stReport()',a);ok(a>0&&b>a,'找得到 PDF 報告的排版函式');let cur=[],pages=[];
     const cx=()=>({font:'',measureText(t){let w=0;for(const c of String(t))w+=c.charCodeAt(0)>255?21:11.5;return {width:w}},fillText(t,x,y){cur.push([String(t),y])},drawImage(){cur.push(['圖',0])},fillRect(){},strokeRect(){}});
-    const env={PW:1240,PH:1754,INK:'',MUTED:'',CF:()=>'',busy(){},document:{createElement:()=>({getContext:cx})},lines:LN,
-      repPhoto:async()=>({u:'',w:4,h:3}),newPage:()=>{pages.push(cur=[]);return [{toDataURL:()=>''},cx()]},window:{jspdf:{jsPDF:function(){return {setProperties(){},addPage(){},addImage(){},output:()=>0}}}}};
-    const pdf=new Function(...Object.keys(env),html.slice(a,b)+';return repPDF')(...Object.values(env)),rnd=RND(5),rep=(n,f)=>Array.from({length:n},f),E={h:0,hd:0,out:0,none:0},
+    let shots=[],heavy=0,scale=[];const env={PW:1240,PH:1754,INK:'',MUTED:'',CF:()=>'',busy(){},document:{createElement:()=>({getContext:cx})},lines:LN,FIT:FT,flat:async c=>({u:new Uint8Array(heavy||1000),t:'PNG',w:c.width,h:c.height}),
+      repPhotos:async(L,room,kind,put)=>{for(const [i,q] of L.entries())await put(q,q.id%4?{u:new Uint8Array(9),w:q.id%3?4:3,h:q.id%3?3:4}:null,i);return {bad:0,px:1600,room}},newPage:k=>{pages.push(cur=[]);scale.push(k);return [{},cx()]},window:{jspdf:{jsPDF:function(){let n=1,at=1;shots=[];return {setProperties(){},addPage(){at=++n},setPage(k){at=k},addImage(u,t,x,y,w,h,id){if(id!=null)shots.push({id,at,x,y,w,h,u})},output:()=>0}}}}};
+    const pdf=new Function(...Object.keys(env),'"use strict";'+html.slice(a,b)+';return repPDF')(...Object.values(env)),rnd=RND(5),rep=(n,f)=>Array.from({length:n},f),E={h:0,hd:0,out:0,none:0,ph:0},
       fig=(W,H)=>({size:(w,h)=>{const k=Math.min(w/W,h/H);return [Math.round(W*k),Math.round(H*k)]},draw:async(width,height)=>({width,height})}),FG={plan:fig(1700,1300),tall:fig(700,2600),flat:fig(3000,900)};
     for(let t=0;t<1000;t++){const bl=[{t:'title',s:'題'}];rep(1+rnd(5),()=>{bl.push({t:'h',s:'標題'});const k=rnd(5);if(k===0)bl.push({t:'p',s:'段'.repeat(1+rnd(600))});else if(k===1)bl.push({t:'list',items:rep(1+rnd(9),()=>'項'.repeat(1+rnd(90)))});else if(k===2)bl.push([{t:'plan'},{t:'plan',k:'tall',h:23},{t:'plan',k:'flat'}][rnd(3)]);
-        else bl.push({t:'table',w:[20,20,20,40],al:'llrl',head:['甲','乙','丙','表頭'],rows:rep(1+rnd(24),()=>['a','b','c',rep(1+rnd(rnd(5)?4:70),()=>'字').join('\n')])})});if(rnd(3)===0)bl.push({t:'photos',s:'附件',items:rep(1+rnd(9),(_,i)=>({id:i,cap:'照片',geo:rnd(2)?'東經':''}))});
-      pages=[];await pdf('x',bl,FG,[],'頁尾');for(const p of pages){const q=p.filter(v=>!v[0].startsWith('頁尾')),z=q[q.length-1];if(!z)E.none++;else if(z[0]==='標題')E.h++;else if(z[0]==='表頭')E.hd++;if(q.some(v=>v[1]>1616))E.out++}}
+        else bl.push({t:'table',w:[20,20,20,40],al:'llrl',head:['甲','乙','丙','表頭'],rows:rep(1+rnd(24),()=>['a','b','c',rep(1+rnd(rnd(5)?4:70),()=>'字').join('\n')])})});if(rnd(3)===0)bl.push({t:'photos',s:'附件',items:rep(1+rnd(19),(_,i)=>({id:i,cap:'照片'+i,geo:rnd(2)?'東經':''}))});
+      const L=bl.flatMap(b=>b.t==='photos'?b.items:[]);pages=[];await pdf('x',bl,FG,L,'頁尾');
+      /* 照片是最後才放上去的：要在寫著它的說明的那一頁、說明的正上方，讀不到的也要有一格 */
+      const K=1240/595.28;if(shots.length!==L.length||shots.some((s,i)=>{const v=(pages[s.at-1]||[]).find(v=>v[0]===L[i].cap),b=v&&v[1]-(s.y+s.h)*K;return s.id!==L[i].id||!v||b<31||b>232||s.y*K<110||s.x*K<110||(s.x+s.w)*K>1131}))E.ph++;
+      for(const p of pages){const q=p.filter(v=>!v[0].startsWith('頁尾')),z=q[q.length-1];if(!z)E.none++;else if(z[0]==='標題')E.h++;else if(z[0]==='表頭')E.hd++;if(q.some(v=>v[1]>1616))E.out++}}
     pages=[];await pdf('x',[{t:'title',s:'題'},{t:'plan',k:'沒有這張'},{t:'p',s:'後面'}],FG,[],'頁尾');ok(pages.length===1&&!pages[0].some(v=>v[0]==='圖')&&pages[0].some(v=>v[0]==='後面'),'報告裡少了一張圖：略過那張，其他照印');
-    ok(!E.h&&!E.hd&&!E.out&&!E.none,`PDF 換頁：標題落單 ${E.h}、表頭落單 ${E.hd}、超出版面 ${E.out}、空白頁 ${E.none}`)}
+    ok(!E.h&&!E.hd&&!E.out&&!E.none&&!E.ph,`PDF 換頁：標題落單 ${E.h}、表頭落單 ${E.hd}、超出版面 ${E.out}、空白頁 ${E.none}、照片放錯位置 ${E.ph}`);
+    /* 頁數很多：文字頁先降解析度，剩下的空間才給照片；照片至少留得到長邊 800 的大小（一半以上給照片時除外） */
+    const many=async(n,kb,ph)=>{heavy=kb*1e3;scale=[];pages=[];const bl=[{t:'title',s:'題'},...rep(n-1,(_,i)=>({t:'title',s:'題',pb:1,at:i})),...(ph?[{t:'photos',s:'附件',items:rep(ph,(_,i)=>({id:i,cap:'照片'+i}))}]:[])],L=bl.flatMap(b=>b.items||[]),r=await pdf('x',bl,{},L,'頁尾');return {r,k:[...new Set(scale)].join(),pages:pages.length}};
+    const a1=await many(9,100,0),a2=await many(40,300,0),a3=await many(20,250,100);ok(a1.k==='2'&&a1.r.room>8.9e6&&a1.r.room<9e6&&a2.k==='2,1.5,1'&&a3.k==='2,1.5,1','文字頁太多才降解析度：'+[a1,a2,a3].map(q=>q.k+'／'+Math.round(q.r.room/1e3)));heavy=0}
   /* 合成一份的 PDF：每一處從新的一頁開始，目錄寫的頁次就是真的那一頁 */
   {const a=html.indexOf('async function repPDF('),b=html.indexOf('async function stReport()',a);let pages=[];const rnd=RND(17);
     const cx=pg=>({font:'',measureText(t){let w=0;for(const c of String(t))w+=c.charCodeAt(0)>255?21:11.5;return {width:w}},fillText(t,x,y){pg.push([String(t),y,x])},drawImage(){pg.push(['圖',0])},fillRect(){},strokeRect(){}});
-    const env={PW:1240,PH:1754,INK:'',MUTED:'',CF:()=>'',busy(){},document:{createElement:()=>({getContext:()=>cx([])})},lines:LN,repPhoto:async()=>({u:'',w:4,h:3}),newPage:()=>{const pg=[];pages.push(pg);return [{toDataURL:()=>''},cx(pg)]},window:{jspdf:{jsPDF:function(){return {setProperties(){},addPage(){},addImage(){},output:()=>0}}}}},pdf=new Function(...Object.keys(env),html.slice(a,b)+';return repPDF')(...Object.values(env));
+    const env={PW:1240,PH:1754,INK:'',MUTED:'',CF:()=>'',busy(){},document:{createElement:()=>({getContext:()=>cx([])})},lines:LN,FIT:FT,flat:async()=>({u:new Uint8Array(9),t:'PNG'}),repPhotos:async()=>({bad:0,px:1600}),newPage:()=>{const pg=[];pages.push(pg);return [{},cx(pg)]},window:{jspdf:{jsPDF:function(){return {setProperties(){},addPage(){},addImage(){},output:()=>0}}}}},pdf=new Function(...Object.keys(env),'"use strict";'+html.slice(a,b)+';return repPDF')(...Object.values(env));
     let bad=0,far=0;for(let t=0;t<120;t++){const n=2+rnd(t%10?8:60),B=[{t:'title',s:'彙整'},{t:'table',toc:1,w:[8,36,20,16,10,10],al:'clcccc',head:['項次','地點','設備編號','會勘日期','照片','頁次'],rows:Array.from({length:n},(_,i)=>[String(i+1),'處'+i,'—','未填','—','@p'+i])}];
       for(let i=0;i<n;i++){B.push({t:'title',s:'【處'+i+'】',pb:1,at:i});for(let k=rnd(6);k>=0;k--)B.push(rnd(2)?{t:'p',s:'段'.repeat(1+rnd(900))}:{t:'h',s:'標題',lv:2},{t:'p',s:'字'})}
       pages=[];await pdf('x',B,{},[],'頁尾');const at=i=>pages.findIndex(p=>p.some(v=>v[0]==='【處'+i+'】'));
       for(let i=0;i<n;i++){const k=at(i),p=pages[k];if(k<1||p.find(v=>!v[0].startsWith('頁尾'))[0]!=='【處'+i+'】')bad++;const c=pages.slice(0,k).find(q=>q.some(v=>v[0]==='處'+i)),r=c&&c.find(v=>v[0]==='處'+i);if(!r||!c.some(v=>v[0]===String(k+1)&&Math.abs(v[1]-r[1])<3&&v[2]>1000))far++}
       if(pages.some(p=>p.some(v=>/@p/.test(v[0]))))far++}
     ok(!bad&&!far,`PDF 合成一份：沒有從新的一頁開始 ${bad}、目錄頁次不對 ${far}`)}
+  /* ---------- 報告壓在 10 MB 以內（v33） ----------
+   * 假的編碼器：每張照片細節不一樣，實際大小和估計的差很多（手機的編碼器和我們量的也不同），總和還是不可以超過 */
+  {const rnd=RND(77),enc=(q,k)=>{const [px,Q]=FT.STEP[k];return q.small&&!k?q.n:Math.max(600,Math.round(q.det*(px/1600)**1.6*(Q/.8)**1.3*(1+((q.j*7+k*13)%9-4)/30)))},E={over:0,waste:0,blur:0,spread:0,slow:0};let runs=0;
+    ok(FT.STEP.every((b,k)=>{const a=FT.STEP[k-1];return !a||b[0]<=a[0]&&b[1]<=a[1]&&(b[0]<a[0]||b[1]<a[1])})&&FT.STEP[0][0]===1600&&FT.STEP[FT.STEP.length-1][0]===40,'每一級都比上一級小');
+    for(let t=0;t<500;t++){const P=Array.from({length:1+rnd(t%6?50:420)},(_,j)=>{const det=5e4+rnd(100)*7e3,small=!rnd(5);return {j,det,small,n:Math.round(small?det*(.4+rnd(5)/10):det/.62*(.7+rnd(8)/10))}}),room=Math.max(P.length*8e3,t%4?9e6:2e5+rnd(80)*1e5),e=P.map(q=>FT.full(q.n,q.small?{w:900,h:1200}:{w:2048,h:1536})),A=FT.share(e,room),all=P.reduce((a,q)=>a+enc(q,0),0);let used=0,k=0;const px=[];
+      for(const q of P){let tries=0;const o=await FT.pick(A.cap(),k,async n=>{tries++;return {length:enc(q,n)}});k=o.k;A.used(o.u.length);used+=o.u.length;px.push(FT.STEP[k][0]);runs+=tries;if(tries>10)E.slow++}
+      if(used>room+1)E.over++;if(all*1.8<room&&px.some(v=>v<1600))E.blur++;if(all>room*1.5&&P.length>5&&used<room*.7)E.waste++;/* 同一份裡的照片要差不多清楚（最大、最小的 5% 不算），前半和後半也要一樣 */const avg=v=>v.reduce((a,b)=>a+b,0)/v.length,h=px.length>>1,o=[...px].sort((a,b)=>a-b),c=px.length*.05|0;if(P.length>5&&o[o.length-1-c]>o[c]*2.6||P.length>60&&Math.abs(avg(px.slice(0,h))/avg(px.slice(h))-1)>.12)E.spread++}
+    ok(Object.values(E).every(v=>!v),'照片分空間：'+JSON.stringify(E));
+    ok(FT.MAX<1e7&&FT.say(9.84e6,1000)==='檔案 9.8 MB，照片縮成長邊 1000 左右（App 裡的照片不變）'&&FT.say(2e5,1600)==='檔案 0.2 MB'&&FT.say(9,1e9)==='檔案 0.1 MB'&&FT.say(9.9e6,800,true).startsWith('最大的 9.9 MB')&&/12\.0 MB.*分開匯出/.test(FT.say(1.2e7,300)),'匯出後的說明');
+    /* 真正的 repPhotos：讀不到的要留一格、順序不變、中途可以取消 */
+    const a=html.indexOf('async function repPhotos('),b=html.indexOf('async function repDocx(',a);ok(a>0&&b>a,'找得到放照片的函式');let P={},stop=1e9,said=[];
+    const env={FIT:FT,store:{get:async k=>{const q=P[k.slice(6)];return q&&'data:image/jpeg;base64,'+q.id+'|'+'A'.repeat(Math.round(q.n/.75))}},DOCX:{jpgSize:u=>u.z},loadImg:async d=>{const q=P[d.slice(23).split('|')[0]];if(q.broken)throw new Error('圖片讀取失敗');return q},shrink:(q,px,Q)=>({q,px,Q}),
+      dataURLtoU8:d=>{if(typeof d==='string'){const q=P[d.slice(23).split('|')[0]];return {length:q.n,z:q.broken?null:q.small?{w:900,h:1200}:{w:2048,h:1536}}}const k=FT.STEP.findIndex(v=>v.join()===[d.px,d.Q].join());return {length:enc({...d.q,small:0},k),z:{w:d.px,h:d.px*.75}}},busy(on,msg){said.push(msg);if(said.length>stop)throw Object.assign(new Error('已取消'),{stop:true})}},rp=new Function(...Object.keys(env),'"use strict";'+html.slice(a,b)+';return repPhotos')(...Object.values(env));
+    const go=async(n,room)=>{P={};const L=Array.from({length:n},(_,j)=>{const id='p'+j,det=5e4+rnd(100)*7e3,small=!rnd(5);if(rnd(9))P[id]={id,j,det,small,broken:!rnd(12),n:Math.round(small?det*.6:det/.62)};return {id}}),out=[];said=[];const r=await rp(L,room,'Word',async(q,o,i)=>{out.push([q.id,o,i])});return {L,out,r,sum:out.reduce((a,o)=>a+(o[1]?o[1].u.length:0),0)}};
+    let bad=0;for(let t=0;t<60;t++){const room=t%3?9e6:1e6+rnd(50)*1e5,q=await go(1+rnd(t%5?40:200),room);if(q.sum>Math.max(room,q.L.length*8e3)+1||q.out.length!==q.L.length||q.out.some((o,i)=>o[2]!==i||o[0]!==q.L[i].id||(!o[1])!==(!P[o[0]]||P[o[0]].broken)||o[1]&&!(o[1].w>0&&o[1].h>0))||q.r.bad!==q.out.filter(o=>!o[1]).length)bad++}ok(!bad,'放照片：總和不超過、順序不變、讀不到的留一格：'+bad);
+    const few=await go(3,9e6);ok(few.r.px===1600&&said.length===6,'照片少：不縮');stop=9;let e='';try{await go(8,9e6)}catch(x){e=x.stop}ok(e===true,'做到一半可以取消（不可以當成照片讀不到）');stop=1e9;
+    const lots=await go(3000,9e6);ok(lots.sum<=3000*8e3&&lots.r.px<400,'照片多到放不下：還是做得完，每張至少留得到 8 KB 的空間')}
+  /* 調色盤 PNG：自己解開來和原圖比 */
+  {const zl=require('zlib'),a=html.indexOf('const CRC_T='),b=html.indexOf('/* ================= 採光罩 v3',a),{png8}=new Function('"use strict";'+html.slice(a,b)+';return {png8}')(),rnd=RND(23);
+    const crc=u=>{let c=~0;for(const v of u){c^=v;for(let k=0;k<8;k++)c=c&1?c>>>1^0xEDB88320:c>>>1}return ~c>>>0},
+      dec=u=>{const v=Buffer.from(u),C={};let o=8,good=v.subarray(0,8).toString('latin1')==='\x89PNG\r\n\x1a\n';while(o<v.length){const n=v.readUInt32BE(o),t=v.toString('latin1',o+4,o+8);if(v.readUInt32BE(o+8+n)!==crc(v.subarray(o+4,o+8+n)))good=false;C[t]=v.subarray(o+8,o+8+n);o+=n+12}
+        const W=C.IHDR.readUInt32BE(0),H=C.IHDR.readUInt32BE(4),bit=C.IHDR[8],L=Math.ceil(W*bit/8)+1,z=zl.inflateSync(C.IDAT),px=new Uint8Array(W*H*3);if(z.length!==L*H||C.IHDR[9]!==3||!C.IEND||o!==v.length)good=false;
+        for(let y=0;y<H;y++){if(z[y*L])good=false;for(let x=0;x<W;x++){const i=bit===8?z[y*L+1+x]:x%2?z[y*L+1+(x>>1)]&15:z[y*L+1+(x>>1)]>>4;if(i*3+2>=C.PLTE.length)good=false;px.set(C.PLTE.subarray(i*3,i*3+3),(y*W+x)*3)}}return {W,H,bit,px,good,n:C.PLTE.length/3}},
+      run=async(W,H,f)=>{const p=new Uint8ClampedArray(W*H*4).fill(255);let read=0;for(let y=0;y<H;y++)for(let x=0;x<W;x++)p.set(f(x,y),(y*W+x)*4);const d=dec(await png8(W,H,(y,n)=>{read=Math.max(read,n);return p.slice(y*W*4,(y+n)*W*4)}));let max=0,sum=0;for(let i=0;i<W*H;i++)for(let c=0;c<3;c++){const e=Math.abs(p[i*4+c]-d.px[i*3+c]);sum+=e;if(e>max)max=e}return {...d,max,avg:sum/W/H/3,read,ok:d.good&&d.W===W&&d.H===H}};
+    const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)),ink=[29,36,51],paper=[255,255,255];
+    const tx=await run(203,297,(x,y)=>y<20?[237,240,243]:x%9<4&&y%13<8?mix(ink,paper,rnd(3)?0:rnd(11)/10):paper);ok(tx.ok&&tx.bit===4&&tx.max<=20&&tx.px[(30*203+8)*3]===255&&Math.abs(tx.px[0]-237)<=6&&tx.read<=256,'文字頁：16 色，白的是全白、淡淡的底色還在：'+[tx.bit,tx.n,tx.max]);
+    const F=Array.from({length:40},()=>[rnd(256),rnd(256),rnd(256)]),fg=await run(400,301,(x,y)=>F[(x>>5)+13*(y>>6)&31]);ok(fg.ok&&fg.bit===8&&fg.max<=7,'彩色的圖：256 色：'+[fg.bit,fg.n,fg.max]);
+    const one=await run(1,1,()=>paper),two=await run(3,257,(x,y)=>y===256?ink:paper);ok(one.ok&&one.max===0&&two.ok&&two.max===0,'一個點、最後一塊只有一列也對');const nz=await run(120,90,()=>[rnd(256),rnd(256),rnd(256)]);ok(nz.ok&&nz.avg<24,'顏色很多：找最像的：'+nz.avg);
+    let e='';try{await run(9,9,()=>[0,0,0,0])}catch(x){e=x.message}ok(/記憶體不足/.test(e),'畫布沒有畫出來：報錯，不可以交出空白頁');
+    /* 頁面 → 檔案：這支手機做得出 PNG 才用，不行就 JPEG；每一種結果都要把畫布放掉，記憶體不夠要報錯 */
+    const src=html.match(/const jpegOf=.*\n/)[0]+html.slice(html.indexOf('let pngOK=null;'),html.indexOf('/* 報告裡的照片：'));
+    const mk=(o={})=>{let n=0;const cv=(px,url='data:image/jpeg;base64,QUJD')=>({width:px,height:px,toDataURL:()=>url,getContext:()=>({drawImage(im){this.im=im},getImageData(x,y,w,h){return {data:o.bad?new Uint8ClampedArray(w*h*4).fill(9):this.im?this.im.px:new Uint8ClampedArray(w*h*4).fill(255)}}})});
+      const env={png8:async(W,H,r)=>{n++;if(o.none)throw new Error('沒有 CompressionStream');const u=new Uint8Array(3);u.px=Uint8ClampedArray.from(r(0,H));last=u;return u},loadImg:async()=>({width:128,px:last.px}),document:{createElement:()=>cv(1)},btoa:()=>'',dataURLtoU8:d=>Buffer.from(d.split(',')[1],'base64')};let last;
+      return {cv,n:()=>n,flat:new Function(...Object.keys(env),'"use strict";'+src+';return flat')(...Object.values(env))}};
+    const A=mk(),c1=A.cv(8),c2=A.cv(6),r1=await A.flat(c1),r2=await A.flat(c2);ok(r1.t==='PNG'&&r1.ext==='png'&&r1.w===8&&r2.h===6&&!c1.width&&!c2.height&&A.n()===3,'頁面存成 PNG：只試一次、畫布放掉：'+[r1.t,r1.w,r2.h,c1.width,A.n()]);
+    for(const o of [{none:1},{bad:1}]){const B=mk(o),c=B.cv(8),r=await B.flat(c);ok(r.t==='JPEG'&&r.ext==='jpg'&&r.u.length===3&&r.w===8&&!c.width,(o.none?'沒有 CompressionStream':'試做的 PNG 讀回來不對')+'：改用 JPEG：'+[r.t,r.u.length,c.width]);
+      const z=B.cv(8,'data:,');let m='';try{await B.flat(z)}catch(x){m=x.message}ok(/記憶體不足/.test(m)&&!z.width,'JPEG 是空的：報錯，畫布一樣放掉：'+m)}}
   /* 兩個同名的函式，後面的會蓋掉前面的，語法檢查抓不到（v29 差點讓「存到相簿」壞掉） */
   {const h=require('../tools/build-radio.js').build()['index.html'].toString('utf8'),n=new Map();for(const m of h.matchAll(/^(?:async )?function\*? ?(\w+)/gm))n.set(m[1],(n.get(m[1])||0)+1);const d=[...n].filter(q=>q[1]>1).map(q=>q[0]);ok(n.size>400&&!d.length,`沒有同名的函式（${n.size} 個）：${d}`)}
   console.log(`${fail?'✗':'✓'} 自我測試：通過 ${pass}、失敗 ${fail}`);process.exit(fail?1:0)

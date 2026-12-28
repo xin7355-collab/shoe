@@ -2495,6 +2495,33 @@ const BKP={
     if(await ws()!=='{')bad();i++;await obj('')}
 };
 
+/* ---------- 報告檔案的大小 ----------
+ * 一份報告（Word、PDF）最多 10 MB，再大信箱、群組常常傳不出去。文字和圖先做好、量好多大，剩下的空間才分給照片：
+ * 照片少就照原本的清楚度放，照片多才縮。 */
+const FIT=(()=>{
+  const MAX=9.9e6;/* 1 MB 算 100 萬位元組（iPhone 的算法），留一點餘地 */
+  /* [長邊 px, JPEG 品質]，一級比一級小。用真的相片比過：同樣的檔案大小，先縮長邊、品質留在 0.5 上下最清楚 */
+  const STEP=[[1600,.8],[1600,.7],[1440,.65],[1280,.62],[1120,.6],[1000,.58],[900,.55],[800,.53],[720,.5],[640,.48],[560,.45],[480,.42],[400,.4],[320,.4]];
+  /* 照片幾百張時還是太大，就繼續縮：一定要放得下 */
+  while(STEP[STEP.length-1][0]>40)STEP.push([Math.max(40,Math.round(STEP[STEP.length-1][0]*.8)),.4]);
+  const END=STEP.length-1;
+  /* 一張照片至少留多少：大約是長邊 800，印成 8 公分寬還有 250 DPI。合成一份時照這個決定要不要分冊 */
+  const MIN=65e3;
+  /* 不省空間的話，這張在報告裡大概多大。n＝存在 App 裡多大、z＝{w,h}；長邊 1600 以內的原檔直接放，不再壓一次 */
+  const full=(n,z)=>z&&Math.max(z.w,z.h)<=STEP[0][0]?n:n*.62;
+  /* 空間怎麼分。E＝每一張照 full 估的大小：細節多的分多一點，每一張才會差不多清楚；全部放得下就不用省。
+   * 一級一級縮，每一張平均會剩一成多沒用到，所以先多給 12%，不然愈後面的照片分到愈多；但是後面的至少要留 85%，不可以被前一張吃光。
+   * cap()＝下一張最多可以多大、used(n)＝實際用了多少 */
+  function share(E,room){let left=room,sum=E.reduce((a,b)=>a+b,0),i=0;return {cap(){const e=E[i],z=sum-e;return Math.max(1,sum>0?left/sum*Math.min(e*1.12,e+z*.15):0,left-z*1.25)},used(n){left-=n;sum-=E[i++]}}}
+  /* 找放得下的最清楚那一級。make(k) 做出第 k 級的檔案；k＝從哪一級開始試（前一張用的，通常一兩次就對）。
+   * 照差幾倍直接跳（一級大約 1.3 倍），不要一級一級試：第一張就要壓十幾次。good＝放得下的、bad＝放不下的最清楚那一級 */
+  async function pick(cap,k,make){let bad=-1,good=null;for(;;){const u=await make(k),r=Math.log(u.length/cap)/Math.log(1.3);let to;
+    if(u.length<=cap||k>=END){good={u,k};to=r>-.7?k:Math.max(bad+1,k-Math.max(1,-r|0))}else{bad=k;to=good?k+1:Math.min(END,k+Math.max(1,r|0))}
+    if(good&&to>=good.k)return good;k=to}}
+  /* 匯出以後給使用者看的：多大、照片有沒有縮。超過 10 MB 只會發生在一份有好幾百張照片的時候，要照實講 */
+  const say=(size,px,many)=>`${many?'最大的':'檔案'} ${Math.max(.1,size/1e6).toFixed(1)} MB${size>1e7?'，照片太多，壓不進 10 MB，請分開匯出':px<STEP[0][0]?`，照片縮成長邊 ${px} 左右（App 裡的照片不變）`:''}`;
+  return {MAX,MIN,STEP,full,share,pick,say}})();
+
 /*@@PURE-END*/
 
 
@@ -2955,6 +2982,8 @@ function toDXF(d,opt){const LN=n=>opt&&opt.aia?(AIA[n]||n):n;
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
 /* 照片多的時候先逐張算好 CRC、換成 Blob 放著，不用把全部照片的位元組同時留在記憶體 */
+/* PNG 的一個區塊：長度、代號、內容、檢查碼 */
+const pngChunk=(t,d)=>{const b=new Uint8Array(d.length+12),v=new DataView(b.buffer);v.setUint32(0,d.length);for(let i=0;i<4;i++)b[4+i]=t.charCodeAt(i);b.set(d,8);v.setUint32(d.length+8,crc32(b.subarray(4,d.length+8)));return b};
 const zipItem=(name,u)=>({name,blob:new Blob([u]),crc:crc32(u),size:u.length});
 function makeZip(files,type){
   const enc=new TextEncoder(),parts=[],cen=[];let off=0;
@@ -2969,6 +2998,24 @@ function makeZip(files,type){
   end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
   return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:type||'application/zip'});
 }
+/* ---------- 調色盤 PNG（報告的文字頁、平面圖） ----------
+ * 文字和線條的顏色很少，存成調色盤 PNG 只有 JPEG 的三分之一大，字的邊緣也沒有雜點。
+ * rows(y,n)＝第 y 列起的 n 列 RGBA。一次拿 256 列：300 DPI 的一頁全部讀出來要 35 MB，低記憶體的手機會當掉。
+ * 先掃一遍數顏色：紅綠藍各 32 階分成一格一格（16 階會把兩種很接近的淡色併成一種），每一格用裡面最常見的那個顏色（取平均的話，全白的紙會變成有一點灰）。
+ * 只有文字的頁面 16 色就夠（太像的只留一個，字邊的深淺才分得均勻）；有彩色的圖才用 256 色 */
+async function png8(W,H,rows){const B=256,N=new Float64Array(32768),T=new Float64Array(32768),C=new Uint32Array(32768),key=v=>(v&248)<<7|(v>>>8&248)<<2|v>>>19&31,at=y=>{const d=rows(y,Math.min(B,H-y));return new Uint32Array(d.buffer,d.byteOffset,d.length>>2)};
+  for(let y=0;y<H;y+=B){const u=at(y);if(!(u[0]>>>24))throw new Error('手機記憶體不足，請關掉其他 App 再試');/* 頁面一定先塗滿白色，是透明的就表示沒有畫成 */
+    for(let i=0,j;i<u.length;i=j){const v=u[i],k=key(v);for(j=i+1;j<u.length&&u[j]===v;)j++;const n=j-i;N[k]+=n;if(C[k]===v)T[k]+=n;else if(T[k]>=n)T[k]-=n;else{C[k]=v;T[k]=n-T[k]}}}
+  const all=[...N.keys()].filter(k=>N[k]).sort((a,b)=>N[b]-N[a]),rgb=k=>[C[k]&255,C[k]>>>8&255,C[k]>>>16&255],map=new Uint8Array(32768);let pal;
+  /* 和調色盤裡最像的差多少（平方），順便記下是哪一個 */
+  const near=k=>{const c=rgb(k);let b=1e9;for(let j=0;j<pal.length;j++){const p=pal[j],d=(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2;if(d<b){b=d;map[k]=j}}return b};
+  /* 大片的底色要準（差 6 以內），不然淡淡的底色會變成白的 */
+  const wide=k=>N[k]>W*H/1e3;for(const [max,gap] of [[16,400],[256,0]]){pal=[];for(const k of all)if(pal.length<max&&near(k)>(wide(k)?36:gap))pal.push(rgb(k));let off=0;for(const k of all)if(near(k)>(wide(k)?36:900))off+=N[k];if(off<W*H*2e-5)break}
+  const bit=pal.length>16?8:4,L=Math.ceil(W*bit/8)+1,z=new CompressionStream('deflate'),w=z.writable.getWriter(),out=new Response(z.readable).arrayBuffer();/* guardrails: ignore（壓縮好的一頁，不到 1 MB） */
+  for(let y=0;y<H;y+=B){const u=at(y),n=u.length/W,o=new Uint8Array(L*n);for(let r=0,i=0;r<n;r++){let p=r*L+1;if(bit===8)for(let x=0;x<W;x++)o[p++]=map[key(u[i++])];else for(let x=0;x<W;x+=2)o[p++]=map[key(u[i++])]<<4|(x+1<W?map[key(u[i++])]:0)}await w.write(o)}
+  await w.close();
+  const hd=new Uint8Array(13),v=new DataView(hd.buffer);v.setUint32(0,W);v.setUint32(4,H);hd[8]=bit;hd[9]=3;
+  const P=[new Uint8Array([137,80,78,71,13,10,26,10]),pngChunk('IHDR',hd),pngChunk('PLTE',Uint8Array.from(pal.flat())),pngChunk('IDAT',new Uint8Array(await out)),pngChunk('IEND',new Uint8Array(0))],R=new Uint8Array(P.reduce((a,b)=>a+b.length,0));let o=0;for(const b of P){R.set(b,o);o+=b.length}return R}
 /* ================= 採光罩 v3：不規則外形、障礙物、手動微調、封邊、出簷排水 ================= */
 const ENC=['無','固定玻璃','橫拉窗','百葉','隔柵','實牆'];
 const OBS=[
@@ -5510,7 +5557,7 @@ function markAll(x,img,list,W,H){x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawIm
 /* 手機的畫布太大會畫不出東西，所以成品長邊最多 2400（App 自己拍的比較小，只有匯入的大圖才會縮） */
 const peF=(W,H)=>Math.min(1,2400/Math.max(W,H));
 function peBake(img,d){const f=peF(d.W,d.H),c=document.createElement('canvas');c.width=Math.round(d.W*f);c.height=Math.round(d.H*f);const x=c.getContext('2d');x.scale(f,f);markAll(x,img,d.m,d.W,d.H);
-  const o=c.toDataURL('image/jpeg',0.86);c.width=c.height=0;if(!o.startsWith('data:image/'))throw new Error('手機記憶體不足，請關掉其他 App 再試');return o}
+  return jpegOf(c,.86)}
 const peDoc=()=>pe&&pe.docs.get(pe.ids[pe.i]);
 const peDirty=d=>JSON.stringify(d.m)!==d.base;
 async function peOpen(p,id){if(pe||!p||!p.photos.includes(id))return;
@@ -5812,12 +5859,14 @@ async function copyStationUI(x){const sp=svProjOf(x),ids=sp?PROJ.photoIds(sp):[]
     radio.st.push(n);rTouch(n);goNew(n);toast(`已複製成 ${code}，請填${U.copy[1]}`)}
   finally{busy(false)}}
 /* ================= 照片與標誌 ================= */
-/* 縮到長邊 max 以內、轉成 JPEG。手機記憶體不夠時畫布會交出空的圖，要當成失敗，不能存進去 */
+/* 畫布 → JPEG，畫布馬上放掉。手機記憶體不夠時會交出空的圖，要當成失敗，不能存進去 */
+const jpegOf=(c,q)=>{const d=c.toDataURL('image/jpeg',q);c.width=c.height=0;if(!d.startsWith('data:image/'))throw new Error('手機記憶體不足，請關掉其他 App 再試');return d};
+/* 縮到長邊 max 以內、轉成 JPEG */
 const imW=im=>im.naturalWidth||im.width,imH=im=>im.naturalHeight||im.height;
 /* cw＝順時針轉幾度（0、90、180、270）；img 也可以是畫布 */
 function shrink(img,max,q,cw=0){const W=imW(img),H=imH(img),s=Math.min(1,max/Math.max(W,H)),w=Math.max(1,Math.round(W*s)),h=Math.max(1,Math.round(H*s)),c=document.createElement('canvas');[c.width,c.height]=cw%180?[h,w]:[w,h];
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.setTransform(...{0:[1,0,0,1,0,0],90:[0,1,-1,0,h,0],180:[-1,0,0,-1,w,h],270:[0,-1,1,0,0,w]}[cw]);x.drawImage(img,0,0,w,h);
-  const d=c.toDataURL('image/jpeg',q);c.width=c.height=0;if(!d.startsWith('data:image/'))throw new Error('手機記憶體不足，請關掉其他 App 再試');return d}
+  return jpegOf(c,q)}
 const thumbOf=(img,d)=>Math.max(img.naturalWidth,img.naturalHeight)<=900?d:shrink(img,640,.8);
 async function withImg(file,fn){const u=URL.createObjectURL(file);try{return fn(await loadImg(u))}finally{URL.revokeObjectURL(u)}}
 const compress=(file,max,q)=>withImg(file,im=>shrink(im,max,q));
@@ -6089,20 +6138,37 @@ async function exportPDF(){
 /* 報告裡的一張圖：先問大小（排版用），要畫的時候才畫成點陣圖，畫完就放掉，記憶體裡一次只有一張 */
 const repFig=d=>{const b=d.bounds();return {size(w,h){const k=Math.min(w/b.w,h/b.h);return [Math.round(b.w*k),Math.round(b.h*k)]},
   async draw(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(await svgImg(toSVG(d,w,h)),0,0,w,h);return c}}};
-/* 報告用的照片：長邊 1600 就夠（印成 8 cm 寬約 500 DPI），太大的先縮，整份檔案才傳得出去；Word 看不懂 webp 等格式，也在這裡轉成 JPEG */
-async function repPhoto(id){const d=await store.get('photo:'+id);if(!d)throw new Error('讀不到照片');let u=dataURLtoU8(d),z=DOCX.jpgSize(u);
-  if(!z||Math.max(z.w,z.h)>1600){u=dataURLtoU8(shrink(await loadImg(d),1600,.8));z=DOCX.jpgSize(u)}return {u,w:z.w,h:z.h}}
-async function repDocx(title,bl,figs,ph,foot){const imgs=new Map(),media=[],files=[];let bad=0;
+/* 這支手機壓出來的 PNG 對不對：第一次用之前先做一張小的，讀回來和原本的比。整頁空白比檔案大一點更糟，不對就都用 JPEG（iOS 16.3 以前沒有 CompressionStream，也是） */
+let pngOK=null;
+const tryPng=async()=>{try{const n=128,a=new Uint8ClampedArray(n*n*4);for(let i=0,r=7;i<a.length;i+=4){r=r*75%65537;const v=(r&15)*17;a.set([v,255-v,v>>1,255],i)}
+  const u=await png8(n,n,(y,h)=>a.slice(y*n*4,(y+h)*n*4)),im=await loadImg('data:image/png;base64,'+btoa(String.fromCharCode(...u))),c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=n;g.drawImage(im,0,0);
+  return im.width===n&&g.getImageData(0,0,n,n).data.every((v,i)=>Math.abs(v-a[i])<6)}catch(e){return false}};
+/* 畫布 → 檔案，畫布馬上放掉 */
+async function flat(c){const w=c.width,h=c.height;try{if(!await(pngOK=pngOK||tryPng()))return {u:dataURLtoU8(jpegOf(c,.6)),ext:'jpg',t:'JPEG',w,h};
+  const g=c.getContext('2d');return {u:await png8(w,h,(y,n)=>g.getImageData(0,y,w,n).data),ext:'png',t:'PNG',w,h}}finally{c.width=c.height=0}}
+/* 報告裡的照片：全部加起來不超過 room。先看每一張有多大，再一張一張縮，記憶體裡一次只有一張。
+ * Word 看不懂 webp 等格式，也在這裡轉成 JPEG。put(照片, {u,w,h}, 第幾張)，讀不到的給 null。回傳 {bad 幾張讀不到, px 大部分照片的長邊} */
+async function repPhotos(ph,room,kind,put){const E=[],get=async q=>{const d=await store.get('photo:'+q.id);return {d,z:DOCX.jpgSize(dataURLtoU8(d.slice(0,d.indexOf(',')+8193)))}},say=(t,i)=>busy(true,`正在產生 ${kind}…（${t} ${i+1}/${ph.length}）`),K=[];let bad=0,k=0;
+  for(const [i,q] of ph.entries()){say('看照片大小',i);try{const o=await get(q);E.push(FIT.full(o.d.length*.75,o.z))}catch(err){E.push(0)}}
+  /* 一張至少留 8 KB（長邊 300 左右）：再小就看不出是什麼了，寧可超過再照實講 */
+  const A=FIT.share(E,Math.max(room,ph.length*8e3));
+  for(const [i,q] of ph.entries()){say('照片',i);let r=null;
+    if(E[i])try{const {d,z}=await get(q),fit=z&&Math.max(z.w,z.h)<=FIT.STEP[0][0];let im=null;
+      const o=await FIT.pick(A.cap(),k,async n=>dataURLtoU8(!n&&fit?d:shrink(im||(im=await loadImg(d)),...FIT.STEP[n])));k=o.k;K.push(k);r={u:o.u,...DOCX.jpgSize(o.u)}}catch(err){}
+    if(!r)bad++;A.used(r?r.u.length:0);await put(q,r,i)}
+  return {bad,px:FIT.STEP[K.sort((a,b)=>a-b)[K.length>>1]||0][0]}}
+async function repDocx(title,bl,figs,ph,foot){const imgs=new Map(),media=[],files=[],now=new Date().toISOString().replace(/\.\d+Z$/,'Z'),parts=(imgs,media)=>DOCX.parts({app:APPN,blocks:bl,imgs,media,foot,title,now});
   const add=(key,ext,q)=>{const rid='rId'+(media.length+10),file=`image${media.length+1}.${ext}`;media.push({rid,file,ext});imgs.set(key,{rid,w:q.w,h:q.h});files.push(zipItem('word/media/'+file,q.u))};
-  for(const [k,f] of Object.entries(figs)){const c=await f.draw(...f.size(2400,2100));add(k,'png',{u:dataURLtoU8(c.toDataURL('image/png')),w:c.width,h:c.height});c.width=c.height=0}
-  for(const [i,q] of ph.entries()){busy(true,`正在產生 Word…（照片 ${i+1}/${ph.length}）`);
-    try{add(q.id,'jpg',await repPhoto(q.id))}catch(err){bad++}}
-  const xml=DOCX.parts({app:APPN,blocks:bl,imgs,media,foot,title,now:new Date().toISOString().replace(/\.\d+Z$/,'Z')});
-  return {blob:makeZip([...xml,...files],DOCX.MIME),bad}}
+  for(const [k,f] of Object.entries(figs)){const p=await flat(await f.draw(...f.size(2400,2100)));add(k,p.ext,p)}
+  /* 文字佔多少：先當成照片都放進去了排一次（照片的大小還不知道，差不了幾個字）。每個檔案在 ZIP 裡另外要 200 個位元組左右 */
+  const im=new Map(imgs),md=[...media],n=t=>new TextEncoder().encode(t).length;for(const q of ph){const rid='rId'+(md.length+10);md.push({rid,file:`image${md.length+1}.jpg`,ext:'jpg'});im.set(q.id,{rid,w:1600,h:1200})}
+  const used=parts(im,md).reduce((a,f)=>a+n(f.data)+300,0)+files.reduce((a,f)=>a+f.size+300,0)+ph.length*300;
+  const r=await repPhotos(ph,FIT.MAX-used,'Word',(q,o)=>{if(o)add(q.id,'jpg',o)});
+  return {blob:makeZip([...parts(imgs,media),...files],DOCX.MIME),...r}}
 /* PDF：先排版（每頁一串畫圖動作），知道總頁數後再一頁一頁畫，畫完就放掉，記憶體裡永遠只有一頁。
- * 文字、表格、平面圖畫成 300 DPI；照片不畫進頁面，直接把照片檔放進 PDF（over），放大看才不會糊 */
+ * 文字、表格、平面圖畫成 300 DPI；照片不畫進頁面，最後才把照片檔放上去（over），放大看才不會糊 */
 async function repPDF(title,bl,figs,ph,foot){
-  const M=110,CW=PW-M*2,TOP=110,BOT=PH-140,LH=31,PAD=9,F=CF(500,21),FB=CF(700,21),mx=document.createElement('canvas').getContext('2d'),pages=[[]],at=[];let y=TOP,bad=0;
+  const M=110,CW=PW-M*2,TOP=110,BOT=PH-140,LH=31,PAD=9,F=CF(500,21),FB=CF(700,21),mx=document.createElement('canvas').getContext('2d'),pages=[[]],at=[],gw=(CW-20)/2,gh=400;let y=TOP;
   /* 目錄的頁碼排完版才知道，畫的時候才換上去 */
   const pg=l=>/^@p\d+$/.test(l)?String(at[+l.slice(2)]||''):l;
   const put=f=>pages[pages.length-1].push(f),brk=()=>{pages.push([]);y=TOP},need=h=>{if(y+h>BOT&&y>TOP)brk()},wrap=(s,font,w)=>{mx.font=font;return lines(mx,s,w)};
@@ -6127,23 +6193,31 @@ async function repPDF(title,bl,figs,ph,foot){
     else if(b.t==='kv'){const w=widths([15,35,15,35]);for(const r of b.rows)rowOut(r.length>2?cells(w,r,'llll',[true,false,true,false]):cells([w[0],CW-w[0]],r,'ll',[true,false]))}
     else if(b.t==='table'){const {w,hd,h}=tbl(b);need(h);draw(hd,0,Math.max(...hd.map(c=>c.L.length)));b.rows.forEach((r,k)=>rowOut(cells(w,r,b.al,no(r.length)),hd,!k))}
     else if(b.t==='plan'){const q=fig(b);if(!q)return;const y0=y+8,w=q.w/2,h=q.h/2;need(h+16);const yy=y===TOP?TOP:y0;put(async g=>{const c=await q.f.draw(q.w,q.h);g.drawImage(c,M+(CW-w)/2,yy,w,h);c.width=c.height=0});y=yy+h+8}
-    else if(b.t==='photos'){brk();heading(b.s,0);const gw=(CW-20)/2,gh=400,H=gh+56+(b.items.some(q=>q.geo)?26:0);b.items.forEach((q,k)=>{if(k%2===0)need(H);const cx=M+(k%2)*(gw+20),y0=y;
-        put(async(g,over)=>{try{const o=await repPhoto(q.id),z=Math.min(gw/o.w,gh/o.h),w=o.w*z,h=o.h*z;over.push([o.u,cx+(gw-w)/2,y0+(gh-h)/2,w,h,q.id])}
-          catch(err){bad++;g.fillStyle=MUTED;g.font=F;g.textAlign='center';g.fillText('（這張照片讀不到）',cx+gw/2,y0+gh/2);g.textAlign='left'}});
+    else if(b.t==='photos'){brk();heading(b.s,0);const H=gh+56+(b.items.some(q=>q.geo)?26:0);b.items.forEach((q,k)=>{if(k%2===0)need(H);const cx=M+(k%2)*(gw+20),y0=y;
+        put((g,over,p)=>{over.push({q,x:cx,y:y0,p})});
         txt(q.cap,cx+gw/2,y+gh+32,F,INK,'center');if(q.geo)txt(q.geo,cx+gw/2,y+gh+58,CF(500,19),MUTED,'center');if(k%2||k===b.items.length-1)y+=H})}});
-  const doc=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});doc.setProperties({title});
-  for(let i=0;i<pages.length;i++){busy(true,`正在產生 PDF…（${i+1}/${pages.length}）`);const [c,g]=newPage(2),over=[],K=595.28/PW;for(const f of pages[i])await f(g,over);
-    g.fillStyle=MUTED;g.font=CF(500,19);g.textAlign='center';g.fillText(`${foot}　第 ${i+1} 頁，共 ${pages.length} 頁`,PW/2,PH-70);
-    if(i)doc.addPage();doc.addImage(c.toDataURL('image/jpeg',0.88),'JPEG',0,0,595.28,841.89);c.width=c.height=0;for(const [u,X,Y,w,h,id] of over)doc.addImage(u,'JPEG',X*K,Y*K,w*K,h*K,id)}
-  return {blob:doc.output('blob'),bad}}
-/* 一臺的報告：k＝docx／pdf，ph＝要放的照片。回傳 {name 檔名, blob, bad 幾張照片讀不到} */
+  /* 文字頁先做好，剩下的空間都給照片。頁數多到放不下，整份改用低一點的解析度重畫 */
+  const K=595.28/PW,lim=FIT.MAX-Math.min(ph.length*FIT.MIN,FIT.MAX*.6);let doc,over,used;
+  for(const k of [2,1.5,1]){doc=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});doc.setProperties({title});over=[];used=6e3+ph.length*600;
+    for(let i=0;i<pages.length&&(used<=lim||k===1);i++){busy(true,`正在產生 PDF…（${i+1}/${pages.length}）`);const [c,g]=newPage(k);for(const f of pages[i])await f(g,over,i+1);
+      g.fillStyle=MUTED;g.font=CF(500,19);g.textAlign='center';g.fillText(`${foot}　第 ${i+1} 頁，共 ${pages.length} 頁`,PW/2,PH-70);
+      const q=await flat(c);if(i)doc.addPage();doc.addImage(q.u,q.t,0,0,595.28,841.89);used+=q.u.length+2500}
+    if(used<=lim)break}
+  const r=await repPhotos(over.map(o=>o.q),FIT.MAX-used,'PDF',async(q,o,i)=>{const {x,y,p}=over[i];let t='JPEG';
+    /* 讀不到的照片：格子裡寫清楚，編號才對得起來 */
+    if(!o){const c=document.createElement('canvas'),g=c.getContext('2d');c.width=gw;c.height=gh;g.fillStyle='#fff';g.fillRect(0,0,gw,gh);g.fillStyle=MUTED;g.font=F;g.textAlign='center';g.fillText('（這張照片讀不到）',gw/2,gh/2);o=await flat(c);t=o.t}
+    const z=Math.min(gw/o.w,gh/o.h),w=o.w*z,h=o.h*z;doc.setPage(p);doc.addImage(o.u,t,(x+(gw-w)/2)*K,(y+(gh-h)/2)*K,w*K,h*K,q.id)});
+  return {blob:doc.output('blob'),...r}}
+/* 一臺的報告：k＝docx／pdf，ph＝要放的照片。回傳 {name 檔名, blob, bad 幾張照片讀不到, px 照片長邊縮到多少} */
 async function stFile(x,k,ph){const U=stUI[x.kind],R=U.report(x,svProjOf(x)),nm=stFull(x);
   return {name:`${safeName(nm)}_${x.sv.date||today()}_${U.rep}.${k}`,...await (k==='pdf'?repPDF:repDocx)(`${nm} ${U.rep}`,R.blocks(ph),R.figs,ph,`${nm}　${U.sv}日期 ${x.sv.date||'未填'}`)}}
 const noPDF=k=>k==='pdf'&&(!window.jspdf||!window.jspdf.jsPDF)&&(toast('PDF 元件沒有載入：請連上網路後重新開啟，或改匯出 Word'),true);
+/* 存一份報告，存好才說多大；照片讀不到也要講 */
+async function repSave(r){busy(false);if(await saveFile(r.name,r.blob))toast([FIT.say(r.blob.size,r.px),r.bad&&`${r.bad} 張照片讀不到，報告裡已註明`].filter(Boolean).join('。'))}
 async function stReport(){const x=curSt();if(!x)return;const U=stUI[x.kind],sp=svProjOf(x),ph=sp?phOrder(sp):[],R=U.report(x,sp);
-  const k=await choose(`匯出${U.rep}`,`${R.miss.length?`還沒填：${R.miss.join('、')}。可以先匯出，沒填的會印「未填」${R.less}。`:'該填的都填好了。'}兩種檔案內容一樣，照片 ${ph.length} 張。`,[['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）','']]);if(!k)return;
+  const k=await choose(`匯出${U.rep}`,`${R.miss.length?`還沒填：${R.miss.join('、')}。可以先匯出，沒填的會印「未填」${R.less}。`:'該填的都填好了。'}兩種檔案內容一樣，照片 ${ph.length} 張，檔案都在 10 MB 以內。`,[['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）','']]);if(!k)return;
   if(noPDF(k))return;busy(true,'正在產生報告…');
-  try{const r=await stFile(x,k,ph);busy(false);await saveFile(r.name,r.blob);if(r.bad)toast(`${r.bad} 張照片讀不到，報告裡已註明`)}
+  try{await repSave(await stFile(x,k,ph))}
   catch(err){toast('匯出失敗：'+(err&&err.message||err))}
   finally{busy(false)}}
 /* ---------- 提案圖 PNG：A4 橫式 150 DPI，固定比例尺（圖上量得出尺寸），給 PowerPoint／Keynote 直接貼 ---------- */
@@ -6151,8 +6225,8 @@ const PRW=1754,PRH=1240,DPMM=150/25.4;
 /* 在 PNG 寫入 pHYs（150 DPI）：PowerPoint／Keynote 會用實際尺寸（29.7 cm 寬）擺放，照 100% 列印時比例尺才對得上 */
 /* 只讀檔頭 33 bytes 確認是 PNG，其餘用 Blob 切片拼接，不把整張圖複製進記憶體 */
 async function pngDPI(blob,dpi){const u=new Uint8Array(await blob.slice(0,33).arrayBuffer());if(u.length<33||u[12]!==73||u[13]!==72||u[14]!==68||u[15]!==82)return blob;/* guardrails: ignore（只讀 33 bytes 檔頭，不是整個檔案） */
-  const ppm=Math.round(dpi/0.0254),ch=new Uint8Array(21),dv=new DataView(ch.buffer);dv.setUint32(0,9);ch.set([112,72,89,115],4);dv.setUint32(8,ppm);dv.setUint32(12,ppm);ch[16]=1;dv.setUint32(17,crc32(ch.subarray(4,17)));
-  return new Blob([blob.slice(0,33),ch,blob.slice(33)],{type:'image/png'})}
+  const ppm=Math.round(dpi/0.0254),d=new Uint8Array(9),v=new DataView(d.buffer);v.setUint32(0,ppm);v.setUint32(4,ppm);d[8]=1;
+  return new Blob([blob.slice(0,33),pngChunk('pHYs',d),blob.slice(33)],{type:'image/png'})}
 async function proposalPage(p,it){
   const c=document.createElement('canvas');c.width=PRW;c.height=PRH;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PRW,PRH);x.textBaseline='alphabetic';
   x.strokeStyle=INK;x.lineWidth=3;x.strokeRect(30,30,PRW-60,PRH-60);x.lineWidth=1.2;x.strokeRect(40,40,PRW-80,PRH-80);

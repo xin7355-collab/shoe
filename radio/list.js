@@ -17,9 +17,12 @@ const LST=(()=>{
   /* 把 id 移到第 to 個（0 起算，超出範圍就到頭為止），不改傳進來的 */
   function move(ids,id,to){const i=ids.indexOf(id);if(i<0)return ids;const o=ids.filter(q=>q!==id);o.splice(Math.max(0,Math.min(o.length,to)),0,id);return o}
   /* ---------- 好幾處合成一份 ----------
-   * 一份放太多，iPhone 的記憶體不夠，做好了也傳不出去，所以照估計的大小分冊。PDF 的文字頁是圖，比 Word 大很多 */
-  const size=(ph,pdf)=>ph*.45+(pdf?2:.4);
-  function split(L,mb,max=40){const o=[];let s=0;for(const q of L){const m=mb(q);if(!o.length||s+m>max){o.push([]);s=0}o[o.length-1].push(q);s+=m}return o}
+   * 一份最多 10 MB（FIT）。照片縮到長邊 800 左右還放不下才分冊。
+   * size＝這一處至少要多少 MB。文字和圖是量過的，抓寬一點：抓少了，文字頁會被迫用低解析度重畫。[Word, PDF]，PDF 的文字頁是圖，比較大 */
+  const TXT={fixed:[.14,.32],car:[.22,.45],boat:[.28,.55],site:[.3,.8]},size=(ph,pdf,kind)=>(TXT[kind]||TXT.site)[pdf?1:0]+ph*(FIT.MIN+(pdf?7e3:2e3))/1e6;
+  /* 冊數最少、每一冊差不多大（照片才會一樣清楚），順序不變。單獨一處就超過的自己一冊，照片再縮小一點 */
+  function split(L,mb,max=FIT.MAX/1e6){const cut=max=>{const o=[];let s=0;for(const q of L){const m=mb(q);if(!o.length||s+m>max){o.push([]);s=0}o[o.length-1].push(q);s+=m}return o},n=cut(max).length;if(n<2)return cut(max);
+    let lo=0,hi=max;for(let i=0;i<24;i++){const m=(lo+hi)/2;if(cut(m).length>n)lo=m;else hi=m}return cut(hi)}
   /* R：[{x, blocks, figs, n 幾張照片}]。第一頁是目錄，每一處從新的一頁開始，章節、照片號碼各自從 1 編 */
   function join(R,title,pdf){const B=[{t:'title',s:title},{t:'table',toc:1,head:['項次','地點','設備編號','會勘日期','照片',...(pdf?['頁次']:[])],w:pdf?[8,36,20,16,10,10]:[8,42,22,17,11],al:'clcccc',
       rows:R.map((r,i)=>[String(i+1),RADIO.nameOf(r.x),r.x.code||'—',r.x.sv.date||'未填',r.n?String(r.n):'—',...(pdf?['@p'+i]:[])])}];
@@ -76,25 +79,25 @@ function outAsk(X){return new Promise(res=>{const o=OUTO,ph=X.reduce((a,x)=>a+ou
   const m=modal(`<p><b>匯出 ${X.length} 處的報告</b></p><div class="stack">${sel('w','內容',[['sv','每一處的報告'],...(pn?[['pb',`問題彙整（${S.open.length} 件待處理）`]]:[])])}${sel('f','檔案',[['docx','Word（可以再修改）'],['pdf','PDF（適合傳送、列印）']])}
       ${X.length>1?sel('one','幾個檔案',[['1','合成一個檔案，第一頁是目錄'],['0','每一處各一個檔案']]):''}${ph?sel('ph','照片',[['1',`放進去（${ph} 張）`],['0','不放照片，檔案比較小']]):''}<p class="note" style="margin:0" id="outn"></p></div>
     <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">開始匯出</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r==='1'?{...o}:null)});
-  const note=()=>{const sv=o.w==='sv',one=X.length>1&&o.one==='1',k=sv&&one?LST.split(X,outMB(o)).length:1;m.querySelector('[data-oo="one"]')?.closest('.fld').toggleAttribute('hidden',!sv);
-    m.querySelector('#outn').textContent=[sv&&left?`有 ${left} 處還沒填完，沒填的會印「未填」。`:'',k>1?`照片和頁數比較多，會分成 ${k} 個檔案，手機才不會當掉。`:'',!sv&&S.groups.some(g=>g.L.some(q=>!q.ask))?'有的問題還沒選「要上級協助什麼」，只是不會列在「需要上級協助的事項」。':''].filter(Boolean).join('')||'內容和一處一處匯出的一樣。'};
+  const note=()=>{const sv=o.w==='sv',one=X.length>1&&o.one==='1',V=sv&&one?LST.split(X,outMB(o)):[],k=sv&&X.length>1&&!one?X.length:V.length;m.querySelector('[data-oo="one"]')?.closest('.fld').toggleAttribute('hidden',!sv);
+    m.querySelector('#outn').textContent=[sv&&left?`有 ${left} 處還沒填完，沒填的會印「未填」。`:'',V.length>1?`照片比較多，會分成 ${V.length} 個檔案。`:'',`${k>1?'每個':''}檔案${k>1?'都':''}在 10 MB 以內。`,/* 一張分不到 0.35 MB，就會比原本的清楚度（長邊 1600）小 */sv&&one&&o.ph==='1'&&ph*.35/V.length>8.5?'照片會縮小；要看得最清楚，改選「每一處各一個檔案」。':'',!sv&&S.groups.some(g=>g.L.some(q=>!q.ask))?'有的問題還沒選「要上級協助什麼」，只是不會列在「需要上級協助的事項」。':''].filter(Boolean).join('')};
   m.addEventListener('click',e=>{if(e.target===m)res(null)});m.addEventListener('change',e=>{const k=e.target.dataset.oo;if(k){o[k]=e.target.value;note()}});note()})}
 /* ---------- 產生、存檔 ----------
  * 一次只做一個檔案；做好的先放著，滿 10 個或 40 MB 就先請使用者存，存完再做下一批，記憶體才放得下 */
-const outMB=o=>x=>LST.size(o.ph==='1'?outPh(x):0,o.f==='pdf');
+const outMB=o=>x=>LST.size(o.ph==='1'?outPh(x):0,o.f==='pdf',x.kind);
 /* 要做哪些檔案：[{n 哪幾處（失敗時要講）, make()→{name, blob, bad}}] */
 function outJobs(X,o){const k=o.f,on=o.ph==='1',P=x=>{const sp=on&&svProjOf(x);return sp?phOrder(sp):[]},N=RADIO.names(X);
   if(o.w==='pb'){const S=ISS.sum(X,pbList),al=on?pbAlbum(S):null;return [{n:['問題彙整'],make:()=>pbFile(S,X.length<radio.st.length?`勾選的 ${ISS.count(X)}`:'',k,al)}]}
   if(X.length===1||o.one==='0')return X.map(x=>({n:[N.get(x.id)],make:()=>stFile(x,k,P(x))}));
   const V=LST.split(X,outMB(o)),T=LST.title(X);return V.map((L,i)=>({n:L.map(x=>N.get(x.id)),async make(){const R=L.map(x=>{const ph=P(x),r=stUI[x.kind].report(x,svProjOf(x));return {x,blocks:r.blocks(ph),figs:r.figs,n:ph.length,ph}}),rep=new Set(L.map(x=>stUI[x.kind].rep)),t=`${T}${rep.size===1?[...rep][0]:'報告'}`,no=V.length>1?`第${i+1}冊共${V.length}冊`:'';
       const J=LST.join(R,`${t}\n${L.length} 處${no?`（${no}）`:''}`,k==='pdf');return {name:`${t}_${L.length}處_${today()}${no?'_'+no:''}.${k}`,...await (k==='pdf'?repPDF:repDocx)(t,J.blocks,J.figs,R.flatMap(r=>r.ph),`${t}　${today()}`)}}}))}
-async function outRun(X,o){if(noPDF(o.f))return;const J=outJobs(X,o),bad=[];let i=0,done=0,lost=0,hold=null,stop=false;wake(true);
+async function outRun(X,o){if(noPDF(o.f))return;const J=outJobs(X,o),bad=[];let i=0,done=0,lost=0,big=0,px=1e9,hold=null,stop=false;wake(true);
   try{while((i<J.length||hold)&&!stop){const L=[],used=new Set();let sum=0;
       while(hold||i<J.length){let r=hold;hold=null;
-        if(!r){const j=J[i++];busy(true,J.length>1?`正在產生第 ${i} 個，共 ${J.length} 個…`:'正在產生報告…',1);try{r=await j.make()}catch(err){if(err&&err.stop)throw err;bad.push(...j.n);continue}lost+=r.bad}
+        if(!r){const j=J[i++];busy(true,J.length>1?`正在產生第 ${i} 個，共 ${J.length} 個…`:'正在產生報告…',1);try{r=await j.make()}catch(err){if(err&&err.stop)throw err;bad.push(...j.n);continue}lost+=r.bad;big=Math.max(big,r.blob.size);px=Math.min(px,r.px)}
         if(!ALB.fit(L.length,sum,r.blob.size)){hold=r;break}sum+=r.blob.size;L.push([ALB.name(r.name,used),r.blob])}
       busy(false);if(!L.length)break;if(await saveFiles(L,J.length>L.length?`第 ${done+1}${L.length>1?`～${done+L.length}`:''} 個，共 ${J.length} 個`:''))done+=L.length;else stop=true}
-    const left=stop?J.length-done:0,msg=[done&&(left?`已匯出 ${done} 個，另外 ${left} 個沒有匯出`:done>1?`已匯出 ${done} 個檔案`:''),lost&&`${lost} 張照片讀不到，報告裡已註明`,bad.length&&`沒有做出來的：${bad.slice(0,6).join('、')}${bad.length>6?`等 ${bad.length} 處`:''}，請再試一次`].filter(Boolean).join('。');if(msg)toast(msg)}
+    const left=stop?J.length-done:0,msg=[done&&(left?`已匯出 ${done} 個，另外 ${left} 個沒有匯出`:done>1?`已匯出 ${done} 個檔案`:''),done&&FIT.say(big,px,done>1),lost&&`${lost} 張照片讀不到，報告裡已註明`,bad.length&&`沒有做出來的：${bad.slice(0,6).join('、')}${bad.length>6?`等 ${bad.length} 處`:''}，請再試一次`].filter(Boolean).join('。');if(msg)toast(msg)}
   catch(err){toast(err&&err.stop?(done?`已取消，前面 ${done} 個已經匯出`:'已取消，沒有匯出任何檔案'):'匯出失敗：'+(err&&err.message||err))}
   finally{busy(false);wakeView()}}
 /* 一次存好幾個檔案。不能分享檔案的瀏覽器改成一個 ZIP。回傳 true＝存了 */

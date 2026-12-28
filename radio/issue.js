@@ -343,10 +343,10 @@ function pbAlbum(S){const P=new Map(S.X.map(x=>{const sp=svProjOf(x);return [x.i
 async function pbFile(S,name,k,al){return {name:`無線電問題彙整_${today()}.${k}`,...await (k==='pdf'?repPDF:repDocx)('無線電會勘問題彙整報告',ISS.report(S,{date:today(),scope:name,album:al}),{},al?al.L:[],`無線電會勘問題彙整　${ISS.roc(today())}`)}}
 async function pbOut(){const {S,name}=pbScope(),A=pbAlbum(S),n=A.L.length,no=S.groups.filter(g=>g.L.some(q=>!q.ask)).length;
   if(!S.open.length&&!S.ok.length)return toast('還沒有問題可以報告。會勘寫到「重拉」「損壞」這類的會自動帶進來，也可以按「＋ 記一個問題」');
-  const k=await choose('匯出問題彙整報告',`${name?`只有：${name}。`:''}待處理 ${S.open.length} 件${S.ok.length?`、已解決 ${S.ok.length} 件`:''}，照片 ${n} 張。${no?`還有 ${no} 種問題沒選「要上級協助什麼」，可以先匯出，只是不會列在「需要上級協助的事項」。`:''}${n>60?'照片很多，檔案會很大。':''}`,
+  const k=await choose('匯出問題彙整報告',`${name?`只有：${name}。`:''}待處理 ${S.open.length} 件${S.ok.length?`、已解決 ${S.ok.length} 件`:''}，照片 ${n} 張，檔案在 10 MB 以內。${no?`還有 ${no} 種問題沒選「要上級協助什麼」，可以先匯出，只是不會列在「需要上級協助的事項」。`:''}`,
     [['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）',''],...(n?[['text','PDF，不放照片（檔案小）','']]:[])]);if(!k)return;const pdf=k!=='docx',al=k==='text'?null:A;
   if(pdf&&noPDF('pdf'))return;busy(true,'正在產生報告…');
-  try{const r=await pbFile(S,name,pdf?'pdf':'docx',al);busy(false);await saveFile(r.name,r.blob);if(r.bad)toast(`${r.bad} 張照片讀不到，報告裡已註明`)}
+  try{await repSave(await pbFile(S,name,pdf?'pdf':'docx',al))}
   catch(err){toast('匯出失敗：'+(err&&err.message||err))}
   finally{busy(false)}}
 
