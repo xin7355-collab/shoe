@@ -1988,7 +1988,7 @@ const RADIO=(()=>{
   /* 一次很多臺：同一個名稱有好幾臺才加編號。回傳 id → 名稱 */
   function names(X){const n=new Map();for(const x of X)n.set(nameOf(x),(n.get(nameOf(x))||0)+1);return new Map(X.map(x=>{const s=nameOf(x);return [x.id,n.get(s)>1&&x.code&&x.code!==s?`${s}（${x.code}）`:s]}))}
   function mergeUnits(a,b){const m=new Map();for(const u of [...(a||[]),...(b||[])]){const c=cleanUnit(u);if(!c.br&&!c.grp&&!c.post)continue;const k=unitKey(c);if(!m.has(k))m.set(k,c)}return [...m.values()].slice(0,500)}
-  /* units 單位清單；nd＝使用者說過「不是重複」的，兩臺的 id 一對；pg＝問題彙整裡合併、改名的（問題 → {to 併到哪一個問題, t 名稱, u 什麼時候改的}） */
+  /* units 單位清單；nd＝使用者說過「不是重複」的，兩臺的 id 一對；pg＝會勘彙整裡合併、改名的（問題 → {to 併到哪一個問題, t 名稱, u 什麼時候改的}） */
   const PAIR=/^[A-Za-z0-9_-]{1,40}\|[A-Za-z0-9_-]{1,40}$/,cleanNd=L=>[...new Set((Array.isArray(L)?L:[]).filter(s=>typeof s==='string'&&PAIR.test(s)))].slice(-3000);
   function cleanPg(o){const m={};if(o&&typeof o==='object')for(const [k,q] of Object.entries(o).slice(0,1000)){const id=S(k,80);if(id&&id!=='__proto__'&&q&&typeof q==='object')m[id]={to:S(q.to,80),t:S(q.t,60),u:TS(q.u)}}return m}
   const cleanCfg=o=>{o=o&&typeof o==='object'?o:{};return {v:1,units:mergeUnits(Array.isArray(o.units)?o.units:[],[]),nd:cleanNd(o.nd),pg:cleanPg(o.pg)}};
@@ -2603,7 +2603,7 @@ if(RAPP)Object.assign(DEF_SETTINGS,{terms:'',home:'fixed'});
  * PG[view.name]＝{n 這一頁叫什麼（寫在別頁的返回鈕上）, show() 畫整頁, dock() 底下的操作列（沒有就回空字串）, wake() 要不要讓螢幕保持亮著（可以不給）,
  * st(v) 停在哪一頁、看哪一種：不帶 v 就回傳現在的，帶 v 就改成那樣（可以不給；App 重開時才接得回去，v 要自己檢查）, tmp 做到一半的，App 重開不接著開} */
 const ACT={},FLD=[],PG={};
-/* 「問題彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
+/* 「會勘彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
  * load 開 App 時讀、val(key) 只有無線電大師才有的那一筆現在的內容（null＝刪掉、undefined＝不用管）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home 首頁的按鈕（一個一個放在陣列裡，兩個排一排），brief／survey 卡片、會勘頁上的字，redo 會勘改了就更新；
  * groups 清單怎麼分組、怎麼排（回傳 [{label, list}]），tools 清單上面的工具列，bak 設定頁備份那一區多的按鈕；manage 設備資料最下面多的按鈕；
  * seek 首頁的搜尋框換成什麼（null＝用原本的）；ask(say) 有沒有要問使用者的（編號重複）：清單畫好以後會來問一次；say＝剛做完什麼，跟問題一起寫，已經跳出來就回傳 true；sent(ids) 這幾臺的報告剛交出去；keep(手機自己的設定, 備份裡的設定) 匯入備份時哪些不可以整個換成備份裡的；
@@ -5387,6 +5387,7 @@ function onField(e){const t=e.target;if(phIn(t))return void(e.type==='change'&&p
     if(fin&&k==='bat.installed'){const at=scrollY;render();scrollTo(0,at)}
     /* 自己打的位置：邊打邊更新勾勾與進度，但不換掉正在打字的那一列 */
     const S=RADIO.stepsOf(x),q=RADIO.stepAt(x,k),i=S.indexOf(q),el=q&&app.querySelector(`[data-svr="${q.k}"]`);if(el){const d=RADIO.stepDone(x,q);el.classList.toggle('ok',d);el.querySelector('.svr-n').textContent=d?'✓':i+1;el.querySelector('[data-svn]').innerHTML=svNote(x,q);svProg(x)}
+    /* 備註也會看出問題 */else if(k==='sv.note')RX.redo(x);
     return}
   if(t.dataset.geo){const x=curSt(),k=t.dataset.geo;if(e.type!=='change'||!x)return;const L=[...app.querySelectorAll(`[data-geo="${k}"]`)],v0=x.geo[k],r=GEO.fromDMS(L.map(el=>el.value),k);
     if(r.err){t.value=v0==null?'':GEO.dms(v0)[L.indexOf(t)];return toast(r.err)}if(r.v===undefined)return;x.geo[k]=r.v&&v0<0?-r.v:r.v;rTouch(x);return}

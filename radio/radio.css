@@ -38,7 +38,7 @@
 .kli input{padding-inline:9px;min-width:0}
 /* 表單裡的說明、按鈕要占滿一整列（.fld 以外的） */
 .form>.full{grid-column:1/-1}
-/* 問題彙整：卡片上面一列（名稱、件數或按鈕）、一列一個問題、講稿 */
+/* 會勘彙整：卡片上面一列（名稱、件數或按鈕）、一列一個問題、講稿 */
 .st.hi{color:var(--danger);border-color:var(--danger)}.chip.hi{border:1px solid var(--danger);color:var(--danger)}
 .pbh{display:flex;align-items:center;gap:10px;padding:10px 14px}.pbh>b{flex:1;min-width:0;font-size:17px;line-height:1.35}.pbh>span{flex:none;color:var(--muted);font-weight:600}.pbh .chip{flex:none;padding:6px 12px}
 .pbg{gap:8px;margin-bottom:10px}.pbg .pbh{padding:0}.pbg p{margin:0;font-size:15px;line-height:1.5}.pbg p small{color:var(--muted);margin-right:6px}.pbg .chips{margin-top:4px}.pbg .chip{padding:8px 12px;border-style:solid;border-color:var(--line)}.pbg .chip.hi{border-color:var(--danger)}.pbg summary{cursor:pointer;margin:0;padding:6px 0}
@@ -57,6 +57,22 @@
 .pbn{margin:0;padding:0 14px 12px}.pbf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .pbq{display:grid;gap:4px}.pbq small{color:var(--muted);font-size:14px}.pbq b{font-size:20px;line-height:1.35}
 .pbt p{margin:0 0 18px;font-size:19px;line-height:1.75}.pbt p:last-child{margin:0}
+/* 備註整段照原來的分行；一個地點的會勘內容一項一行 */
+.psn{white-space:pre-line;overflow-wrap:anywhere}.pbr .psn{color:var(--ink);font-size:16px;line-height:1.5}
+.psc{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;padding:10px 14px;border-top:1px solid var(--line);font-size:15px;line-height:1.45;overflow-wrap:anywhere}.psc p{display:contents}.psc b{color:var(--muted);font-weight:600}
+/* 統計：一列一種寫法，下面的橫條是佔幾處；點開是哪些地點 */
+.psl{margin-bottom:10px}.psh{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size:15px;line-height:1.5}
+.psr{border-top:1px solid var(--line)}.psl>.psr:first-child{border-top:0}
+button.psr,.psr>summary{appearance:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;width:100%;min-height:46px;padding:9px 14px;border-width:1px 0 0;border-style:solid;border-color:transparent;background:none;text-align:left;font-weight:600;line-height:1.4;cursor:pointer;list-style:none;overflow-wrap:anywhere}
+button.psr{border-color:var(--line)}.psl>button.psr:first-child{border-color:transparent}.psr>summary::-webkit-details-marker{display:none}
+.psr small{display:block;color:var(--muted);font-size:14px;font-weight:500}.psr b{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.psr b::after{content:" ▾"}.psr[open]>summary b::after{content:" ▴"}button.psr b::after{content:" ›"}
+.psr i{grid-column:1/-1;height:5px;border-radius:0 3px 3px 0;background:var(--dim)}
+.psr .chips{margin:0;padding:2px 14px 12px}.psr .chip{padding:8px 12px;border-style:solid;border-color:var(--line)}
+.psr.no span,.psm>summary span{color:var(--muted)}.psf{margin:0;padding:10px 14px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;line-height:1.45}.psf+.psr,.psf+button.psr{border-top-color:transparent}
+/* 各單位：四欄對齊 */
+.psu p,.psu .psr>summary{display:grid;grid-template-columns:minmax(0,1fr) 58px 46px 58px;gap:6px;margin:0;padding:9px 14px;align-items:center}.psu p b,.psu summary b{text-align:right;color:inherit;font-weight:inherit;font-variant-numeric:tabular-nums}
+.psu p{color:var(--muted);font-size:14px;font-weight:600}.psu p:last-child{border-top:1px solid var(--line);color:var(--ink);font-size:inherit}.psu .psr>summary b:not(:last-child)::after{content:none}.psu p b:last-child{padding-right:1em}
 /* 勾選匯出、自己排順序：一列一處。勾勾、號碼在左邊 */
 .our,.odr{grid-template-columns:28px minmax(0,1fr)}.our:first-child,.odr:first-child{border-top:0}
 .our .tk{display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--muted);border-radius:8px}

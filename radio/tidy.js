@@ -1,4 +1,4 @@
-/* 整理資料：找重複的、船上的照片移到船臺、查漏填、統一用詞。由 tools/build-radio.js 接進無線電大師，要等每一種設備和問題彙整都登記好 */
+/* 整理資料：找重複的、船上的照片移到船臺、查漏填、統一用詞。由 tools/build-radio.js 接進無線電大師，要等每一種設備和會勘彙整都登記好 */
 /*@@PURE-START*/
 /* ================= 整理資料（純邏輯） =================
  * 一律回傳新的物件，不改傳進來的：畫面上的「復原」就是把舊的那一份放回去。
@@ -320,7 +320,7 @@ function tdField(p){TD.ids=null;go('tidy',null,p,{swap:!!tdF(),y:0})}
 {const home=RX.home;RX.home=()=>{const a=home(),n=a.length?tdDups().length:0;return a.length?[...a,`<button class="b" data-act="tdGo">🧹 整理資料${n?`（${n}）`:''}</button>`]:a}}
 RX.manage=x=>x.kind==='fixed'?tdPhN(x)?`<button class="b" data-act="tdBoat" data-id="${x.id}" style="margin-bottom:10px">🚢 照片移到船臺</button>`:'':x.kind==='boat'&&x.boat.was?`<button class="b" data-act="tdBack" data-id="${x.id}" style="margin-bottom:10px">移回固定臺</button>`:'';
 
-/* ---------- 問題彙整：合併差不多的問題 ----------
+/* ---------- 會勘彙整：合併差不多的問題 ----------
  * 只改名稱怎麼歸類，各地點記的內容不動，所以隨時可以拆開 */
 /* 全部的問題名稱，用得多的在前。不列入的不算 */
 function pbNames(){const m=new Map(),at=RADIO.names(pbAll());for(const x of pbAll())for(const q of pbList(x)){if(q.off)continue;const g=m.get(q.key)||{k:q.key,t:q.t,fix:!!ISS.BY[q.key],at:new Set()};g.at.add(at.get(x.id));m.set(q.key,g)}
@@ -338,7 +338,7 @@ PG.pbm={n:'合併問題',dock:()=>ksDock(),ks:pbKs,show(){const {N,G}=pbMg();if(
     ${G.length?`<h2>看起來是同一個意思</h2>${G.map((g,i)=>ksCard('s'+i)).join('')}<p class="note">不一樣的就取消打勾。</p>`:''}
     <h2>全部的問題（${N.length}）</h2><div class="panel">${N.map(r=>ksRow('all',r)).join('')}</div></main>${ksDock()}`}};
 
-/* ---------- 問題彙整：一種問題，全部地點在這裡一起改 ---------- */
+/* ---------- 會勘彙整：一種問題，全部地點在這裡一起改 ---------- */
 /* 現在看的這一種（待處理和已解決的）。範圍跟彙整頁選的一樣 */
 const pbfL=()=>{const {S,name}=pbScope(),A=[...S.open,...S.ok].filter(q=>q.key===view.pid);return {S,name,L:S.X.flatMap(x=>A.filter(q=>q.x===x))}},pbfK=q=>q.sid+':'+q.id;
 /* 文字框照字數長高，不然寫得長的只看得到前兩行。新的手機會自己長（field-sizing），舊的照字數估 */

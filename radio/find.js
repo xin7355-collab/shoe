@@ -1,5 +1,5 @@
 /* 找關鍵字：不管寫在哪一格，有寫到的地點都列出來，寫著哪一格寫了什麼，點了直接到那一格。
- * 由 tools/build-radio.js 接進無線電大師，要接在最後面（每一種設備、問題彙整、平面圖的內容都要找得到） */
+ * 由 tools/build-radio.js 接進無線電大師，要接在最後面（每一種設備、會勘彙整、平面圖的內容都要找得到） */
 /*@@PURE-START*/
 /* ================= 找關鍵字（純邏輯） ================= */
 const FIND=(()=>{
@@ -28,8 +28,8 @@ const FIND=(()=>{
     /* 平面圖上自己打的字 */
     const P={t:'plan',s:'.stplan'};for(const p of o.plans){for(const l of p.labels||[])add('平面圖：房間',l.name,P,'平面圖');for(const q of p.objs||[])add('平面圖：設備名稱',q.label,P,'平面圖');
       for(const r of p.routes||[]){add(`平面圖：${ROUTE.name(r.k)}的規格`,r.spec,P,'平面圖');add(`平面圖：${ROUTE.name(r.k)}的備註`,r.note,P,'平面圖')}}
-    /* 問題：自動看出來的，說明是從會勘抄來的，上面那一格已經有了；建議作法只找使用者自己寫的（不然每一處都一樣） */
-    for(const q of o.is){const to={pb:q.id},own=!ISS.isCode(q.id);add('問題',q.t,to);if(q.t0!==q.t)add('問題（原本的名稱）',q.t0,to,'問題');if(!had.has(norm(q.d).t))add(`「${q.t}」的現場狀況`,q.d,to,'問題');if(own||q.own.includes('do'))add(`「${q.t}」的建議作法`,q.do,to,'問題')}
+    /* 問題：自動看出來的，說明是從會勘清單、備註抄來的，上面那一格已經有了；建議作法只找使用者自己寫的（不然每一處都一樣） */
+    for(const q of o.is){const to={pb:q.id},own=!ISS.isCode(q.id);add('問題',q.t,to);if(q.t0!==q.t)add('問題（原本的名稱）',q.t0,to,'問題');if(!had.has(norm(q.d).t)&&(!ISS.noted(q)||q.own.includes('d')))add(`「${q.t}」的現場狀況`,q.d,to,'問題');if(own||q.own.includes('do'))add(`「${q.t}」的建議作法`,q.do,to,'問題')}
     return L}
   /* 站臺：機櫃、天線、對方站臺、型號 */
   MORE.site=(x,add,o)=>{const s=x.site;

@@ -1,4 +1,4 @@
-/* 清單排序、自己排順序、勾選匯出（報告、備份）。由 tools/build-radio.js 接進無線電大師，要等每一種設備和問題彙整都登記好 */
+/* 清單排序、自己排順序、勾選匯出（報告、備份）。由 tools/build-radio.js 接進無線電大師，要等每一種設備和會勘彙整都登記好 */
 /*@@PURE-START*/
 const LST=(()=>{
   /* 排序方式。代號存在設定裡，只能新增、不可以改名；認不得的當成「照單位」 */
@@ -32,8 +32,8 @@ const LST=(()=>{
   /* 合成一份的名稱：全部同一種設備就寫那一種的報告名稱 */
   const title=X=>{const K=[...new Set(X.map(x=>x.kind))];return K.length===1?`無線電${RADIO.KIND[K[0]].n}`:'無線電設備'};
   /* ---------- 匯出：上次選的、交出去過的 ----------
-   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄 */
-  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k);return [k,V.includes(v)?v:V[0]]}));
+   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部、只放會勘備註、不放 */
+  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','sv','0']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k);return [k,V.includes(v)?v:V[0]]}));
   /* 哪一臺的報告什麼時候交出去過 */
   const sent=s=>Object.fromEntries(Object.entries(at(s,'out')||{}).filter(([k,v])=>ID.test(k)&&typeof v==='string'&&/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)&&Date.parse(v)));
   /* 記下這幾臺剛交出去。have＝現在有哪幾臺，已經刪掉的順便拿掉 */
@@ -89,19 +89,23 @@ function outMark(){for(const el of app.querySelectorAll('.our')){const y=view.oi
 /* ---------- 選匯出什麼 ----------
  * 記住這次選的，下一次先帶出來 */
 const outCan=()=>{try{return navigator.canShare({files:[new File(['1'],'a.pdf',{type:'application/pdf'})]})}catch(e){return false}};
-function outAsk(X){return new Promise(res=>{const o=LST.opt(settings),can=X.length>1&&outCan(),ph=X.reduce((a,x)=>a+outPh(x),0),S=ISS.sum(X,pbList),pn=S.open.length+S.ok.length,left=X.filter(x=>{const g=RADIO.progress(x);return g.n<g.all}).length,sel=(k,lab,L)=>`<label class="fld"><span>${lab}</span><select data-oo="${k}">${kOpt(L,o[k])}</select></label>`;if(!pn)o.w='sv';
-  const m=modal(`<p><b>匯出 ${X.length} 處的報告</b></p><div class="stack">${sel('w','內容',[['sv','每一處的報告'],...(pn?[['pb',`問題彙整（${S.n} 件待處理）`]]:[])])}${sel('f','檔案',[['docx','Word（可以再修改）'],['pdf','PDF（適合傳送、列印）']])}
-      ${X.length>1?sel('one','幾個檔案',[['1','合成一個檔案，第一頁是目錄'],['0','每一處各一個檔案']]):''}${ph?sel('ph','照片',[['1',`放進去（${ph} 張）`],['0','不放照片，檔案比較小']]):''}${can?sel('go','怎麼交出去',[['1','一次全部儲存或分享'],['mail','寄信：做好一封寄一封']]):''}<p class="note" style="margin:0" id="outn"></p></div>
+const OUTF=[['docx','Word（可以再修改）'],['pdf','PDF（適合傳送、列印）']],outP=n=>[['1',`放進去（${n} 張）`],['0','不放照片，檔案比較小']];
+/* 要選什麼：F＝[[記在哪, 標題, 選項]…]；say(o, hide)＝下面的說明，一句一句，用不到的那一格用 hide(哪一格, true) 收起來。按取消回傳 null */
+function outForm(t,F,say){return new Promise(res=>{const o=LST.opt(settings);for(const [k,,L] of F)if(!L.some(q=>q[0]===o[k]))o[k]=L[0][0];
+  const m=modal(`<p><b>${t}</b></p><div class="stack">${F.map(([k,lab,L])=>`<label class="fld"><span>${lab}</span><select data-oo="${k}">${kOpt(L,o[k])}</select></label>`).join('')}<p class="note" style="margin:0" id="outn"></p></div>
     <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">開始匯出</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();if(b.dataset.r!=='1')return res(null);settings.outo={...o};saveSettings();res(o)});
-  const note=()=>{const sv=o.w==='sv',one=X.length>1&&o.one==='1',V=sv&&one?LST.split(X,outMB(o)):[],k=sv&&X.length>1&&!one?X.length:V.length,hide=(k,v)=>m.querySelector(`[data-oo="${k}"]`)?.closest('.fld').toggleAttribute('hidden',v);hide('one',!sv);hide('go',k<2);
-    m.querySelector('#outn').textContent=[sv&&left?`有 ${left} 處還沒填完，沒填的會印「未填」。`:'',V.length>1?`照片比較多，會分成 ${V.length} 個檔案。`:'',can&&k>1&&o.go==='mail'?`每一封寄出去都在 13 MB 以內，放得下的會放在同一封。${one?'':`想少寄幾封，改選「合成一個檔案」只要 ${LST.split(X,outMB(o)).length} 封。`}`:`${k>1?'每個':''}檔案${k>1?'都':''}在 9 MB 以內，寄信一封不會超過 13 MB。`,/* 一張分不到 0.35 MB，就會比原本的清楚度（長邊 1600）小 */sv&&one&&o.ph==='1'&&ph*.35/V.length>7.7?'照片會縮小；要看得最清楚，改選「每一處各一個檔案」。':'',!sv&&S.groups.some(g=>g.L.some(q=>!q.ask))?'有的問題還沒選「要上級協助什麼」，只是不會列在「需要上級協助的事項」。':''].filter(Boolean).join('')};
+  const hide=(k,v)=>m.querySelector(`[data-oo="${k}"]`)?.closest('.fld').toggleAttribute('hidden',v),note=()=>{m.querySelector('#outn').textContent=say(o,hide).filter(Boolean).join('')};
   m.addEventListener('click',e=>{if(e.target===m)res(null)});m.addEventListener('change',e=>{const k=e.target.dataset.oo;if(k){o[k]=e.target.value;note()}});note()})}
+function outAsk(X){const can=X.length>1&&outCan(),ph=X.reduce((a,x)=>a+outPh(x),0),S=ISS.sum(X,pbList),left=X.filter(x=>{const g=RADIO.progress(x);return g.n<g.all}).length;
+  return outForm(`匯出 ${X.length} 處的報告`,[['w','內容',[['sv','每一處的報告'],...(ISS.any(S)?[['pb',`會勘彙整（${S.n?`${S.n} 件待處理`:'統計、備註'}）`]]:[])]],['f','檔案',OUTF],...(X.length>1?[['one','幾個檔案',[['1','合成一個檔案，第一頁是目錄'],['0','每一處各一個檔案']]]]:[]),...(ph?[['ph','照片',outP(ph)]]:[]),...pbNt(S),...(can?[['go','怎麼交出去',[['1','一次全部儲存或分享'],['mail','寄信：做好一封寄一封']]]]:[])],
+    (o,hide)=>{const sv=o.w==='sv',one=X.length>1&&o.one==='1',V=sv&&one?LST.split(X,outMB(o)):[],k=sv&&X.length>1&&!one?X.length:V.length;hide('one',!sv);hide('go',k<2);hide('nt',sv);
+      return [sv&&left?`有 ${left} 處還沒填完，沒填的會印「未填」。`:'',V.length>1?`照片比較多，會分成 ${V.length} 個檔案。`:'',can&&k>1&&o.go==='mail'?`每一封寄出去都在 13 MB 以內，放得下的會放在同一封。${one?'':`想少寄幾封，改選「合成一個檔案」只要 ${LST.split(X,outMB(o)).length} 封。`}`:`${k>1?'每個':''}檔案${k>1?'都':''}在 9 MB 以內，寄信一封不會超過 13 MB。`,/* 一張分不到 0.35 MB，就會比原本的清楚度（長邊 1600）小 */sv&&one&&o.ph==='1'&&ph*.35/V.length>7.7?'照片會縮小；要看得最清楚，改選「每一處各一個檔案」。':'',sv?'':pbPriv(S,o.nt),!sv&&S.groups.some(g=>g.L.some(q=>!q.ask))?'有的問題還沒選「要上級協助什麼」，只是不會列在「需要上級協助的事項」。':'']})}
 /* ---------- 產生、存檔 ----------
  * 一次只做一個檔案；做好的先放著，滿 10 個或 40 MB 就先請使用者存，存完再做下一批，記憶體才放得下 */
 const outMB=o=>x=>LST.size(o.ph==='1'?outPh(x):0,o.f==='pdf',x.kind);
 /* 要做哪些檔案：[{n 哪幾處（失敗時要講）, x 是哪幾臺（記下匯出過）, make()→{name, blob, bad}}] */
 function outJobs(X,o){const k=o.f,on=o.ph==='1',P=x=>{const sp=on&&svProjOf(x);return sp?phOrder(sp):[]},N=RADIO.names(X);
-  if(o.w==='pb'){const S=ISS.sum(X,pbList),al=on?pbAlbum(S):null;return [{n:['問題彙整'],x:[],make:()=>pbFile(S,X.length<radio.st.length?`勾選的 ${ISS.count(X)}`:'',k,al)}]}
+  if(o.w==='pb'){const S=ISS.sum(X,pbList),al=on?pbAlbum(S):null;return [{n:['會勘彙整'],x:[],make:()=>pbFile(S,X.length<radio.st.length?`勾選的 ${ISS.count(X)}`:'',k,al,o.nt)}]}
   if(X.length===1||o.one==='0')return X.map(x=>({n:[N.get(x.id)],x:[x.id],make:()=>stFile(x,k,P(x))}));
   const V=LST.split(X,outMB(o)),T=LST.title(X);return V.map((L,i)=>({n:L.map(x=>N.get(x.id)),x:L.map(x=>x.id),async make(){const R=L.map(x=>{const ph=P(x),r=stUI[x.kind].report(x,svProjOf(x));return {x,blocks:r.blocks(ph),figs:r.figs,n:ph.length,ph}}),rep=new Set(L.map(x=>stUI[x.kind].rep)),t=`${T}${rep.size===1?[...rep][0]:'報告'}`,no=V.length>1?`第${i+1}冊共${V.length}冊`:'';
       const J=LST.join(R,`${t}\n${L.length} 處${no?`（${no}）`:''}`,k==='pdf');return {name:`${t}_${L.length}處_${today()}${no?'_'+no:''}.${k}`,...await (k==='pdf'?repPDF:repDocx)(t,J.blocks,J.figs,R.flatMap(r=>r.ph),`${t}　${today()}`)}}}))}
