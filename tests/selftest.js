@@ -1254,7 +1254,7 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     ok(!E.h&&!E.hd&&!E.out&&!E.none&&!E.ph,`PDF 換頁：標題落單 ${E.h}、表頭落單 ${E.hd}、超出版面 ${E.out}、空白頁 ${E.none}、照片放錯位置 ${E.ph}`);
     /* 頁數很多：文字頁先降解析度，剩下的空間才給照片；照片至少留得到長邊 800 的大小（一半以上給照片時除外） */
     const many=async(n,kb,ph)=>{heavy=kb*1e3;scale=[];pages=[];const bl=[{t:'title',s:'題'},...rep(n-1,(_,i)=>({t:'title',s:'題',pb:1,at:i})),...(ph?[{t:'photos',s:'附件',items:rep(ph,(_,i)=>({id:i,cap:'照片'+i}))}]:[])],L=bl.flatMap(b=>b.items||[]),r=await pdf('x',bl,{},L,'頁尾');return {r,k:[...new Set(scale)].join(),pages:pages.length}};
-    const a1=await many(9,100,0),a2=await many(40,300,0),a3=await many(20,250,100);ok(a1.k==='2'&&a1.r.room>8.9e6&&a1.r.room<9e6&&a2.k==='2,1.5,1'&&a3.k==='2,1.5,1','文字頁太多才降解析度：'+[a1,a2,a3].map(q=>q.k+'／'+Math.round(q.r.room/1e3)));heavy=0}
+    const a1=await many(9,100,0),a2=await many(40,300,0),a3=await many(20,250,100);ok(a1.k==='2'&&a1.r.room>8e6&&a1.r.room<8.1e6&&a2.k==='2,1.5,1'&&a3.k==='2,1.5,1','文字頁太多才降解析度：'+[a1,a2,a3].map(q=>q.k+'／'+Math.round(q.r.room/1e3)));heavy=0}
   /* 合成一份的 PDF：每一處從新的一頁開始，目錄寫的頁次就是真的那一頁 */
   {const a=html.indexOf('async function repPDF('),b=html.indexOf('async function stReport()',a);let pages=[];const rnd=RND(17);
     const cx=pg=>({font:'',measureText(t){let w=0;for(const c of String(t))w+=c.charCodeAt(0)>255?21:11.5;return {width:w}},fillText(t,x,y){pg.push([String(t),y,x])},drawImage(){pg.push(['圖',0])},fillRect(){},strokeRect(){}});
@@ -1265,7 +1265,7 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
       for(let i=0;i<n;i++){const k=at(i),p=pages[k];if(k<1||p.find(v=>!v[0].startsWith('頁尾'))[0]!=='【處'+i+'】')bad++;const c=pages.slice(0,k).find(q=>q.some(v=>v[0]==='處'+i)),r=c&&c.find(v=>v[0]==='處'+i);if(!r||!c.some(v=>v[0]===String(k+1)&&Math.abs(v[1]-r[1])<3&&v[2]>1000))far++}
       if(pages.some(p=>p.some(v=>/@p/.test(v[0]))))far++}
     ok(!bad&&!far,`PDF 合成一份：沒有從新的一頁開始 ${bad}、目錄頁次不對 ${far}`)}
-  /* ---------- 報告壓在 10 MB 以內（v33） ----------
+  /* ---------- 報告壓在 9 MB 以內 ----------
    * 假的編碼器：每張照片細節不一樣，實際大小和估計的差很多（手機的編碼器和我們量的也不同），總和還是不可以超過 */
   {const rnd=RND(77),enc=(q,k)=>{const [px,Q]=FT.STEP[k];return q.small&&!k?q.n:Math.max(600,Math.round(q.det*(px/1600)**1.6*(Q/.8)**1.3*(1+((q.j*7+k*13)%9-4)/30)))},E={over:0,waste:0,blur:0,spread:0,slow:0};let runs=0;
     ok(FT.STEP.every((b,k)=>{const a=FT.STEP[k-1];return !a||b[0]<=a[0]&&b[1]<=a[1]&&(b[0]<a[0]||b[1]<a[1])})&&FT.STEP[0][0]===1600&&FT.STEP[FT.STEP.length-1][0]===40,'每一級都比上一級小');
@@ -1273,7 +1273,7 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
       for(const q of P){let tries=0;const o=await FT.pick(A.cap(),k,async n=>{tries++;return {length:enc(q,n)}});k=o.k;A.used(o.u.length);used+=o.u.length;px.push(FT.STEP[k][0]);runs+=tries;if(tries>10)E.slow++}
       if(used>room+1)E.over++;if(all*1.8<room&&px.some(v=>v<1600))E.blur++;if(all>room*1.5&&P.length>5&&used<room*.7)E.waste++;/* 同一份裡的照片要差不多清楚（最大、最小的 5% 不算），前半和後半也要一樣 */const avg=v=>v.reduce((a,b)=>a+b,0)/v.length,h=px.length>>1,o=[...px].sort((a,b)=>a-b),c=px.length*.05|0;if(P.length>5&&o[o.length-1-c]>o[c]*2.6||P.length>60&&Math.abs(avg(px.slice(0,h))/avg(px.slice(h))-1)>.12)E.spread++}
     ok(Object.values(E).every(v=>!v),'照片分空間：'+JSON.stringify(E));
-    ok(FT.MAX<1e7&&FT.say(9.84e6,1000)==='檔案 9.8 MB，照片縮成長邊 1000 左右（App 裡的照片不變）'&&FT.say(2e5,1600)==='檔案 0.2 MB'&&FT.say(9,1e9)==='檔案 0.1 MB'&&FT.say(9.9e6,800,true).startsWith('最大的 9.9 MB')&&/12\.0 MB.*分開匯出/.test(FT.say(1.2e7,300)),'匯出後的說明');
+    ok(FT.say(8.94e6,1000)==='檔案 8.9 MB，照片縮成長邊 1000 左右（App 裡的照片不變）'&&FT.say(2e5,1600)==='檔案 0.2 MB'&&FT.say(9,1e9)==='檔案 0.1 MB'&&FT.say(9e6,800,true).startsWith('最大的 9.0 MB')&&/12\.0 MB.*分開匯出/.test(FT.say(1.2e7,300)),'匯出後的說明');
     /* 真正的 repPhotos：讀不到的要留一格、順序不變、中途可以取消 */
     const a=html.indexOf('async function repPhotos('),b=html.indexOf('async function repDocx(',a);ok(a>0&&b>a,'找得到放照片的函式');let P={},stop=1e9,said=[];
     const env={FIT:FT,store:{get:async k=>{const q=P[k.slice(6)];return q&&'data:image/jpeg;base64,'+q.id+'|'+'A'.repeat(Math.round(q.n/.75))}},DOCX:{jpgSize:u=>u.z},loadImg:async d=>{const q=P[d.slice(23).split('|')[0]];if(q.broken)throw new Error('圖片讀取失敗');return q},shrink:(q,px,Q)=>({q,px,Q}),
@@ -1417,6 +1417,44 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
   for(const [k,P] of Object.entries(L.MORE)){const kind=Object.keys(Q.KIND).find(q=>Q.KIND[q].steps.some(s=>s.k===k));ok(kind&&P.every(p=>T.field(kind,p)),`${k} 旁邊多列的欄位在「設備資料」都有`)}
   const x=Q.blank('a','','fixed'),y=Q.blank('b','','fixed');x.fdr.len=28;x.sv.floors=2;x.sn='S1';x.ant.h=3;const f=L.rows([x],'feed',()=>[])[0].f.map(q=>q.t).filter(Boolean);ok(f.includes('28 m')&&!f.some(t=>/^長/.test(t)),'旁邊有寫是哪一格，單位前面的字不重複：'+f);
   ok(!L.rows([x,y],'host',()=>[])[0].more.some(q=>/型號/.test(q[0]))&&(y.model='別的',L.rows([x],'host',()=>[],[x,y])[0].more[0][1]===x.model)&&L.rows([x,y],'host',()=>[])[0].more.some(q=>q[1]==='S1')&&L.rows([x],'ant',()=>[])[0].more.some(q=>q[1]==='3 m')&&!L.rows([],'host',()=>[]).length,'型號都一樣就不列；序號、天線高度有填才列；沒有設備也不會壞')}
+// ===== 找關鍵字、編號重複、一封信 13 MB（v36） =====
+{const MODS=fs.readFileSync(path.join(__dirname,'..','tools','build-radio.js'),'utf8').match(/MODS=\[([^\]]+)\]/)[1].split(',').map(f=>f.replace(/['\s]/g,'')),{RADIO:Q,FIND:F,LST:S,ISS:I,SITE:P,CAR:C,BOAT:B}=radPure(MODS),J=JSON.stringify,now='2026-12-29T00:00:00.000Z',r=RND(361),KS=Object.keys(Q.KIND),TK='曇花瓔珞';
+  const no={is:[],plans:[],far:()=>''},one=(x,q=TK,o=no)=>F.find([{x,F:F.fields(x,o)}],q)[0]||null,to=z=>z&&z.hits.length&&z.hits.every(h=>h.l&&h.g&&(h.to.pb||h.to.t&&h.to.s)),mk=(k,o={})=>{const x=Q.blank('x',now,k);for(const [p,v] of Object.entries(o))Q.put(x,p,v);return x};
+  /* 每一種設備、每一格寫的字都要找得到，也要知道點了去哪裡。加了欄位沒有補進搜尋，這裡會叫。
+   * 找不到的只有：這一種設備的畫面上沒有的（車、船、站臺沒有固定臺的會勘欄位）、座標、站臺畫圖和估算用的數字 */
+  for(const k of KS){const bad=[],off=p=>/^geo\.|\.was$/.test(p)||k!=='fixed'&&(/^(?:psu|bat|ant|fdr)\.|^sv\.(?!date$|who$|note$)|^addr$/.test(p)&&!(k==='site'&&p==='addr'))||k==='site'&&/^(?:sn|head)$|^site\.(?:tx|duty|hrs|tw\..+)$/.test(p);
+    for(const p of [...Q.BASE,...Object.keys(Q.KIND[k].F)]){if(/^(?:car|boat)\.type$/.test(p))continue;const t=Q.F[p][0],v=t==='n'?37:t==='d'?'2026-10-23':TK,z=one(mk(k,{[p]:v}),String(v));if(!z!==off(p))bad.push(p);if(z&&!/^(?:code|unit\..+|car\.plate|boat\.no|site\.name)$/.test(p)/* 寫在卡片最上面的 */&&!to(z))bad.push(p+' 不知道去哪裡')}
+    ok(!bad.length,`${Q.KIND[k].n}：每一格寫的字都找得到：${bad}`)}
+  for(const [k,T] of [['car',C.T],['boat',B.T]])ok(Object.keys(T).every(t=>to(one(mk(k,{[k+'.type']:t}),T[t].n))),`${Q.KIND[k].n}：用種類的名稱也找得到`);
+  {const x=mk('fixed');Q.naSet(x,'sn','ask');ok(to(one(x,'沒有資訊')),'標了「沒有資訊」的也找得到')}
+  /* 平面圖上打的、問題、站臺的機櫃和天線 */
+  {const x=mk('fixed'),pl=(k,o)=>one(x,TK,{...no,plans:[{[k]:[o]}]}),is=o=>one(x,TK,{...no,is:[{id:'a-b',t:'甲',t0:'甲',d:'',do:'',own:[],...o}]});
+    ok([pl('labels',{name:TK}),pl('objs',{label:TK}),pl('routes',{k:'feed',spec:TK}),pl('routes',{k:'tray',note:TK})].every(to),'平面圖上的房間、設備名稱、線的規格和備註');
+    ok([is({t:TK}),is({t0:TK}),is({d:TK}),is({id:'zz',do:TK}),is({do:TK,own:['do']})].every(z=>to(z)&&z.hits[0].to.pb)&&!is({do:TK}),'問題：名稱、原本的名稱、現場狀況、自己寫的作法；內建的建議作法不算（每一處都一樣）');
+    x.sv.gnd='箱體損壞';ok(one(x,'箱體',{...no,is:[{id:'a-b',t:'接地要改善',t0:'接地要改善',d:'箱體損壞',do:'',own:[]}]}).hits.length===1,'問題的說明是從會勘抄來的：只列會勘那一格');
+    const y=mk('site');Object.assign(y.site,P.starter(2,(()=>{let i=0;return ()=>'i'+i++})()));y.site.rk[1].L[0].n=TK;let z=one(y);ok(to(z)&&z.hits[0].to.t==='rack'&&z.hits[0].to.v.ks===y.site.rk[1].L[0].id,'站臺：機櫃裡的設備');y.site.rk[1].L[0].n='';y.site.rk[0].n=TK;ok(to(one(y)),'站臺：機櫃的名稱');y.site.rk[0].n='';
+    y.site.tw.h=30;y.site.an=[{id:'w1',k:'mw',n:TK,h:20,dir:null,far:'',fid:''}];z=one(y);ok(to(z)&&z.hits[0].to.t==='tower'&&z.hits[0].to.v.ka==='w1','站臺：天線');y.site.an[0].n='微波';ok(one(y,TK,{...no,far:()=>TK}),'站臺：對方站臺');const g=P.list(y).find(q=>q.key&&q.key!=='model');y.site.md[g.key]=TK;z=one(y);ok(to(z)&&z.hits[0].to.t==='list','站臺：設備清單填的型號')}
+  /* 打法不一樣也要找得到 */
+  {const x=mk('fixed',{'sv.note':'ＰＶＣ管　生鏽，台中—二樓','sv.gnd':'接地箱損壞'});ok(['pvc管','PVC 管','臺中','台中-二','台中二','P-V-C','生鏽 損壞','接地 損壞','損壞　接地','生鏽ㄓㄨ'].every(q=>one(x,q))&&!one(x,'生鏽 漏水')&&!one(x,'panel')&&one(mk('fixed',{'sv.note':'cafe\u0301 ﾊﾟ'}),'caf\u00e9')&&one(mk('fixed',{'sv.note':'ﾊﾟﾈﾙ'}),'パネル'),'全形半形、台臺、橫線、空白、還沒選好字的注音；好幾個字都要有');
+    const y=mk('car',{'car.plate':'KAA-0001'});y.code='APX6500-V001';ok(['kaa0001','KAA 0001','ｋａａ－０００１','6500v001'].every(q=>one(y,q))&&J(F.parts('車牌KAA-0001號',F.words('aa0001')).map(p=>[p.s,p.on]))===J([['車牌K',false],['AA-0001',true],['號',false]])&&F.find([],'—-－')===null,'車牌、編號少打橫線也找得到，記號連橫線一起畫；只打橫線就是還沒打字');
+    ok(F.find([{x,F:F.fields(x,no)}],' ㄓ ')===null&&F.find([],'甲').length===0,'還沒打字就不找')}
+  /* 亂數：從裡面剪一段出來找，一定找得到；畫記號不可以多字、少字 */
+  {const A=[...'台臺ＡＢａb１2－-—　 \n樓梯e\u0301👨\u200d👩🚢㈱ﾊﾟ①牆損'];let bad=[];for(let t=0;t<1500;t++){const s=Array.from({length:1+r(120)},()=>A[r(A.length)]).join(''),L=[...s],a=r(L.length),ws=F.words(L.slice(a,a+1+r(6)).join(''));if(!ws.length)continue;const n=F.norm(s).t,Z=F.parts(s,ws),all=Z.map(q=>q.s).join('');
+      if(!ws.every(w=>n.includes(w))||!Z.some(q=>q.on)||(L.length<=60?all!==s:!s.includes(all.replace(/^…|…$/g,''))||[...all].length>62)||Z.some((q,i)=>i&&q.on===Z[i-1].on))bad.push(J([s,ws]))}ok(!bad.length,'亂數文字 1500 次：'+bad.slice(0,2));
+    const W=['鏽蝕','重拉','值班臺','PVC 管','接地箱','25 Ω','女兒牆'],TX=['sv.host','sv.feed','sv.gnd','sv.note','note','sv.pwr'];bad=0;for(let t=0;t<300;t++){const X=Array.from({length:8},(_,i)=>{const x=Q.blank('x'+i,now);for(const p of TX)if(r(2))Q.put(x,p,W[r(7)]+(r(2)?'　'+W[r(7)]:''));return x}),q=W[r(7)]+' '+W[r(7)],has=x=>F.words(q).every(w=>TX.some(p=>F.norm(Q.get(x,p)).t.includes(w)));
+      if(F.find(X.map(x=>({x,F:F.fields(x,no)})),q).map(z=>z.x.id).join()!==X.filter(has).map(x=>x.id).join())bad++}ok(!bad,'好幾個字：有寫到的地點一個都沒有少、沒有多：'+bad);
+    const X=[mk('fixed',{'sv.host':'機櫃內','sv.note':'機櫃旁'}),mk('fixed',{'sv.host':'機櫃內'}),mk('fixed',{'sv.host':'機房內'})].map((x,i)=>({x:Object.assign(x,{id:'x'+i}),F:F.fields(x,no)})),R=F.find(X,'機櫃');ok(J(F.groups(R))==='[["主機",2],["會勘備註",1]]'&&J(F.often(X))==='[["機櫃內",2]]','分成哪幾類；常寫的：'+J([F.groups(R),F.often(X)]))}
+  /* ---------- 編號重複 ---------- */
+  {const f=(L,c,kind='fixed')=>Q.freeCode(L.map(code=>({code})),{code:c,kind}),bad=[[['APX6500-001','APX6500-002'],'APX6500-001','APX6500-003'],[[' apx6500-005','APX6500-009'],' apx6500-005','APX6500-010'],[['APX6500','APX6500-004'],'APX6500','APX6500-005'],[['甲-09','甲-10'],'甲-09','甲-11'],[['機房','機房-2'],'機房','機房-3'],[['X12345'],'X12345','X12345-2'],[['A-99'],'A-99','A-100'],[['字'.repeat(40)],'字'.repeat(40),'字'.repeat(38)+'-2'],[['字'.repeat(39)+'9'],'字'.repeat(39)+'9','字'.repeat(38)+'-2'],[['APX6500-V001','APX6500-001'],'APX6500-V001','APX6500-V002','car'],[['SITE-001','APX6500-003'],'SITE-001','SITE-002','site']].filter(([L,c,w,k])=>f(L,c,k)!==w).map(([L,c,w,k])=>`${c} → ${f(L,c,k)}（應該是 ${w}）`);ok(!bad.length,'給的新編號：'+bad);
+    const PRE=['APX6500-','apx6500-','APX6500','APX6500-V','SITE-','T-','第８臺','ＡＢ１','長'.repeat(37),'','X9999999999','9'],E=[];for(let t=0;t<800;t++){const L=Array.from({length:2+r(12)},(_,i)=>{const x=Q.blank('x'+i,now,KS[r(KS.length)]);x.code=Q.parse('code',PRE[r(PRE.length)]+(r(3)?String(r(4)).padStart(r(4),'0'):'')+(r(9)?'':'臺')).v;return x}),old=J(L),ch=Q.codeDups(L).flatMap(g=>g.slice(1)),O=Q.recode(L,ch),M=new Map(O),end=L.map(x=>M.get(x)||x.code).filter(Boolean).map(Q.codeKey);
+      if(J(L)!==old||O.length!==ch.length||new Set(end).size!==end.length||O.some(([,c])=>!c||Q.parse('code',c).v!==c))E.push(J(L.map(x=>x.code))+' → '+J(O.map(q=>q[1])))}ok(!E.length,'亂數 800 輪：換過以後一個都不重複、存得進去、不改傳進來的：'+E.slice(0,2));
+    ok(Q.codeDups([{code:''},{code:' '},{code:'A'}]).length===0&&Q.codeDups([{code:'ａ-1'},{code:'A－1'},{code:'b'}])[0].length===2,'沒有編號的不算重複；全形半形算同一個')}
+  /* ---------- 一封信 13 MB ---------- */
+  {const n=FT.MAX,line=Math.ceil(n/3)*4;ok(Math.abs(FT.mail(n)-(line+Math.ceil(line/76)*2))<200&&FT.mail(n)<12.5e6,'報告夾在信裡是多大（一行 76 個字）：'+FT.mail(n));
+    let bad=0;for(let t=0;t<400;t++){const Z=Array.from({length:1+r(30)},()=>r(5)?1e5+r(90)*1e5:n*1.3),V=[];let L=[],s=0;for(const z of Z){if(!S.room(L.length,s,z)){V.push(L);L=[];s=0}L.push(z);s+=z}V.push(L);if(V.flat().length!==Z.length||V.some(L=>!L.length||L.length>10||L.length>1&&L.reduce((a,b)=>a+b,0)>n))bad++}ok(!bad&&S.room(9,9e3,1e3)&&!S.room(10,1e4,1e3),'放在同一封的加起來也不可以超過，最多 10 個檔案');
+    const D='2026-12-28T09:00:00.000Z',s={out:{a:D,b:'壞掉',c:5,'<b>':D,d:'2026-99-99T00:00:00Z'},outo:{w:'x',f:'pdf',go:'mail',ph:0}};ok(J(S.sent(s))===J({a:D})&&J(S.opt(s))==='{"w":"sv","f":"pdf","one":"1","ph":"1","go":"mail"}'&&['abc',null,[1],7].every(v=>J(S.sent({out:v}))==='{}'&&S.opt({outo:v}).f==='docx')&&J(S.sent({}))==='{}','記住的設定：看不懂的不收');
+    ok(J(S.mark(s,['q','z'],now,['a','q']))===J({a:D,q:now})&&s.out.b==='壞掉','記下匯出過的；已經刪掉的設備拿掉')}
+}
 /* 換頁的路線 */
 {const J=JSON.stringify,e=(name,pid=null,iid=null)=>({name,pid,iid,t:'',y:5}),li=PA.HOME,st=e('station','a'),so=e('sort','a'),td=e('tidy');
   let q=PA.go([],li,st);ok(q.L.length===1&&q.L[0]===li&&q.old===null,'首頁 → 某一臺');q=PA.go(q.L,st,so);ok(J(q.L.map(z=>z.name))==='["list","station"]','→ 整理照片');

@@ -104,7 +104,7 @@ h2{font-size:15px;font-weight:600;color:var(--muted);margin:26px 2px 8px}
 
 .form{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .fld{display:flex;flex-direction:column;gap:5px;min-width:0}
-.fld.full{grid-column:1/-1}
+.full{grid-column:1/-1}
 .fld>span{font-size:13px;color:var(--muted);font-weight:600}
 .fld em{font-style:normal;font-weight:400;margin-left:6px}
 .fld .row{display:flex;gap:8px}
@@ -420,6 +420,9 @@ html.pe-open .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
 .sheet-box p{margin:0 0 16px;font-size:17px}
 .sheet-box textarea{min-height:260px;font-size:14px;margin-bottom:12px}
 .sheet-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+mark{background:#FFE27A;color:#1B2430;border-radius:3px}
+/* 剛點過來要看的那一格 */
+.seen{animation:seen 2.8s ease-in 1;outline:3px solid transparent;outline-offset:-3px;border-radius:8px}label.seen{outline-offset:4px}@keyframes seen{0%,65%{outline-color:var(--dim)}100%{outline-color:transparent}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (min-width:600px){.photos{grid-template-columns:repeat(4,1fr)}}
 /*@@RADIO-CSS*/
@@ -1959,6 +1962,17 @@ const RADIO=(()=>{
   function nextCode(list,prefix='APX6500-'){const P=codeKey(prefix);let mx=0;
     for(const s of list){const k=codeKey(s.code);if(k.startsWith(P)&&/^\d+$/.test(k.slice(P.length)))mx=Math.max(mx,+k.slice(P.length))}
     return prefix+String(mx+1).padStart(3,'0')}
+  /* 編號重複時給一個沒有人用的。最後面是數字的：接在同一種編法最大的那一號後面，位數照舊；沒有數字的加 -2、-3。
+   * 只寫型號的（APX6500）不是流水號，改成這一種設備平常的編法。list 要給全部的設備：種類不同也不可以同號 */
+  function freeCode(list,x){const c=String(x.code??'').normalize('NFKC').trim(),k0=codeKey(c),pre=kindOf(x).pre,P0=codeKey(pre),max=F.code[1],[,p,n]=c.match(/^(.*?)(\d{1,9})$/)||[];
+    if(P0.startsWith(k0)&&k0.length>=P0.indexOf('-'))return nextCode(list,pre);
+    if(n&&!(n.length>3&&/[a-z]$/i.test(p))){const P=codeKey(p);let mx=+n;for(const s of list){const k=codeKey(s.code);if(k.startsWith(P)&&/^\d{1,9}$/.test(k.slice(P.length)))mx=Math.max(mx,+k.slice(P.length))}
+      const r=(P===P0?pre:p)+String(mx+1).padStart(n.length,'0');if(r.length<=max)return r}
+    const has=new Set(list.map(s=>codeKey(s.code)));for(let i=2;;i++){const t='-'+i,r=[...c].slice(0,max-t.length).join('')+t;if(!has.has(codeKey(r)))return r}}
+  /* 編號一樣的放在一起，只有一臺的不算 */
+  function codeDups(list){const m=new Map();for(const x of list){const k=codeKey(x.code);if(k)m.set(k,[...(m.get(k)||[]),x])}return [...m.values()].filter(g=>g.length>1)}
+  /* L 這幾臺都換一個：跟別臺、彼此都不可以重複。回傳 [[設備, 新的編號]…] */
+  function recode(list,L){const all=list.slice();return L.map(x=>{const code=freeCode(all,x);all.push({code});return [x,code]})}
   /* 單位：分署 › 岸巡隊 › 安檢所，使用者自己建，不預填 */
   const cleanUnit=u=>({br:S(u&&u.br,30),grp:S(u&&u.grp,30),post:S(u&&u.post,30)});
   const unitKey=u=>[u.br,u.grp,u.post].map(codeKey).join('\u0001');
@@ -2017,7 +2031,7 @@ const RADIO=(()=>{
       if(i===undefined){if(dupCode(list,s.code,s.id))dup++;at.set(s.id,list.length);list.push(s);changed.push(s);add++}
       else if((s.updated||'')>(list[i].updated||'')){list[i]=s;changed.push(s);upd++}else skip++}
     return {list,changed,add,upd,skip,dup}}
-  return {K,MODEL,TPLS,KIND,BASE,addKind,kindOf,stepsOf,stepAt,optsOf,known,BAT_TYPES,ANT_TYPES,F,num,parse,parseMHz,cleanFreq,blank,cleanStation,nextUnit,copyStation,codeKey,dupCode,dupSn,nextCode,get,put,filled,fine,NAV,NAX,naOf,naText,naSet,naTidy,
+  return {K,MODEL,TPLS,KIND,BASE,addKind,kindOf,stepsOf,stepAt,optsOf,known,BAT_TYPES,ANT_TYPES,F,num,parse,parseMHz,cleanFreq,blank,cleanStation,nextUnit,copyStation,codeKey,dupCode,dupSn,nextCode,freeCode,codeDups,recode,get,put,filled,fine,NAV,NAX,naOf,naText,naSet,naTidy,
     cleanUnit,unitKey,unitLabel,unitName,spot,nameOf,names,srt,cmp,mergeUnits,cleanCfg,mergeCfg,units,opts,renameUnit,group,search,ageText,mergeStations,rise,STEPS,stepBy,stepDone,progress,picks,cleanTags,fitTags,retag,cableTip}})();
 /* 配線與槽管（會勘平面圖上的饋線、電源線、接地線、網路線，以及裝這些線的室內線槽、戶外 PVC 管）：
  * 兩者放同一份清單 p.routes，用種類 k 分（K＝線、D＝槽管）。路線是平面上的折線（mm，跟 FLOOR 同座標），
@@ -2182,7 +2196,7 @@ const PROJ={
  * iPhone 在網頁裡直接開相機拍的照片不會進相簿，網頁也不能自己寫進去，只能打開分享視窗，由使用者按「儲存影像」 */
 const ALB={
   /* 還沒存到相簿的照片 id（記在設定裡，切出去再回來才不會忘）。設定可能是壞的，只收看得懂的 id */
-  clean:L=>Array.isArray(L)?[...new Set(L.filter(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(id)))].slice(-300):[],
+  clean:(L,n=300)=>Array.isArray(L)?[...new Set(L.filter(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(id)))].slice(-n):[],
   /* 一次最多 10 張、40 MB，至少 1 張：一次送太多，低記憶體的 iPhone 會被系統關掉。n＝已經放幾張、sum＝已經多大 */
   fit:(n,sum,size)=>!n||n<10&&sum+size<=4e7,
   /* 同一次分享的檔名不可以重複，同名的會被當成同一個檔 */
@@ -2392,8 +2406,8 @@ const NOTES=(()=>{
   const rows=(x,set)=>ORDER.filter(p=>Object.hasOwn(set,p)).map(p=>{const v=show(p,set[p]),o=x&&p!=='sv.note'?show(p,get(x,p)):'';return {p,l:L[p],v,old:o===v?'':o}});
   function apply(x,set){for(const [p,v] of Object.entries(set)){const r=RADIO.parse(p,after(x,p,v)),k=p.split('.'),z=k.pop();if(!r.err)(k.length?get(x,k.join('.')):x)[z]=r.v}return x}
   /* 依使用者確認過的對應（to）做出要存的設備，全部是新物件：存檔失敗時手上的資料完全沒動到；預覽也用這個，看到的就是會存的。
-   * o＝{now, id 產生新 id, date 文字沒寫日期時用的}。會勘人員跟「新增固定臺」一樣沿用上一臺；沒填單位的設備補上單位 */
-  function make(blocks,st,o){const list=[],seen=st.slice(),last=newest(st)[0];let add=0;
+   * o＝{now, id 產生新 id, date 文字沒寫日期時用的, all 全部的設備（新的編號要避開）}。會勘人員跟「新增固定臺」一樣沿用上一臺；沒填單位的設備補上單位 */
+  function make(blocks,st,o){const list=[],seen=(o.all||st).slice(),last=newest(st)[0];let add=0;
     for(const b of blocks){const q=st.find(s=>s.id===b.to);if(!q&&b.to!=='new')continue;let x;
       if(q){x=RADIO.cleanStation(JSON.parse(JSON.stringify(q)),q.id);if(!x.unit.post&&b.unit)x.unit={br:x.unit.br||b.unit.br,grp:x.unit.grp||b.unit.grp,post:b.unit.post}}
       else{x=RADIO.blank(o.id(),o.now);x.code=RADIO.nextCode(seen);if(b.unit)x.unit={...b.unit};x.sv.who=last?last.sv.who:'';seen.push(x);add++}
@@ -2529,10 +2543,11 @@ const BKP={
 };
 
 /* ---------- 報告檔案的大小 ----------
- * 一份報告（Word、PDF）最多 10 MB，再大信箱、群組常常傳不出去。文字和圖先做好、量好多大，剩下的空間才分給照片：
+ * 一份報告（Word、PDF）最多 9 MB：檔案夾在信裡會變大（57 個位元組要寫成 78 個字），寄出去是 12.3 MB，一封信才不會超過 13 MB。
+ * 文字和圖先做好、量好多大，剩下的空間才分給照片：
  * 照片少就照原本的清楚度放，照片多才縮。 */
 const FIT=(()=>{
-  const MAX=9.9e6;/* 1 MB 算 100 萬位元組（iPhone 的算法），留一點餘地 */
+  const MAX=9e6,/* 1 MB 算 100 萬位元組（iPhone 的算法） */ mail=n=>n*78/57;
   /* [長邊 px, JPEG 品質]，一級比一級小。用真的相片比過：同樣的檔案大小，先縮長邊、品質留在 0.5 上下最清楚 */
   const STEP=[[1600,.8],[1600,.7],[1440,.65],[1280,.62],[1120,.6],[1000,.58],[900,.55],[800,.53],[720,.5],[640,.48],[560,.45],[480,.42],[400,.4],[320,.4]];
   /* 照片幾百張時還是太大，就繼續縮：一定要放得下 */
@@ -2551,9 +2566,9 @@ const FIT=(()=>{
   async function pick(cap,k,make){let bad=-1,good=null;for(;;){const u=await make(k),r=Math.log(u.length/cap)/Math.log(1.3);let to;
     if(u.length<=cap||k>=END){good={u,k};to=r>-.7?k:Math.max(bad+1,k-Math.max(1,-r|0))}else{bad=k;to=good?k+1:Math.min(END,k+Math.max(1,r|0))}
     if(good&&to>=good.k)return good;k=to}}
-  /* 匯出以後給使用者看的：多大、照片有沒有縮。超過 10 MB 只會發生在一份有好幾百張照片的時候，要照實講 */
-  const say=(size,px,many)=>`${many?'最大的':'檔案'} ${Math.max(.1,size/1e6).toFixed(1)} MB${size>1e7?'，照片太多，壓不進 10 MB，請分開匯出':px<STEP[0][0]?`，照片縮成長邊 ${px} 左右（App 裡的照片不變）`:''}`;
-  return {MAX,MIN,STEP,full,share,pick,say}})();
+  /* 匯出以後給使用者看的：多大、照片有沒有縮。超過 9 MB 只會發生在一份有好幾百張照片的時候，要照實講 */
+  const note=(size,px)=>size>MAX*1.02?'照片太多，壓不進 9 MB，請分開匯出':px<STEP[0][0]?`照片縮成長邊 ${px} 左右（App 裡的照片不變）`:'',say=(size,px,many)=>[`${many?'最大的':'檔案'} ${Math.max(.1,size/1e6).toFixed(1)} MB`,note(size,px)].filter(Boolean).join('，');
+  return {MAX,MIN,STEP,mail,full,share,pick,note,say}})();
 
 /* ================= 換頁的路線（純邏輯） =================
  * 一頁＝{name, pid, iid, t 設備頁停在哪一個分頁, y 捲到哪裡}；L＝現在這一頁是從哪幾頁一層一層點進來的，最前面是首頁。一律回傳新的，不改傳進來的 */
@@ -2591,8 +2606,9 @@ const ACT={},FLD=[],PG={};
 /* 「問題彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
  * load 開 App 時讀、val(key) 只有無線電大師才有的那一筆現在的內容（null＝刪掉、undefined＝不用管）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home 首頁的按鈕（一個一個放在陣列裡，兩個排一排），brief／survey 卡片、會勘頁上的字，redo 會勘改了就更新；
  * groups 清單怎麼分組、怎麼排（回傳 [{label, list}]），tools 清單上面的工具列，bak 設定頁備份那一區多的按鈕；manage 設備資料最下面多的按鈕；
+ * seek 首頁的搜尋框換成什麼（null＝用原本的）；ask(say) 有沒有要問使用者的（編號重複）：清單畫好以後會來問一次；say＝剛做完什麼，跟問題一起寫，已經跳出來就回傳 true；sent(ids) 這幾臺的報告剛交出去；keep(手機自己的設定, 備份裡的設定) 匯入備份時哪些不可以整個換成備份裡的；
  * so 整理照片還可以移到哪裡：{選單的值: {t 選單和按鈕上的字, say 還沒打勾時的說明, pick(這一臺, 幾張) → {x 哪一臺, k 放在哪一項, undo(那一臺) 復原時多做的} 或 null}}；從那個按鈕打開的（view.to＝選單的值）會直接放在底下 */
-const RX={load(){},groups:(k,list)=>RADIO.group(list),tools:()=>'',bak:()=>'',val:()=>undefined,pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop(){},home:()=>[],brief:()=>'',survey:()=>'',redo(){},manage:()=>'',so:()=>({})};
+const RX={load(){},groups:(k,list)=>RADIO.group(list),tools:()=>'',bak:()=>'',val:()=>undefined,pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop(){},home:()=>[],brief:()=>'',survey:()=>'',redo(){},manage:()=>'',so:()=>({}),seek:()=>null,ask:()=>false,sent(){},keep:()=>({})};
 
 /* ================= 工具 ================= */
 const $=s=>document.querySelector(s);
@@ -2625,6 +2641,8 @@ document.addEventListener('keydown',e=>{const it=view.name==='item'&&curItem();i
   if((view.fstep??1)!==1)return;const ar={arrowleft:[-1,0],arrowup:[0,-1],arrowdown:[0,1],arrowright:[1,0]}[k];if(ar){if(view.fsel&&!view.fdraw){e.preventDefault();if(nudStep(ar[0]*fnud,ar[1]*fnud)){fRefresh();fPanel()}}return}
   const m={v:'sel',w:'wall',l:'virt',e:'entry',d:'door',n:'win',t:'lab'}[k];if(m){view.ftool=m;if(m!=='sel')view.fsel=null;return render()}
   if(k==='r')return floorAct('rot');if(k==='delete'||k==='backspace'){e.preventDefault();return floorAct('del')}if(k==='f')return floorAct('fit');if(k==='z')return floorAct('undo');if(k==='escape'&&view.fsel){view.fsel=null;fRefresh(true);fPanel()}});
+/* 搜尋框按鍵盤上的「搜尋」：收起鍵盤，才看得到下面找到的。選字的時候也會送 Enter（229），那個不算 */
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.type==='search')e.target.blur()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const ms=document.querySelectorAll('.sheet');const m=ms[ms.length-1];if(m)m.dispatchEvent(new MouseEvent('click',{bubbles:false}))});
 function ask(msg,ok){return new Promise(res=>{
   const m=modal(`<p>${esc(msg)}</p><div class="sheet-row"><button class="b" data-r="0">取消</button><button class="b danger" data-r="1">${esc(ok||'刪除')}</button></div>`,
@@ -2638,9 +2656,9 @@ function settle(m,ms=450){const t=Date.now();m.addEventListener('click',e=>{if(D
 function ask2(q,warn){const step=(html,cls,ok)=>new Promise(res=>{const m=modal(`${html}<div class="sheet-row"><button class="b" data-r="0">取消</button><button class="b ${cls}" data-r="1">${ok}</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r==='1')});
     settle(m);m.addEventListener('click',e=>{if(e.target===m)res(false)});m.querySelector('[data-r="0"]').focus()});
   return step(`<p><b>${esc(q)}</b></p><p>${esc(warn)}</p>`,'danger','刪除').then(y=>y&&step(`<p><b>再確認一次：真的要刪除嗎？</b></p><p>${esc(q.replace(/？$/,''))}，刪掉就救不回來了。</p>`,'kill','確定刪除'))}
-/* 幾個選項挑一個；取消回 null */
-function choose(title,note,opts){return new Promise(res=>{const m=modal(`<p><b>${esc(title)}</b></p><p class="note" style="white-space:pre-line">${esc(note)}</p><div class="stack">${opts.map(([v,t,c])=>`<button class="b ${c}" data-r="${esc(v)}">${esc(t)}</button>`).join('')}<button class="b ghost" data-r="">取消</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r||null)});
-  m.addEventListener('click',e=>{if(e.target===m)res(null)})})}
+/* 幾個選項挑一個；取消回 null。hold＝不是使用者自己點出來的，先擋一下點擊；no＝「取消」要寫什麼，空字串就不放 */
+function choose(title,note,opts,{hold,no='取消'}={}){return new Promise(res=>{const m=modal(`<p><b>${esc(title)}</b></p><p class="note" style="white-space:pre-line">${esc(note)}</p><div class="stack">${opts.map(([v,t,c])=>`<button class="b ${c}" data-r="${esc(v)}">${esc(t)}</button>`).join('')}${no&&`<button class="b ghost" data-r="">${esc(no)}</button>`}</div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();res(b.dataset.r||null)});
+  if(hold)settle(m);m.addEventListener('click',e=>{if(e.target===m)res(null)})})}
 async function copyText(s){
   try{await navigator.clipboard.writeText(s);toast('已複製');return true}catch(e){}
   const t=document.createElement('textarea');t.value=s;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';
@@ -3787,15 +3805,17 @@ function navTo(e,keep){dispose3D();gyroOff();wakeView(e.name);if(aiCtl){aiCtl.ab
   if(e.name==='list')photoCache.clear();if(e.name!=='item')aiSel.clear();
   const v=view={name:e.name,pid:e.pid||null,iid:e.iid||null,tab:e.name==='item'?'plan':view.tab,tool:'',sel:null,zoom:false,fstep:1,ftool:'sel',fsel:null,fvb:null,f3:'sel',f3sel:null,fgen:null,fundo:[],f:e.f,to:e.to,...keep};
   /* 要去的那一頁已經沒東西可以看，會自己換到別頁，位置就不歸這裡管 */render();if(view!==v)return;scrollTo(0,e.y||0);
-  /* 一定要看得到的：剛新增、剛複製的那一張卡，或點進來要看的那一列 */if(e.see)seeIt(app.querySelector(e.see));
+  /* 一定要看得到的：剛新增、剛複製的那一張卡，或點進來要看的那一格 */if(e.see){const el=app.querySelector(e.see);seeIt(el);hiIt(el)}
   navOn=2;navKeep()}
-/* 不在畫面上才捲過去：上面有標題列，下面可能有操作列 */
-function seeIt(el){const r=el&&el.getBoundingClientRect(),d=$('.dock');if(r&&(r.top<70||r.bottom>(d?d.getBoundingClientRect().top:innerHeight)-10||r.right<0||r.left>innerWidth))el.scrollIntoView({block:'center'})}
+/* 不在畫面上才捲過去：上面有標題列，下面可能有操作列。收起來的區塊先打開，不然捲不到 */
+function seeIt(el){for(let d=el&&el.closest('details');d;d=d.parentElement.closest('details'))d.open=true;const r=el&&el.getBoundingClientRect(),d=$('.dock');if(r&&(r.top<70||r.bottom>(d?d.getBoundingClientRect().top:innerHeight)-10||r.right<0||r.left>innerWidth))el.scrollIntoView({block:'center'})}
+/* 圈一下是哪一格，幾秒就消失：一頁那麼長，光是捲過去還要自己找 */
+function hiIt(el){if(!el)return;const t=/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)&&el.closest('label')||el;t.classList.add('seen');t.addEventListener('animationend',()=>t.classList.remove('seen'),{once:true})}
 function navLeave(){blurNow();const e=navNow();if(e.name==='station')navLast={id:e.pid,t:e.t,y:e.y};return e}
-/* o＝{y 從哪裡開始看, swap 現在這一頁不用再回來, f 整理照片先看哪一項, to 整理照片主要是要移到哪裡, see 一定要看得到的那一塊（選擇器）} */
+/* o＝{y 從哪裡開始看, swap 現在這一頁不用再回來, f 整理照片先看哪一項, to 整理照片主要是要移到哪裡, see 一定要看得到的那一塊（選擇器）, v 那一頁要先選好的（例如選了哪一個設備）} */
 function go(name,pid,iid,o={}){const now=navLeave(),to={name,pid:pid||null,iid:iid||null},x=name==='station'&&radio.st.find(q=>q.id===pid),t=x?stTabOf(x):'',r=PATH.go(NAV,now,to,o.swap),g=navGone&&PATH.same(navGone.e,to)?navGone:null,old=r.old||g&&g.e;navGone=null;NAV=r.L;
   /* 整理照片先看哪一項：有指定的（剛加的照片）照指定的，上次勾到一半的接著勾，不然從還沒分類的開始 */const {so,...keep}=g?g.keep:{},on=so||r.old,f=name==='sort'?o.f??(on?on.f:soFirst(projects.find(p=>p.radio===pid))):undefined;
-  navTo({...to,f,to:o.to??(on?old.to:undefined),see:o.see,y:o.y??(old&&old.t===t&&old.f===f?old.y:0)},so&&o.f==null?{...keep,so}:keep)}
+  navTo({...to,f,to:o.to??(on?old.to:undefined),see:o.see,y:o.y??(old&&old.t===t&&old.f===f?old.y:0)},{...keep,...(so&&o.f==null?{so}:{}),...o.v})}
 function back(){const e=navLeave(),keep=Object.fromEntries(NAVK.filter(k=>view[k]!=null).map(k=>[k,view[k]])),so=view.so,r=PATH.back(NAV,navOk);navGone={e,keep:{...keep,...(so&&so.ids.size?{so:{...so,undo:null}}:{})}};NAV=r.L;if(r.to.name==='station')stTab[r.to.pid]=r.to.t;navTo(r.to)}
 /* 記在手機裡：放在背景的 App 常被 iPhone 關掉，再打開要回到同一個地方。開了兩個分頁就各記各的（sessionStorage），不然重新整理會跑到另一個分頁在看的地方。
  * 打開時先把記的拿掉，這一頁撐過 3 秒、或好好地離開了才又記：萬一就是它讓 App 當掉，下次會從首頁開始，不會一直當。navOn＝0 還沒讀好、1 剛打開、2 可以記 */
@@ -3915,12 +3935,12 @@ function renderRadio(){const K=homeKind(),{n:nm,q:qw}=RADIO.KIND[K],all=stOf(K);
   <div class="stack"><button class="b primary" data-act="newStation" ${radio.err?'disabled':''}>新增${nm}</button>
     <div class="two hm">${[...RX.home(),...(K==='fixed'?[`<button class="b" data-act="notes" ${radio.err?'disabled':''}>📋 貼文字匯入</button>`]:[])].join('')}</div></div>
   ${store.db?'':'<p class="note" style="color:var(--danger)">這個瀏覽器無法儲存資料，關閉頁面後內容會消失。</p>'}
-  ${all.length>3?`<input class="search" id="rq" type="search" placeholder="搜尋地點、設備編號、序號" value="${esc(rQuery)}" autocomplete="off">`:''}
+  ${RX.seek()??(all.length>3?`<input class="search" id="rq" type="search" placeholder="搜尋地點、設備編號、序號" value="${esc(rQuery)}" enterkeyhint="search" autocomplete="off">`:'')}
   ${RX.tools()}
   <div id="rlist">${stCardsHTML()}</div>
   <button class="b" data-act="units" style="margin-top:14px">單位清單（分署 › 隊 › 安檢所）</button>
   ${backupDue()?`<div class="panel pad" style="margin-top:14px;border-color:var(--warn)"><b>⏰ ${settings.lastBackup?`已經 ${daysSince(settings.lastBackup)} 天沒備份`:'還沒備份過'}</b><p class="note" style="margin:6px 0 10px">資料只存在這支手機，換機、清除 Safari 或手機故障就會消失。</p><button class="b primary" data-act="backupAll">立即備份全部資料</button></div>`:''}
-  <p class="note">共 ${all.length} ${qw}。資料只存在這支手機，不會上傳；記得定期到「設定」備份。</p></main>`;
+  <p class="note">共 ${all.length} ${qw}。資料只存在這支手機，不會上傳；記得定期到「設定」備份。</p></main>`;RX.ask();
 }
 /* 會勘規劃重點：內容是使用者定的作法（電瓶那條除外），改字前先問；會勘清單的選項、饋線提示、避雷器數量、報告的注意事項都要跟這裡一致。
  * 最後那段提醒要保留 */
@@ -4040,8 +4060,8 @@ function stForm(x){
     return `<label class="fld"><span>${lab}${na(k)}</span><select data-rs="${k}"><option value="">（未填）</option>${all.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`};
   const UL=RADIO.units(radio.cfg.units,radio.st),k0=RADIO.unitKey(x.unit),own=view.uown||!UL.length||(!!RADIO.unitLabel(x.unit)&&!UL.some(u=>RADIO.unitKey(u)===k0));
   return {T,N,Dt,Sel,unit:`${UL.length?`<label class="fld full"><span>單位</span><select data-su><option value="">選擇單位…</option>${UL.map((u,i)=>`<option value="${i}" ${!own&&RADIO.unitKey(u)===k0?'selected':''}>${esc(RADIO.unitLabel(u))}</option>`).join('')}<option value="own" ${own?'selected':''}>✏️ 自己打…</option></select></label>`:''}
-      ${own?unitFields(x.unit,k=>`data-rs="unit.${k}"`):''}${[['br','分署'],['grp','隊／巡防區／中心'],['post','安檢所或位置']].map(([k,l])=>na('unit.'+k)&&`<p class="note full" style="margin:0">${l}：${na('unit.'+k)}</p>`).join('')}`,na}}
-function stInfoHTML(x){const {T,N,Dt,Sel,unit:us,na}=stForm(x),age=RADIO.ageText(x.bat.installed,today());
+      ${own?unitFields(x.unit,k=>`data-rs="unit.${k}"`):''}${[['br','分署'],['grp','隊／巡防區／中心'],['post','安檢所或位置']].map(([k,l])=>na('unit.'+k)&&`<p class="note full" style="margin:0">${l}：${na('unit.'+k)}</p>`).join('')}`,na,dup:dupHTML(x)}}
+function stInfoHTML(x){const {T,N,Dt,Sel,unit:us,na,dup}=stForm(x),age=RADIO.ageText(x.bat.installed,today());
   /* 重畫時（改電瓶日期、加頻率）保留使用者展開的區塊（isOpen 記在 secOpen，每臺分開記），否則剛填的欄位會被收起來；
    * 沒動過的區塊則是有資料才展開 */
   const filled=(...os)=>os.some(o=>Object.values(o).some(v=>v!=null&&v!==''));
@@ -4049,6 +4069,7 @@ function stInfoHTML(x){const {T,N,Dt,Sel,unit:us,na}=stForm(x),age=RADIO.ageText
   return `<div class="panel form">
       ${us}
       ${T('code','設備編號','例：APX6500-001','fld','enterkeyhint="done"')}${T('sn','主機序號')}
+      ${dup}
       ${/* 型號比半格寬（會被切成「APX 650」），自己一整列 */T('model','設備型號','','fld full')}
       ${T('head','操作面板型號')}${Dt('installed','安裝日期')}
       ${T('addr','設置地點／地址','','fld full')}
@@ -4183,6 +4204,15 @@ async function camSave(){const L=await toAlbum(camIds(),true);if(!L.length)retur
 /* ---------- 照片移到別臺 ---------- */
 /* 選單上的一臺：地點，後面接編號 */
 const stLab=x=>{const n=RADIO.nameOf(x);return x.code&&x.code!==n?`${n}　${x.code}`:n};
+/* 換編號：P＝[[設備, 新的編號]…]，一次存。以前的會勘案場名稱是「編號 會勘」，換了就認不出來，先改成跟著設備走 */
+function codeSet(P){for(const [x,c] of P){const sp=svProjOf(x);if(sp&&sp.name&&svAuto(sp,x)){sp.name='';later('projects')}x.code=c;rTouch(x)}}
+/* 哪一臺也是這個編號。隱藏的種類不說是哪一臺，不然會露出來 */
+const codeBy=d=>kindsOn().includes(d.kind)?`「${stFull(d)}」也是這個編號`:'別的設備也是這個編號';
+/* 打的編號已經有人用：直接問，並給一個沒有人用的 */
+async function codeAsk(x,v,d){const c=RADIO.freeCode(radio.st,{...x,code:v});
+  if(await choose(`編號「${v}」已經有了，改用「${c}」好嗎？`,`${codeBy(d)}。${x.code?`按取消就維持原本的「${x.code}」。`:''}`,[['1',`改用 ${c}`,'primary']],{hold:1})){codeSet([[x,c]]);soRender();toast(`編號改成 ${c} 了`)}}
+/* 設備資料頁：編號和別臺重複就寫出來，點一下換成沒有人用的 */
+function dupHTML(x){const d=RADIO.dupCode(radio.st,x.code,x.id);return `<div class="fld full" id="stdup"${d?'':' hidden'}>${d?`<p class="note" style="margin:0 0 8px;color:var(--danger)">⚠ ${esc(codeBy(d))}</p><button class="b" data-act="codeNew">改成 ${esc(RADIO.freeCode(radio.st,x))}</button>`:''}</div>`}
 /* 除了這一臺，還有哪些可以移過去（藏起來的種類不列） */
 const stPeers=x=>kindsOn().map(k=>[RADIO.KIND[k].n,stList(k).filter(q=>q!==x)]).filter(q=>q[1].length);
 /* 「放在哪一項」的選項；v＝現在選的 */
@@ -4209,7 +4239,7 @@ function renderNotes(x){view.nd=view.nd||today();view.np=view.np||{};
       <details data-sec="nthelp"${isOpen('nthelp',false)?' open':''}><summary class="note" style="cursor:pointer;margin:0">看得懂哪些項目？</summary><p class="note" style="margin:6px 0 0">主機（機櫃、機箱）、面板、天線、饋線、電源（插座）、電瓶、接地（接地箱）、日期、人員、地址、備註。饋線那一行會自動分出線材和長度。其他項目會整行放進會勘備註，不會不見。</p></details></div>
     <div id="ntOut"></div></main><div class="dock" id="ntDock"></div>`;noteShow()}
 function noteShow(){const FX=stOf('fixed'),r=view.nt=NOTES.plan(noteDraft,FX,RADIO.units(radio.cfg.units,radio.st),view.pid||'',view.np),B=r.blocks,has=!!noteDraft.trim(),btn=$('#ntBtn'),dk=$('#ntDock');
-  const M=NOTES.make(B,FX,{now:'',id:()=>'new',date:view.nd}),made=M.list.slice(),all=stList('fixed');
+  const M=NOTES.make(B,FX,{now:'',id:()=>'new',date:view.nd,all:radio.st}),made=M.list.slice(),all=stList('fixed');
   btn.textContent=has?'清除文字':'📋 貼上剛才複製的文字';btn.dataset.act=has?'ntClear':'ntPaste';btn.className=has?'b':'b primary';
   $('#ntOut').innerHTML=B.map((b,i)=>{const old=radio.st.find(x=>x.id===b.to),nw=old||b.to==='new'?made.shift():null,by=id=>B.some(q=>q!==b&&q.to===id),near=all.filter(x=>b.ids.includes(x.id)),R=NOTES.rows(old,b.set);
       const o=(v,t,off)=>`<option value="${esc(v)}" ${v===b.to?'selected':''} ${off?'disabled':''}>${esc(t)}</option>`,sx=x=>o(x.id,stLab(x)+(by(x.id)?'（別段已經選了）':''),by(x.id));
@@ -4223,7 +4253,7 @@ function noteShow(){const FX=stOf('fixed'),r=view.nt=NOTES.plan(noteDraft,FX,RAD
   const n=M.list.length,ask=B.filter(b=>!b.to).length;dk.style.display=B.length?'':'none';
   dk.innerHTML=`<div><div class="dock-s"><span>${[M.add&&`新增 ${M.add} 臺`,M.upd&&`更新 ${M.upd} 臺`].filter(Boolean).join('、')||'還沒有要匯入的'}</span></div><button class="b primary" data-act="ntGo" ${n||ask?'':'disabled'}>${ask?`還有 ${ask} 段要選放到哪一臺`:`匯入 ${n} 臺`}</button></div>`}
 async function noteGo(){const B=view.nt.blocks,i=B.findIndex(b=>!b.to);if(i>=0){$(`[data-ntb="${i}"]`).scrollIntoView({block:'center'});return toast(`「${B[i].name||'沒寫單位名的那一段'}」要放到哪一臺？請先選`)}
-  const r=NOTES.make(B,stOf('fixed'),{now:rNow(),id:uid,date:view.nd}),pid=view.pid;if(!r.list.length)return;let ok=false;
+  const r=NOTES.make(B,stOf('fixed'),{now:rNow(),id:uid,date:view.nd,all:radio.st}),pid=view.pid;if(!r.list.length)return;let ok=false;
   /* 還沒寫完的修改先寫：不然它晚一步存，會把匯入的內容蓋回舊的 */
   busy(true,'正在存檔…');try{await flush();ok=await store.batchRetry(r.list.map(x=>[RADIO.K.st+x.id,x]))}finally{busy(false)}
   if(!ok)return toast('存不進去，手機裡的資料都沒有變：空間可能不足，請先備份並刪除舊照片，再按一次匯入');
@@ -5346,8 +5376,8 @@ function onField(e){const t=e.target;if(phIn(t))return void(e.type==='change'&&p
     const r=RADIO.parse(k,t.value);
     if(r.err){if(fin){toast(r.err);t.value=cur0==null?'':cur0}return}
     if(k==='code'){if(!fin)return;if(!r.v){t.value=x.code;return toast('設備編號不能空白')}
-      const d=RADIO.dupCode(radio.st,r.v,x.id);if(d){t.value=x.code;return toast(`設備編號「${r.v}」已經有了（${RADIO.unitLabel(d.unit)||'未填單位'}），請換一個`)}
-      x.code=r.v;t.value=r.v;$('.title').textContent=stFull(x);rTouch(x);return}
+      const d=RADIO.dupCode(radio.st,r.v,x.id);if(d){t.value=x.code;return void codeAsk(x,r.v,d)}
+      codeSet([[x,r.v]]);t.value=r.v;$('.title').textContent=stFull(x);$('#stdup').outerHTML=dupHTML(x);return}
     if(RADIO.F[k][0]==='n'&&!fin&&r.v===cur0)return;
     setPath(x,k,r.v);rTouch(x);const ti=$('.title.nm'),nt=t.closest('.fld')?.querySelector('[data-na]');if(ti)ti.textContent=stFull(x);if(nt&&RADIO.filled(x,k))nt.remove();
     if(fin&&k==='sn'){const d=RADIO.dupSn(radio.st,r.v,x.id);if(d)toast(`提醒：主機序號和「${stFull(d)}」相同，請確認沒有打錯`)}
@@ -5485,9 +5515,10 @@ app.addEventListener('click',async e=>{
         todo.delete(RADIO.K.cfg);await store.batch([],[RADIO.K.cfg]);radio.cfg=RADIO.cleanCfg(null);settings.radioOn=false;settings.home='proj';delete settings.rMoved;saveSettings();toast(`已刪除 ${n} 臺，丈量大師現在只剩門窗案場`);return go('list')}finally{busy(false)}}
     case 'stBackup':{const x=curSt(),sp=x&&svProjOf(x);return x&&backup(sp?[sp]:[],'some',[x])}
     case 'svHint':{const x=curSt(),k=b.dataset.k,q=x&&RADIO.stepAt(x,k),v=q&&stUI[x.kind].hint(x,q.f.find(f=>f.p===k));return v?svSet(x,k,v):undefined}
+    case 'codeNew':{const x=curSt();if(!x)return;const c=RADIO.freeCode(radio.st,x);codeSet([[x,c]]);soRender();return toast(`編號改成 ${c} 了`)}
     case 'newStation':{if(radio.err)return;const K=homeKind(),all=stOf(K),last=all.slice().sort((a,c)=>(c.created||'').localeCompare(a.created||''))[0],x=RADIO.blank(uid(),rNow(),K);
       /* 編號自動給下一號、會勘日期先填今天；分署、隊與會勘人員沿用上一臺，都可以改 */
-      x.code=RADIO.nextCode(all,RADIO.KIND[K].pre);x.sv.date=today();if(last){x.unit=RADIO.nextUnit(last);x.sv.who=last.sv.who}radio.st.push(x);rTouch(x);return goNew(x)}
+      x.code=RADIO.nextCode(radio.st,RADIO.KIND[K].pre);x.sv.date=today();if(last){x.unit=RADIO.nextUnit(last);x.sv.who=last.sv.who}radio.st.push(x);rTouch(x);return goNew(x)}
     /* 從清單點進來先看「設備資料」；上次看的那一臺接著看：同一個分頁、同一個位置 */
     case 'openStation':{const id=b.dataset.id,L=view.name==='list'&&navLast&&navLast.id===id?navLast:null;if(view.name==='list')stTab[id]=L?L.t:'';return go('station',id,null,L?{y:L.y}:{})}
     case 'stPhoto':{const x=curSt();return peOpen(x&&svProjOf(x),b.dataset.id)}
@@ -6005,6 +6036,8 @@ async function copyProject(p){const ids=PROJ.photoIds(p);let ph=false;
 /* 打開剛新增、剛複製的這一臺。複製的不回原本那一臺：兩臺長得一樣，會改錯；回清單時，新的這一臺要看得到。
  * 固定臺的名稱就是地點：直接把單位三格打開，看得到沿用了哪個隊、還要填哪裡 */
 function goNew(x){go('station',x.id,null,{swap:view.name!=='list'});if(NAV[0])NAV[0].see=`.card[data-id="${x.id}"]`;if(!RADIO.kindOf(x).place&&!x.unit.post&&RADIO.unitLabel(x.unit)){view.uown=true;render()}}
+/* 到某一臺的某一個分頁，直接看到那一格（see＝選擇器、v＝先選好哪一個）。按返回會回到現在這一頁、同樣的位置 */
+function stTo(x,t,see,v){stTab[x.id]=t;go('station',x.id,null,{see,v})}
 /* 複製固定臺：設備資料＋它的會勘案場（平面圖、配線、工項，照片可選）。會勘案場先寫好才建設備，中途失敗不會留下空殼 */
 async function copyStationUI(x){const sp=svProjOf(x),ids=sp?PROJ.photoIds(sp):[],code=RADIO.nextCode(radio.st,RADIO.kindOf(x).pre),o=ids.length?[['1',`連照片一起複製（${ids.length} 張）`,'primary'],['0','不要照片，只複製資料','']]:[['0','複製','primary']];
   const U=stUI[x.kind],r=await choose(`複製「${stFull(x)}」成新的一${RADIO.kindOf(x).q}：${code}`,U.copy[0],o);if(r==null)return;
@@ -6367,12 +6400,12 @@ async function repPDF(title,bl,figs,ph,foot){
 async function stFile(x,k,ph){const U=stUI[x.kind],R=U.report(x,svProjOf(x)),nm=stFull(x);
   return {name:`${safeName(nm)}_${x.sv.date||today()}_${U.rep}.${k}`,...await (k==='pdf'?repPDF:repDocx)(`${nm} ${U.rep}`,R.blocks(ph),R.figs,ph,`${nm}　${U.sv}日期 ${x.sv.date||'未填'}`)}}
 const noPDF=k=>k==='pdf'&&(!window.jspdf||!window.jspdf.jsPDF)&&(toast('PDF 元件沒有載入：請連上網路後重新開啟，或改匯出 Word'),true);
-/* 存一份報告，存好才說多大；照片讀不到也要講 */
-async function repSave(r){busy(false);if(await saveFile(r.name,r.blob))toast([FIT.say(r.blob.size,r.px),r.bad&&`${r.bad} 張照片讀不到，報告裡已註明`].filter(Boolean).join('。'))}
+/* 存一份報告，存好才說多大；照片讀不到也要講。回傳有沒有存 */
+async function repSave(r){busy(false);if(!await saveFile(r.name,r.blob))return false;toast([FIT.say(r.blob.size,r.px),r.bad&&`${r.bad} 張照片讀不到，報告裡已註明`].filter(Boolean).join('。'));return true}
 async function stReport(){const x=curSt();if(!x)return;const U=stUI[x.kind],sp=svProjOf(x),ph=sp?phOrder(sp):[],R=U.report(x,sp);
-  const k=await choose(`匯出${U.rep}`,`${R.miss.length?`還沒填：${R.miss.join('、')}。可以先匯出，沒填的會印「未填」${R.less}。`:'該填的都填好了。'}兩種檔案內容一樣，照片 ${ph.length} 張，檔案都在 10 MB 以內。`,[['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）','']]);if(!k)return;
+  const k=await choose(`匯出${U.rep}`,`${R.miss.length?`還沒填：${R.miss.join('、')}。可以先匯出，沒填的會印「未填」${R.less}。`:'該填的都填好了。'}兩種檔案內容一樣，照片 ${ph.length} 張，檔案都在 9 MB 以內，寄信一封不會超過 13 MB。`,[['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）','']]);if(!k)return;
   if(noPDF(k))return;busy(true,'正在產生報告…');
-  try{await repSave(await stFile(x,k,ph))}
+  try{if(await repSave(await stFile(x,k,ph)))RX.sent([x.id])}
   catch(err){toast('匯出失敗：'+(err&&err.message||err))}
   finally{busy(false)}}
 /* ---------- 提案圖 PNG：A4 橫式 150 DPI，固定比例尺（圖上量得出尺寸），給 PowerPoint／Keynote 直接貼 ---------- */
@@ -6540,17 +6573,17 @@ async function importBackup(file){if(!file)return;const got=new Set();
       else{const r=got.has(id)&&MARK.rec(v);if(r&&!await store.batchRetry([['pe:'+id,r]]))full()}});
     for(const np of RI?RI.take:prj){const i=projects.findIndex(x=>x.id===np.id);if(i>=0){projects[i]=np;rep++}else{projects.unshift(np);add++}}
     if(RI)projects=projects.filter(p=>!RI.drop.includes(p.id));
-    if(data.settings&&!settings.co.name){const {co,logo,wp}=data.settings;/* 這支手機自己排好的順序不要被換掉 */settings=mergeSettings(RAPP&&data.app!==DBN?{...settings,co,logo,wp}:{...data.settings,cam:settings.cam,tilt:settings.tilt,...(settings.sort?{sort:settings.sort,ord:settings.ord}:{})});await refreshLogo();saveSettings()}
+    if(data.settings&&!settings.co.name){const {co,logo,wp}=data.settings;settings=mergeSettings(RAPP&&data.app!==DBN?{...settings,co,logo,wp}:{...data.settings,cam:settings.cam,tilt:settings.tilt,...RX.keep(settings,data.settings)});await refreshLogo();saveSettings()}
     /* 設備：逐臺清洗後合併（同一臺以修改時間較新的為準），設備與單位在同一個交易寫入 */
     let rmsg='';if(data.radio&&typeof data.radio==='object'){
       const mg=RI?RI.mg:RADIO.mergeStations(radio.st,inc),cfg=RADIO.mergeCfg(radio.cfg,RADIO.cleanCfg(data.radio.cfg));
       if(!await store.batchRetry([...mg.changed.map(x=>[RADIO.K.st+x.id,x]),[RADIO.K.cfg,cfg],...pb.puts]))throw new Error('設備資料寫入失敗，手機空間可能不足');
       radio.st=mg.list;radio.cfg=cfg;const pm=pb.done();
-      if(inc.length)rmsg=`新增 ${mg.add}、更新 ${mg.upd} 臺${pm}${mg.skip?`，${mg.skip} 臺手機上的比較新、沒有覆蓋`:''}${mg.dup?`。⚠ ${mg.dup} 臺的設備編號和手機上的重複，請到清單確認`:''}`}
+      if(inc.length)rmsg=`新增 ${mg.add}、更新 ${mg.upd} 臺${pm}${mg.skip?`，${mg.skip} 臺手機上的比較新、沒有覆蓋`:''}${mg.dup?`。⚠ ${mg.dup} 臺的設備編號和手機上的重複`:''}`}
     later('projects');if(!await flush())throw new Error('案場清單寫入失敗，手機空間可能不足');busy(false);
     const nPh=RI?[...RI.photos].filter(id=>got.has(id)).length:0,lost=RI?RI.photos.size-nPh:0,hid=RAPP?inc.filter(x=>!kindsOn().includes(x.kind)).length:0;
-    toast(RI?`已匯入：${rmsg}${nPh?`、照片 ${nPh} 張`:''}${RI.kept?`。手機上原有的 ${RI.kept} 張照片也留著`:''}${RI.other?`。另外 ${RI.other} 個門窗案場沒有匯入，請留在丈量大師`:''}${lost?`。⚠ ${lost} 張照片不在檔案裡`:''}${unk?`。⚠ ${unk} 臺是較新版本的，請更新 App 後再匯入一次`:''}${hid?`。其中 ${hid} 筆是隱藏的種類，連點標題 5 下才會出現`:''}`
-      :`已匯入：新增 ${add} 個、更新 ${rep} 個案場${rmsg?'；固定臺'+rmsg:''}`);go('list')}
+    const say=RI?`已匯入：${rmsg}${nPh?`、照片 ${nPh} 張`:''}${RI.kept?`。手機上原有的 ${RI.kept} 張照片也留著`:''}${RI.other?`。另外 ${RI.other} 個門窗案場沒有匯入，請留在丈量大師`:''}${lost?`。⚠ ${lost} 張照片不在檔案裡`:''}${unk?`。⚠ ${unk} 臺是較新版本的，請更新 App 後再匯入一次`:''}${hid?`。其中 ${hid} 筆是隱藏的種類，連點標題 5 下才會出現`:''}`
+      :`已匯入：新增 ${add} 個、更新 ${rep} 個案場${rmsg?'；固定臺'+rmsg:''}`;go('list');RX.ask(say)||toast(say)}
   catch(err){/* 沒有案場用到的照片不留在手機上佔空間 */const use=new Set(projects.flatMap(PROJ.photoIds));for(const id of got)if(!use.has(id))await delPhoto(id);
     busy(false);toast('匯入失敗：'+(err&&err.message||err))}
 }

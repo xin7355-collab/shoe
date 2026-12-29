@@ -45,6 +45,15 @@
 .pbp{margin-bottom:10px}#pbsv{margin-top:10px}
 .pbr{appearance:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:50px;padding:9px 14px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-weight:600;line-height:1.4}
 .pbr small{display:block;color:var(--muted);font-size:14px;font-weight:500}.pbr i{font-style:normal;color:var(--muted)}
+/* 彙整頁：左邊點了到那個單位，右邊的小格改這個問題 */
+.pbw{display:grid;grid-template-columns:minmax(0,1fr) 56px;border-top:1px solid var(--line)}.pbw .pbr{border-top:0}
+.pbx{appearance:none;border:0;border-left:1px solid var(--line);background:none;min-height:50px;font-size:18px;font-weight:600}
+/* 地點的名稱，點了到那個單位 */
+.pbu{appearance:none;border:0;background:none;text-align:left}.pbh.pbu{width:100%;min-height:50px}.pbu i{font-style:normal}.tdy .pbu{flex:1;min-width:0;min-height:44px;padding:4px 0;font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+/* 首頁上看起來像搜尋框的按鈕 */
+.fdb{appearance:none;display:block;width:100%;min-height:50px;margin:14px 0 0;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--muted);text-align:left;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 找關鍵字：上面哪個單位，下面寫在哪一格 */
+.fdc .pbh small{display:block;margin-top:2px;color:var(--muted);font-size:14px;font-weight:500}.fdc .pbh>span{align-self:center}.fdc summary{padding:12px 14px;border-top:1px solid var(--line);font-weight:600;cursor:pointer}.fdc .pbr{overflow-wrap:anywhere}#fdl .chip{padding:10px 14px;border-style:solid;border-color:var(--line)}
 .pbn{margin:0;padding:0 14px 12px}.pbf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .pbq{display:grid;gap:4px}.pbq small{color:var(--muted);font-size:14px}.pbq b{font-size:20px;line-height:1.35}
 .pbt p{margin:0 0 18px;font-size:19px;line-height:1.75}.pbt p:last-child{margin:0}
@@ -57,6 +66,8 @@
 .kd-s.od{grid-template-columns:minmax(0,1fr) auto;align-items:center}.kd-s.od b{font-size:17px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kd-n.k4{grid-template-columns:1.3fr 1fr 1fr 1.3fr}
 .fld[hidden]{display:none}
+/* 編號重複：一組一段 */
+.dn{padding:12px 0;border-top:1px solid var(--line)}.dn p{margin:0;font-size:16px}.dn .fld{margin-top:8px}.dn p.dnt{margin-top:8px;overflow-wrap:anywhere}.dn p.note{margin-top:8px;font-size:14px}.dn+.sheet-row{margin-top:6px}
 /* 整理資料：一組一張卡 */
 .tdg,.tdc{margin-bottom:12px;overflow:hidden}.tdg .pbn{padding-top:0}.tdg .pbr small+small{color:var(--dim)}
 .our small em{font-style:normal;white-space:nowrap;color:var(--dim)}.tdd{border-top:1px solid var(--line)}.tdd summary{padding:12px 14px;font-weight:600;cursor:pointer}.tdd p{margin:0;padding:8px 14px;border-top:1px solid var(--line);font-size:15px;line-height:1.5}.tdd p small{display:block;color:var(--dim);font-size:14px;overflow-wrap:anywhere}
@@ -74,7 +85,7 @@
 #ksn{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35;overflow-wrap:anywhere}
 .dock .ksb select{min-height:50px;font-size:16px;text-align:left;text-align-last:left;border:1px solid var(--line);background-color:var(--bg);color:var(--ink);padding-right:30px}
 /* 修改一種問題：一處一段 */
-.tdy{padding:0 12px 12px;border-top:1px solid var(--line)}.tdy:first-child{border-top:0}.tdy>textarea:first-child{margin-top:12px}.tdy .pbh{padding:10px 2px 8px;flex-wrap:wrap}.tdy .pbh>small{flex:1;min-width:0;color:var(--dim);font-size:14px;line-height:1.4}.tdy .pbh>b+small{flex:1 1 100%;order:3}.tdy textarea{min-height:52px;max-height:50vh;field-sizing:content;margin-bottom:8px}.tdy select{min-height:46px}
+.tdy{padding:0 12px 12px;border-top:1px solid var(--line)}.tdy:first-child{border-top:0}.tdy>textarea:first-child{margin-top:12px}.tdy .pbh{padding:10px 2px 8px;flex-wrap:wrap}.tdy .pbh>small{flex:1;min-width:0;color:var(--dim);font-size:14px;line-height:1.4}.tdy .pbu+small{flex:1 1 100%;order:3}.tdy textarea{min-height:52px;max-height:50vh;field-sizing:content;margin-bottom:8px}.tdy select{min-height:46px}
 .tdw{border-top:1px solid var(--line)}.tdw:first-child{border-top:0}
 /* 種類窄、欄位寬 */
 .soh.tdh{display:flex;align-items:center}.tdh .chip{flex:none}.tdh select{flex:1;min-width:0}.tdh select.knd{flex:0 0 auto;width:auto;max-width:38%}

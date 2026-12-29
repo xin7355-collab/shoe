@@ -268,8 +268,10 @@ Object.assign(RX,{
   /* 內容一樣就不要換掉：剛打完字接著點這裡的按鈕，換掉的話那一下會落空 */
   redo(x){const el=$('#pbsv'),h=el&&pbBox(x);if(el&&h!==PB.box)el.innerHTML=PB.box=h}});
 const pbTag=q=>[q.lv==='hi'&&'<span class="st hi">急</span>',q.st&&`<span class="st">${ISS.nameIn(ISS.ST,q.st)}</span>`,q.gone&&q.st!=='ok'&&'<span class="st hi">會勘已改</span>'].filter(Boolean).join('');
-/* 一列問題，點了進去改。t＝寫哪一個名稱、s＝下面的小字 */
-const pbRow=(q,t=q.t,s=ISS.told(q))=>`<button class="pbr" data-act="pbEdit" data-s="${q.sid}" data-id="${esc(q.id)}"><span>${pbTag(q)}${esc(t)}${s.trim()?`<small>${esc(s)}</small>`:''}</span><i aria-hidden="true">›</i></button>`;
+/* 一列問題。在那個單位自己的頁面（pbRow）：點了就改。在彙整頁（pbAtRow）：點了到那個單位，右邊的 ✏️ 才是改這個問題。t＝寫哪一個名稱 */
+const pbTxt=(q,t)=>{const s=ISS.told(q);return `<span>${pbTag(q)}${esc(t)}${s.trim()?`<small>${esc(s)}</small>`:''}</span><i aria-hidden="true">›</i>`},pbIds=q=>`data-s="${q.sid}" data-id="${esc(q.id)}"`,pbTo=q=>`data-act="pbAt" data-s="${q.sid}" data-k="${esc(q.k)}"`;
+const pbRow=q=>`<button class="pbr" data-act="pbEdit" ${pbIds(q)}>${pbTxt(q,q.t)}</button>`;
+const pbAtRow=(q,t=q.t)=>`<div class="pbw"><button class="pbr" ${pbTo(q)}>${pbTxt(q,t)}</button><button class="pbx" data-act="pbEdit" ${pbIds(q)} aria-label="修改：${esc(t)}">✏️</button></div>`;
 const pbPlus=x=>`<button class="chip" data-act="pbAdd" data-s="${x.id}">＋ 記一個問題</button>`;
 /* 會勘頁：這一臺的問題 */
 function pbBox(x){const L=pbList(x).filter(q=>!q.off),n=pbOpenN(x);
@@ -282,29 +284,31 @@ function pbScope(){const K=kindsOn().filter(k=>stOf(k).length);if(!K.includes(PB
   const G=(PB.kind?[PB.kind]:K).flatMap(k=>RADIO.group(stOf(k))),U=[...new Set(G.map(g=>g.label))];if(!U.includes(PB.unit))PB.unit='';
   return {K,U,at:new Map(G.flatMap(g=>g.list.map(x=>[x.id,g.label]))),S:ISS.sum(G.filter(g=>!PB.unit||g.label===PB.unit).flatMap(g=>g.list),pbList),name:[PB.kind&&RADIO.KIND[PB.kind].n,PB.unit].filter(Boolean).join('、')}}
 const pbMore=(k,t,h)=>h?`<details class="panel" data-sec="pb${k}"${isOpen('pb'+k,false)?' open':''}><summary>${t}</summary><div>${h}</div></details>`:'';
-/* 一種問題一張卡：哪些地點、怎麼做；急不急、要上級協助什麼，在這裡一次選好全部地點。地點很多時先列 12 個 */
-function pbGroup(S,g,no){const C=g.L.map(q=>`<button class="chip${q.lv==='hi'?' hi':''}" data-act="pbEdit" data-s="${q.sid}" data-id="${esc(q.id)}">${esc(q.at)}${/* 合在一起的兩個問題，同一處都有：要分得出來 */g.L.some(p=>p!==q&&p.sid===q.sid)?`（${esc(q.t0)}）`:''}${q.st==='do'?'（處理中）':''} ›</button>`),n=C.length>14?12:C.length,sel=(f,L,lab)=>`<label class="fld"><span>${lab}</span><select data-pbg="${f}">${kOpt([...(g[f]===null?[['__','各地點不一樣']]:[]),...L],g[f]===null?'__':g[f])}</select></label>`;
+/* 一種問題一張卡：哪些地點（點了到那個單位）、怎麼做；急不急、要上級協助什麼，在這裡一次選好全部地點。地點很多時先列 12 個 */
+function pbGroup(S,g,no){const C=g.L.map(q=>`<button class="chip${q.lv==='hi'?' hi':''}" ${pbTo(q)}>${esc(q.at)}${/* 合在一起的兩個問題，同一處都有：要分得出來 */g.L.some(p=>p!==q&&p.sid===q.sid)?`（${esc(q.t0)}）`:''}${q.st==='do'?'（處理中）':''} ›</button>`),n=C.length>14?12:C.length,sel=(f,L,lab)=>`<label class="fld"><span>${lab}</span><select data-pbg="${f}">${kOpt([...(g[f]===null?[['__','各地點不一樣']]:[]),...L],g[f]===null?'__':g[f])}</select></label>`;
   return `<div class="panel pad stack pbg" data-pbk="${esc(g.key)}"><div class="pbh"><span class="idx">${no}</span><b>${esc(g.t)}</b><span>${g.n} 處</span><button class="chip" data-act="pbFix">✏️ 修改</button></div>
     ${g.new?ISS.wires(S.open).map(e=>`<p>${esc(ISS.wireText(e))}</p>`).join(''):''}${g.do.map(w=>`<p><small>${w.L.length?esc(w.L.join('、')):'建議'}</small>${esc(w.s||'作法還沒決定')}</p>`).join('')}
     <div class="two">${sel('lv',ISS.LV,'急迫程度')}${sel('ask',ISS.ASK,'要上級協助什麼')}</div>
     <div class="chips">${C.slice(0,n).join('')}</div>${C.length>n?`<details data-sec="pbg${esc(g.key)}"${isOpen('pbg'+g.key,false)?' open':''}><summary class="note">另外 ${C.length-n} 處</summary><div class="chips">${C.slice(n).join('')}</div></details>`:''}</div>`}
 const pbGroups=S=>S.groups.length?`${S.groups.length>1?'<button class="b" data-act="pbMrg" style="margin-bottom:10px">🧩 合併差不多的問題</button>':''}${S.groups.map((g,i)=>pbGroup(S,g,i+1)).join('')}`:'<p class="empty">沒有待處理的問題。<br>會勘寫到「重拉」「延長線」「損壞」這類的，會自動列在這裡。</p>';
+/* 會勘備註，點了到那個單位寫備註的地方。t＝上面那一行 */
+const pbNote=(x,t)=>`<button class="pbr" data-act="pbAt" data-s="${x.id}" data-k="note"><span>${t}<small>${esc(x.sv.note.trim())}</small></span><i aria-hidden="true">›</i></button>`;
 /* 備註什麼都可能寫，不會自動算成問題，所以要列出來讓使用者自己看有沒有漏 */
-const pbNotes=S=>{const L=S.X.filter(x=>x.sv.note.trim());return L.length?`<p class="note" style="margin:0;padding:10px 14px">備註不會自動算成問題，也不會放進報告。裡面有問題的話，點一下記下來。</p>${L.map(x=>`<button class="pbr" data-act="pbAdd" data-s="${x.id}"><span>${esc(S.nm.get(x.id))}<small>${esc(x.sv.note.trim())}</small></span><i aria-hidden="true">＋</i></button>`).join('')}`:''};
+const pbNotes=S=>{const L=S.X.filter(x=>x.sv.note.trim());return L.length?`<p class="note" style="margin:0;padding:10px 14px">備註不會自動算成問題，也不會放進報告。裡面有問題的話，按右邊的「＋」記下來。</p>${L.map(x=>`<div class="pbw">${pbNote(x,esc(S.nm.get(x.id)))}<button class="pbx" data-act="pbAdd" data-s="${x.id}" aria-label="記一個問題：${esc(S.nm.get(x.id))}">＋</button></div>`).join('')}`:''};
 /* 一個地點一張卡，沒有問題的也列：看得出來哪裡都看過了 */
 function pbPlaces(S,V){let h='';return S.X.map(x=>{const L=S.open.filter(q=>q.x===x),note=x.sv.note.trim(),t=[V.K.length>1&&!PB.kind&&RADIO.KIND[x.kind].n,V.U.length>1&&!PB.unit&&V.at.get(x.id)].filter(Boolean).join('　'),hd=t!==h?`<h2>${esc(t)}</h2>`:'';h=t;
-    return `${hd}<div class="panel pbp"><div class="pbh"><b>${esc(S.nm.get(x.id))}</b><span>${L.length?`${ISS.many(L)} 件`:S.todo.includes(x)?'還沒會勘':'沒有問題'}</span></div>${L.map(q=>pbRow(q)).join('')}
-      ${note?`<p class="note pbn">會勘備註：${esc(note)}</p>`:''}<div class="pbf">${pbPlus(x)}<button class="chip" data-act="pbSv" data-s="${x.id}">看會勘 ›</button></div></div>`}).join('')}
+    return `${hd}<div class="panel pbp"><button class="pbh pbu" data-act="pbSv" data-s="${x.id}"><b>${esc(S.nm.get(x.id))}</b><span>${L.length?`${ISS.many(L)} 件`:S.todo.includes(x)?'還沒會勘':'沒有問題'}　<i aria-hidden="true">›</i></span></button>${L.map(q=>pbAtRow(q)).join('')}
+      ${note?pbNote(x,'會勘備註'):''}<div class="pbf">${pbPlus(x)}</div></div>`}).join('')}
 const pbDock=()=>`<div class="dock"><div><div class="two">${PB.seg==='t'?'<button class="b" data-act="pbCopy">複製講稿</button>':'<button class="b" data-act="pbAdd" data-s="">＋ 記一個問題</button>'}<button class="b primary" data-act="pbOut">📄 匯出報告</button></div></div></div>`;
 /* 看著講稿唸的時候螢幕不要暗掉 */
 PG.pb={n:'問題彙整',dock:pbDock,wake:()=>PB.seg==='t',st(v){if(!v)return {seg:PB.seg,kind:PB.kind,unit:PB.unit};if(['q','p','t'].includes(v.seg))PB.seg=v.seg;for(const k of ['kind','unit'])if(typeof v[k]==='string')PB[k]=v[k]},show(){const V=pbScope(),{S,K,U}=V;if(!K.length)return go('list');wakeView();
   const pick=(k,lab,all,L)=>L.length>1?`<select data-pbs="${k}" aria-label="${lab}">${kOpt([['',all],...L],PB[k])}</select>`:'',sc=[pick('kind','只看哪一種設備','全部種類',K.map(k=>[k,RADIO.KIND[k].n])),pick('unit','只看哪個單位','全部單位',U.map(u=>[u,u]))].filter(Boolean);
-  app.innerHTML=bar(`${backBtn()}<div class="title">問題彙整</div>`)
+  app.innerHTML=bar(`${backBtn()}<div class="title">問題彙整</div><button class="barbtn" data-act="fdOpen">🔎 找字</button>`)
   +`<main>${PB.err?`<p class="warn">⚠ ${PBERR}</p>`:''}${sc.length?`<div class="${sc.length>1?'two':'stack'}" style="margin-bottom:10px">${sc.join('')}</div>`:''}
     <div class="tabs" role="tablist">${[['q','照問題'],['p','照地點'],['t','講稿']].map(([v,t])=>`<button role="tab" aria-selected="${PB.seg===v}" class="${PB.seg===v?'on':''}" data-act="pbSeg" data-v="${v}">${t}</button>`).join('')}</div>
     ${PB.seg==='t'?`<div class="panel pad pbt">${ISS.talk(S).map(p=>`<p><b>${esc(p.b)}</b>${esc(p.s)}</p>`).join('')}</div><p class="note">照現在的內容自動寫的。想改字，先按「複製講稿」，貼到備忘錄再改。</p>`
     :`<p class="note" id="pbsum">${esc(ISS.lead(S))}</p>${PB.seg==='p'?pbPlaces(S,V):pbGroups(S)}
-    ${pbMore('ok',`已解決（${ISS.many(S.ok)}）`,S.ok.map(q=>pbRow(q,`${q.at}　${q.t}`)).join(''))}${pbMore('off',`不列入的（${ISS.many(S.off)}）`,S.off.map(q=>pbRow(q,`${q.at}　${q.t}`)).join(''))}
+    ${pbMore('ok',`已解決（${ISS.many(S.ok)}）`,S.ok.map(q=>pbAtRow(q,`${q.at}　${q.t}`)).join(''))}${pbMore('off',`不列入的（${ISS.many(S.off)}）`,S.off.map(q=>pbAtRow(q,`${q.at}　${q.t}`)).join(''))}
     ${PB.seg==='q'?pbMore('note',`會勘備註（${S.X.filter(x=>x.sv.note.trim()).length}）`,pbNotes(S))+pbMore('todo',`還沒會勘（${S.todo.length}）`,S.todo.map(x=>`<button class="pbr" data-act="pbSv" data-s="${x.id}"><span>${esc(S.nm.get(x.id))}</span><i aria-hidden="true">›</i></button>`).join('')):''}`}
   </main>${pbDock()}`}};
 /* 整組一起改之後只換這一張卡：急的會排到最前面，馬上重排的話，正在看的這張會跑掉 */
@@ -315,12 +319,14 @@ const pbNow=()=>{const x=view.name==='pbe'&&radio.st.find(q=>q.id===view.pid),q=
 /* 別的地點同樣的問題（待處理的）。從彙整頁點進來的，只算那時候看得到的地點 */
 const pbSame=(x,q)=>((NAV[NAV.length-1]||{name:'station'}).name!=='station'?pbScope().S.X:pbAll()).filter(y=>y!==x).flatMap(y=>pbList(y).filter(r=>r.key===q.key&&!r.off&&r.st!=='ok').map(r=>({x:y,q:r})));
 function pbSet(ch){const c=pbNow();if(c)pbPut(ISS.edit(c.x,c.q,ch,rNow()))}
+/* 到那個單位的頁面。從那一頁點進來的不用放：按返回就是 */
+const pbUnit=(x,q)=>{const p=NAV[NAV.length-1]||{};return p.name==='station'&&p.pid===x.id?'':`<button class="svunit" ${pbTo(q)}><span>到這個單位的頁面<small>${esc(RADIO.unitLabel(x.unit)||x.code)}</small></span>›</button>`};
 PG.pbe={n:'問題',dock:camDock,show(){const c=pbNow();if(!c)return back();const {x,q}=c,sp=svProjOf(x),all=sp?phOrder(sp):[],on=ISS.pics(q,all),same=q.off?[]:pbSame(x,q),st=RADIO.stepBy[q.k];
   const sel=(f,L,lab,full)=>`<label class="fld${full?' full':''}"><span>${lab}</span><select data-pbf="${f}">${kOpt(L,q[f])}</select></label>`,txt=(f,lab,ph)=>`<label class="fld full"><span>${lab}</span><textarea data-pbf="${f}" maxlength="${ISS.LEN[f]}" placeholder="${ph}">${esc(q[f])}</textarea></label>`;
   const th=o=>{const y=on.includes(o.id);return `<button class="ph${y?' sel':''}" data-act="pbPh" data-id="${o.id}" aria-pressed="${y}" aria-label="照片 ${o.n}"><img data-pid="${o.id}" alt=""><i class="phn">${o.n}</i></button>`},A=all.filter(o=>q.k&&o.k===q.k||on.includes(o.id)),R=all.filter(o=>!A.includes(o));
   app.innerHTML=bar(`${backBtn()}<div class="title">${esc(pbNm(x))}</div>`)
   +`<main>${q.off?'<div class="panel pad stack" style="margin-bottom:10px"><b>這個問題沒有列入彙整</b><button class="b primary" data-act="pbOff" data-v="0">放回彙整</button></div>':''}${q.gone?'<p class="warn">會勘改過了，現在看不出這個問題。還要報告就留著，不用就按最下面的「刪除」。</p>':''}
-    <div class="panel form"><div class="full pbq"><small>${[x.code,st&&st.s,q.auto?'從會勘帶進來的':q.man?'自己加的':''].filter(Boolean).map(esc).join('・')}</small>${ISS.isCode(q.id)?`<b>${esc(q.t)}</b>`:`<input data-pbf="t" value="${esc(q.t0)}" maxlength="${ISS.LEN.t}" aria-label="問題" autocomplete="off">`}${q.t===q.t0?'':`<small>${ISS.isCode(q.id)?`原本的名稱：${esc(q.t0)}`:`彙整時算在「${esc(q.t)}」`}</small>`}</div>
+    ${pbUnit(x,q)}<div class="panel form"><div class="full pbq"><small>${[x.code,st&&st.s,q.auto?'從會勘帶進來的':q.man?'自己加的':''].filter(Boolean).map(esc).join('・')}</small>${ISS.isCode(q.id)?`<b>${esc(q.t)}</b>`:`<input data-pbf="t" value="${esc(q.t0)}" maxlength="${ISS.LEN.t}" aria-label="問題" autocomplete="off">`}${q.t===q.t0?'':`<small>${ISS.isCode(q.id)?`原本的名稱：${esc(q.t0)}`:`彙整時算在「${esc(q.t)}」`}</small>`}</div>
       ${txt('d','現場狀況','例：箱蓋鏽穿，打不開')}${txt('do','建議作法','例：更換接地箱')}
       ${sel('lv',ISS.LV,'急迫程度')}${sel('st',ISS.ST,'處理進度')}${sel('ask',ISS.ASK,'要上級協助什麼',1)}
       ${q.ask==='fund'?`<label class="fld full"><span>這一處概估多少錢（還沒估就空著）</span><div class="suf"><input data-pbf="cost" inputmode="decimal" value="${q.cost??''}" autocomplete="off"><i>元</i></div></label>`:''}</div>
@@ -365,7 +371,7 @@ function pbAlbum(S){const P=new Map(S.X.map(x=>{const sp=svProjOf(x);return [x.i
 async function pbFile(S,name,k,al){return {name:`無線電問題彙整_${today()}.${k}`,...await (k==='pdf'?repPDF:repDocx)('無線電會勘問題彙整報告',ISS.report(S,{date:today(),scope:name,album:al}),{},al?al.L:[],`無線電會勘問題彙整　${ISS.roc(today())}`)}}
 async function pbOut(){const {S,name}=pbScope(),A=pbAlbum(S),n=A.L.length,no=S.groups.filter(g=>g.L.some(q=>!q.ask)).length;
   if(!S.open.length&&!S.ok.length)return toast('還沒有問題可以報告。會勘寫到「重拉」「損壞」這類的會自動帶進來，也可以按「＋ 記一個問題」');
-  const k=await choose('匯出問題彙整報告',`${name?`只有：${name}。`:''}待處理 ${S.n} 件${S.ok.length?`、已解決 ${ISS.many(S.ok)} 件`:''}，照片 ${n} 張，檔案在 10 MB 以內。${no?`還有 ${no} 種問題沒選「要上級協助什麼」，可以先匯出，只是不會列在「需要上級協助的事項」。`:''}`,
+  const k=await choose('匯出問題彙整報告',`${name?`只有：${name}。`:''}待處理 ${S.n} 件${S.ok.length?`、已解決 ${ISS.many(S.ok)} 件`:''}，照片 ${n} 張，檔案在 9 MB 以內。${no?`還有 ${no} 種問題沒選「要上級協助什麼」，可以先匯出，只是不會列在「需要上級協助的事項」。`:''}`,
     [['docx','Word（可以再修改）','primary'],['pdf','PDF（適合傳送、列印）',''],...(n?[['text','PDF，不放照片（檔案小）','']]:[])]);if(!k)return;const pdf=k!=='docx',al=k==='text'?null:A;
   if(pdf&&noPDF('pdf'))return;busy(true,'正在產生報告…');
   try{await repSave(await pbFile(S,name,pdf?'pdf':'docx',al))}
@@ -375,7 +381,10 @@ async function pbOut(){const {S,name}=pbScope(),A=pbAlbum(S),n=A.L.length,no=S.g
 /* ---------- 按鈕、欄位 ---------- */
 Object.assign(ACT,{
   pbGo(){go('pb')},pbSeg(b){PB.seg=b.dataset.v;render();scrollTo(0,0)},pbOut,pbCopy(){copyText(ISS.talkText(pbScope().S))},
-  pbEdit(b){if(pbOk())go('pbe',b.dataset.s,b.dataset.id)},pbAdd(b){pbAdd(radio.st.find(x=>x.id===b.dataset.s))},pbSv(b){stTab[b.dataset.s]='sv';go('station',b.dataset.s)},
+  pbEdit(b){if(pbOk())go('pbe',b.dataset.s,b.dataset.id)},pbAdd(b){pbAdd(radio.st.find(x=>x.id===b.dataset.s))},
+  /* 到那個單位的會勘頁：直接看到那個問題是從哪一列來的（k＝哪一項、note＝備註）；哪一項都不是的，看那一頁的「這裡的問題」 */
+  pbAt(b){const x=radio.st.find(q=>q.id===b.dataset.s),k=b.dataset.k;if(x)stTo(x,'sv',k==='note'?'[data-rs="sv.note"]':RADIO.stepsOf(x).some(s=>s.k===k)?`[data-svr="${k}"]`:'#pbsv')},
+  pbSv(b){const x=radio.st.find(q=>q.id===b.dataset.s);if(x)stTo(x,'sv')},
   pbOff(b){const v=+b.dataset.v;pbSet({off:v});if(!v)return soRender();back();toast('不列入了。要放回來，到問題彙整最下面的「不列入的」')},
   async pbDel(){const c=pbNow();if(!c||!await ask2(`刪除「${c.q.t}」？`,`這是「${pbNm(c.x)}」的問題。寫過的說明會一起刪除，照片會留著。`))return;const r=PB.m.get(c.x.id);if(r)r.delete(c.q.id);later(pbKey(c.x.id,c.q.id));back();toast('已刪除')},
   async pbSame(){const c=pbNow(),L=c?pbSame(c.x,c.q):[];const nm=RADIO.names(pbAll()),at=L.map(o=>nm.get(o.x.id));if(!L.length||!await ask(`${at.length>12?`${at.slice(0,10).join('、')}等 ${at.length} 處`:at.join('、')}，這 ${at.length} 處的建議作法、急迫程度、要上級協助什麼${c.q.ask==='fund'?'、概估金額':''}，都改成和這裡一樣？`,'套用'))return;

@@ -408,10 +408,11 @@ const siteEnd=(next,lab)=>`<div class="stack" style="margin:14px 0 30px"><button
     <button class="b" data-act="stReport">📄 匯出規劃報告（Word／PDF）</button></div>`;
 const siteBack=(x,t)=>siteHas(x,t)?'<button class="b" data-act="siteUndo">↩ 復原剛才清掉的</button>':'';
 /* ---------- 資料 ---------- */
-function siteInfoHTML(x){const {T,Dt,unit:us}=stForm(x);return `<div class="panel form">
+function siteInfoHTML(x){const {T,Dt,unit:us,dup}=stForm(x);return `<div class="panel form">
       ${T('site.name','站名','例：甲山站','fld full')}
       ${us}
       ${T('code','編號','例：SITE-001','fld','enterkeyhint="done"')}${T('model','基地臺型號')}
+      ${dup}
       ${T('addr','設置地點／地址','','fld full')}
       ${stGeoHTML(x)}
       ${Dt('installed','安裝日期')}

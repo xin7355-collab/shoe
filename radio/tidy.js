@@ -187,7 +187,7 @@ function tdDup(L,i,many){const D=TIDY.diff(L).filter(r=>r.p!=='code'),k=RADIO.KI
       ${TIDY.canJoin(L[0].kind)?`<div class="chips">${L.some(tdMaybe)?'<button class="chip" data-act="tdShips">🚢 照片移到船臺</button>':''}<button class="chip" data-act="tdDel">刪除其中一筆</button></div>`:''}</div></div>`}
 const tdPick=b=>b.closest('[data-g]').dataset.g.split('|').map(id=>radio.st.find(x=>x.id===id)).filter(Boolean);
 function tdDupPage(){const G=tdDups(),many=new Set(tdAll().map(x=>x.kind)).size>1;
-  return `<p class="note">${G.length?`找到 ${G.length} 組可能是同一個地方。先點進去看，再決定。`:'沒有看起來重複的。'}</p>${G.map((L,i)=>tdDup(L,i,many)).join('')}${G.length?'<p class="note">合成一臺：照片、平面圖、問題都會留著；兩邊寫得不一樣的由你選，沒選到的寫進設備備註（報告不會印）。</p>':''}`}
+  return `${dnBtn()}<p class="note">${G.length?`找到 ${G.length} 組可能是同一個地方。先點進去看，再決定。`:'沒有看起來重複的。'}</p>${G.map((L,i)=>tdDup(L,i,many)).join('')}${G.length?'<p class="note">合成一臺：照片、平面圖、問題都會留著；兩邊寫得不一樣的由你選，沒選到的寫進設備備註（報告不會印）。</p>':''}`}
 /* 合成一臺：內容多的那一筆留下來。on＝要合哪幾筆、pick＝寫得不一樣的用哪一筆的、plan＝平面圖用哪一筆的 */
 const tdJL=()=>{const J=TD.join,L=J?J.ids.map(id=>radio.st.find(x=>x.id===id)).filter(Boolean):[];return L.map((x,i)=>[x,i]).sort((a,b)=>TIDY.bulk(b[0])+tdSp(b[0])-TIDY.bulk(a[0])-tdSp(a[0])||a[1]-b[1]).map(q=>q[0])},tdJOn=()=>tdJL().filter(x=>TD.join.on.has(x.id));
 /* 哪幾筆有畫好的平面圖 */
@@ -273,7 +273,7 @@ function tdPickBoat(x,n){return new Promise(res=>{const B=stList('boat'),key=s=>
       /* 打的名稱已經有了，就是那一艘 */const y=v==='new'?find(s):radio.st.find(q=>q.id===v);res(y?{x:y,k:''}:{x:tdNewBoat(x,s),k:'',undo:tdEmptyBoat})});
   const set=()=>{m.querySelector('.fld').hidden=v!=='new';m.querySelector('[data-r="1"]').disabled=!v};set();m.classList.add('top');m.addEventListener('click',e=>{if(e.target===m)res(null)});m.addEventListener('change',e=>{if(e.target.dataset.bt==='s'){v=e.target.value;set()}})})}
 /* 單位、會勘日期先照原本那一臺的 */
-function tdNewBoat(x,no){const y=RADIO.blank(uid(),rNow(),'boat');y.code=RADIO.nextCode(stOf('boat'),RADIO.KIND.boat.pre);y.unit={...x.unit,post:''};y.sv.date=x.sv.date||today();y.sv.who=x.sv.who;y.boat.no=no;radio.st.push(y);rTouch(y);return y}
+function tdNewBoat(x,no){const y=RADIO.blank(uid(),rNow(),'boat');y.code=RADIO.nextCode(radio.st,RADIO.KIND.boat.pre);y.unit={...x.unit,post:''};y.sv.date=x.sv.date||today();y.sv.who=x.sv.who;y.boat.no=no;radio.st.push(y);rTouch(y);return y}
 /* 復原：剛才新增的那一艘還是空的，就一起拿掉 */
 const tdEmptyBoat=y=>tdSp(y)||TIDY.bulk(y)>(y.boat.no?1:0)||pbRecs(y).length?null:stDrop(y);
 function tdShipPage(){const X=stList('fixed').filter(tdPhN),A=X.filter(TIDY.ship),B=X.filter(x=>!A.includes(x)),C=stList('boat').filter(x=>x.boat.was);
@@ -286,6 +286,28 @@ async function tdKindTo(L,msg){if(!pbOk())return false;const pj=L.map(([x,n])=>{
   if(!await tdDo({st:L,pj,is},msg)){toast('存不進去，都還在原來的地方：請關閉 App 重開後再試');return false}for(const [x] of L)delete stTab[x.id];return true}
 async function tdBack(x){if(!await ask(`把「${stFull(x)}」移回固定臺？照片、問題都會跟著回去；只有船臺才有的（船型、停靠港…）會寫進設備備註。`,'移回去'))return;
   if(await tdKindTo([[x,TIDY.toFixed(x,rNow())]],`${tdId(x)} 移回固定臺`)){soRender();toast('已移回固定臺')}}
+
+/* ---------- 編號重複 ----------
+ * 兩支手機（或 Safari 和主畫面的 App）各自從 001 編起，匯入以後就會重複。直接問要不要改，並給沒有人用的編號。
+ * 一次打開 App 只會自己跳出來一次；選了「先不改」就記住是哪幾臺（settings.dupno），有新的重複才再問。要改的按鈕一直都在。
+ * 每一組：L 看得到的那幾臺、hid 隱藏的種類也用這個編號（不說是哪一臺，編號留給它） */
+const DN={on:false,t:0},dnGroups=()=>{if(radio.err)return [];const K=kindsOn(),see=x=>K.includes(x.kind);return RADIO.codeDups(radio.st).map(g=>({L:g.filter(see),hid:!g.every(see)})).filter(g=>g.L.length)};
+const dnBtn=()=>{const n=dnGroups().reduce((s,g)=>s+g.L.length-(g.hid?0:1),0);return n?`<button class="b" data-act="dnAsk" style="margin-top:14px;border-color:var(--danger)">⚠ ${n} 臺的編號重複，改編號</button>`:''};
+function dnAsk(say){const G=dnGroups();if(!G.length)return false;DN.on=true;
+  /* 先建的留著原本的編號；同名的寫出哪一天新增、幾張照片，才分得出是哪一臺 */const D=tdDups(),keep=G.map(g=>g.hid?null:g.L.slice().sort((a,b)=>(a.created||'').localeCompare(b.created||''))[0]),pairs=()=>RADIO.recode(radio.st,G.flatMap((g,i)=>g.L.filter(x=>x!==keep[i])));
+  const nm=(x,L)=>{const n=RADIO.nameOf(x);return (n===x.code?'沒填地點的':n)+(L.some(y=>y!==x&&RADIO.nameOf(y)===n)?`（${[x.created&&outDay(x.created)+' 新增',`照片 ${outPh(x)} 張`].filter(Boolean).join('、')}）`:L.some(y=>y.kind!==x.kind)?`（${RADIO.KIND[x.kind].n}）`:'')};
+  const m=modal(`${say?`<p class="note">${esc(say)}</p>`:''}<p><b>${pairs().length} 臺的編號和別臺重複，要改嗎？</b></p>
+    ${G.map((g,i)=>`<div class="dn"><p><b>${esc(g.L[0].code)}</b>　${g.hid?'別的設備也是這個編號':`有 ${g.L.length} 臺`}</p>${g.hid?'':`<label class="fld"><span>留著這個編號的</span><select data-dn="${i}">${kOpt(g.L.map(x=>[x.id,nm(x,g.L)]),keep[i].id)}</select></label>`}<div data-dnt="${i}"></div>${D.some(d=>g.L.filter(x=>d.includes(x)).length>1)?'<p class="note">這幾臺看起來是同一個地方：如果是重複輸入，到「整理資料」合成一臺就好。</p>':''}</div>`).join('')}
+    <div class="sheet-row"><button class="b" data-r="0">先不改</button><button class="b primary" data-r="1">換新編號</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();
+      if(b.dataset.r==='0'){settings.dupno=G.flatMap(g=>g.L.map(x=>x.id));return saveSettings()}
+      const P=pairs(),one=P.length===1&&P[0];codeSet(P);soRender();toast(one?`「${nm(one[0],[])}」的編號改成 ${one[1]} 了`:`${P.length} 臺的編號都改好了`)});
+  const set=()=>{const P=new Map(pairs());G.forEach((g,i)=>{m.querySelector(`[data-dnt="${i}"]`).innerHTML=g.L.filter(x=>P.has(x)).map(x=>`<p class="dnt">${esc(nm(x,g.L))} → <b>${esc(P.get(x))}</b></p>`).join('')})};
+  set();settle(m);m.addEventListener('change',e=>{const i=e.target.dataset.dn;if(i!=null){keep[i]=G[i].L.find(x=>x.id===e.target.value);set()}});return true}
+/* 還有沒有沒問過的。清單剛畫好時，等訊息收掉、別的視窗關掉再跳出來，才不會互相蓋住 */
+const dnNo=s=>ALB.clean(s.dupno,5000),dnNew=()=>{const no=new Set(dnNo(settings));return dnGroups().some(g=>g.L.some(x=>!no.has(x.id)))};
+RX.ask=say=>{if(!dnNew())return false;if(say!=null)return dnAsk(say);clearTimeout(DN.t);
+  DN.t=setTimeout(function soon(){if(DN.on||view.name!=='list'||!dnNew())return;if(document.querySelector('.sheet,#toast.on,#busy.on'))DN.t=setTimeout(soon,300);else dnAsk()},300);return false};
+{const {tools,keep}=RX;RX.tools=()=>dnBtn()+tools();RX.keep=(o,n)=>({...keep(o,n),dupno:[...dnNo(n),...dnNo(o)]})}
 
 /* ---------- 這一頁 ---------- */
 const tdDock=()=>{const {tab}=TD;if(tab==='gap')return tdGapDock();if(tab==='word')return tdWNow().a?ksDock():'';return tdLast()?tdMsg():''};
@@ -327,7 +349,7 @@ PG.pbf={n:'修改問題',dock:()=>tdLast()?tdMsg():'',show(){const {pg}=radio.cf
   +`<main>${name?`<p class="note">只有：${esc(name)}。要改全部地點，先回上一頁選「全部」。</p>`:''}
     <div class="panel form"><label class="fld full"><span>問題的名稱</span><input data-pbn value="${esc(L[0].t)}" maxlength="${ISS.LEN.t}" autocomplete="off"></label>${sel('lv',ISS.LV,'急迫程度')}${sel('ask',ISS.ASK,'要上級協助什麼')}</div>
     <h2>建議作法${W.length>1?`（${W.length} 種寫法）`:''}</h2><div class="panel">${(W.length?W:[{s:'',k:L.map(pbfK),at:[]}]).map((w,i)=>`<div class="tdy">${W.length>1?`<div class="pbh"><small>${esc(w.at.join('、'))}</small>${w.s?`<button class="chip" data-act="pbWay" data-i="${i}">全部用這個</button>`:''}</div>`:''}<textarea data-pbw="${i}" rows="${pbRows(w.s)}" maxlength="${ISS.LEN.do}" aria-label="建議作法" placeholder="例：更換接地箱">${esc(w.s)}</textarea></div>`).join('')}</div>
-    <h2>各地點的現場狀況（${ISS.many(L)}）</h2><div class="panel">${L.map(q=>`<div class="tdy" data-k="${esc(pbfK(q))}"><div class="pbh"><b>${esc(q.at)}</b>${q.sub?`<small>原本：${esc(q.sub)}</small>`:''}<button class="chip" data-act="pbEdit" data-s="${q.sid}" data-id="${esc(q.id)}">照片、其他 ›</button></div><textarea data-pbd rows="${pbRows(q.d)}" maxlength="${ISS.LEN.d}" aria-label="${esc(q.at)}的現場狀況" placeholder="例：箱蓋鏽穿，打不開">${esc(q.d)}</textarea><select data-pbt aria-label="${esc(q.at)}的處理進度">${kOpt(ISS.ST,q.st)}</select></div>`).join('')}</div>
+    <h2>各地點的現場狀況（${ISS.many(L)}）</h2><div class="panel">${L.map(q=>`<div class="tdy" data-k="${esc(pbfK(q))}"><div class="pbh"><button class="pbu" ${pbTo(q)}>${esc(q.at)} ›</button>${q.sub?`<small>原本：${esc(q.sub)}</small>`:''}<button class="chip" data-act="pbEdit" ${pbIds(q)}>照片、其他 ›</button></div><textarea data-pbd rows="${pbRows(q.d)}" maxlength="${ISS.LEN.d}" aria-label="${esc(q.at)}的現場狀況" placeholder="例：箱蓋鏽穿，打不開">${esc(q.d)}</textarea><select data-pbt aria-label="${esc(q.at)}的處理進度">${kOpt(ISS.ST,q.st)}</select></div>`).join('')}</div>
     ${U.length?`<h2>合併在這裡的</h2><div class="panel">${U.map(([k,t])=>`<div class="pbh tdw"><b>${esc(raw.get(k)||t)}</b><button class="chip" data-act="pbSplit" data-k="${esc(k)}">拆開</button></div>`).join('')}</div>`:''}
     <button class="b" data-act="pbMrg" style="margin-top:14px">🧩 和別的問題合併</button></main>${PG.pbf.dock()}`}};
 /* 改這一種裡的幾筆：ks＝哪幾筆 */
@@ -341,7 +363,7 @@ const pbfDock=()=>{const d=$('.dock');if(d)d.outerHTML=PG.pbf.dock();else if(tdL
 
 /* ---------- 按鈕、欄位 ---------- */
 Object.assign(ACT,{
-  tdGo(){TD.ids=null;go('tidy')},tdUndo,tdTab(b){TD.tab=b.dataset.v;TD.ids=null;view.ks=view.wd=null;render();scrollTo(0,0)},tdOpen(b){tdOpen(b.dataset.id)},
+  tdGo(){TD.ids=null;go('tidy')},dnAsk(){dnAsk()},tdUndo,tdTab(b){TD.tab=b.dataset.v;TD.ids=null;view.ks=view.wd=null;render();scrollTo(0,0)},tdOpen(b){tdOpen(b.dataset.id)},
   /* 換看別欄不多疊一層：返回一次就回到全部欄位 */
   tdField(b){tdField(b.dataset.p)},tdBoat(b){tdBoat(b.dataset.id)},
   tdWord(b){TD.w=b.dataset.p;view.ks=view.wd=null;render();scrollTo(0,0)},

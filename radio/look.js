@@ -16,7 +16,7 @@ const LOOK=(()=>{
   const on=r=>r.f.some(q=>q.t)||r.ph.length>0,split=R=>({on:R.filter(on),off:R.filter(r=>!on(r))});
   /* 一樣的寫法放一起：多的在前；沒寫、只有照片的放最後。回傳 [{t 寫法, list}] */
   function say(R){const m=new Map();for(const r of R)m.set(r.t,[...(m.get(r.t)||[]),r]);return [...m].map(([t,list])=>({t,list})).sort((a,b)=>!a.t-!b.t||b.list.length-a.list.length)}
-  return {MORE,rows,split,say}})();
+  return {MORE,unit,rows,split,say}})();
 /*@@PURE-END*/
 
 /* ---------- 畫面 ----------
@@ -61,7 +61,7 @@ async function lkLoad(){if(lkOn)return;lkOn=true;try{for(;;){const far=t=>{const
 Object.assign(ACT,{
   lkOpen(){go('look')},
   /* 到那一臺的那一列；返回還是停在這裡 */
-  lkGo(b){stTab[b.dataset.id]='sv';go('station',b.dataset.id,null,{see:`[data-svr="${lkStep().k}"]`})},
+  lkGo(b){const x=radio.st.find(q=>q.id===b.dataset.id);if(x)stTo(x,'sv',`[data-svr="${lkStep().k}"]`)},
   lkNext(b){LK.k=b.dataset.k;render();scrollTo(0,0)},
   /* 左右滑：接著看下一個地點的照片 */
   lkPhoto(b){const L=lkGroups().G.flatMap(g=>g.list.flatMap(r=>r.ph.map(o=>({p:svProjOf(r.x),id:o.id,t:RADIO.nameOf(r.x),s:r.t})))),q=L.find(o=>o.id===b.dataset.id);if(q)peOpen(q.p,q.id,L)},

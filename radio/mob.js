@@ -160,6 +160,7 @@ function mbInfo(x){const U=mbOf(x),{M}=U,F=stForm(x),{T,Dt}=F,c=x[M.k];
       ${U.own(F,M.T[c.type])}
       ${F.unit}
       ${T('code','設備編號',`例：${RADIO.kindOf(x).pre}001`,'fld','enterkeyhint="done"')}${T('sn','主機序號')}
+      ${F.dup}
       ${T('model','設備型號','','fld full')}
       ${T('head','操作面板型號')}${Dt('installed','安裝日期')}
       <label class="fld full"><span>備註</span><textarea data-rs="note" placeholder="${U.memo}">${esc(x.note)}</textarea></label>
