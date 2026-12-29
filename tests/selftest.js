@@ -6,12 +6,18 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,CAM:CM,FIT:FT,PATH:PA,SWP:SW}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,CAM,FIT,PATH,SWP};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,WM:WMK,CAM:CM,FIT:FT,PATH:PA,SWP:SW}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,WM,CAM,FIT,PATH,SWP};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
 /* 可重現的亂數（mulberry32）：RND(種子)(n)＝0～n-1。簡單的線性同餘拿來取餘數時低位元會一直重複，組合掃不開、該抓的抓不到 */
 const RND=a=>n=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)%n};
+
+// 單位浮水印：預設開、關得掉、沒填單位不印；再長的名稱、直拍橫拍都在照片裡面
+{const u=(grp,post)=>({unit:{br:'測試分署',grp,post}});
+  ok(WMK.text(u('甲山隊','乙水安檢所'))==='乙水安檢所'&&WMK.text(u('甲山隊','乙水安檢所'),true)==='乙水安檢所','浮水印：沒設定過＝開');
+  ok(WMK.text(u('甲山隊','乙水安檢所'),false)==='','浮水印：關掉');ok(WMK.text({unit:{br:'',grp:'',post:''},code:'X-1'})===''&&WMK.text(null)==='','浮水印：沒填單位、沒有這一臺都不印');
+  for(const [W,H] of [[4000,3000],[3000,4000],[4000,500],[320,240]])for(const n of [2,5,40]){const b=WMK.box(W,H,f=>f*n);ok(b.f>0&&b.x-b.f*n>=0&&b.f*n<=W*.6+1e-6&&b.x<W&&b.y<H&&b.y-b.f>0,`浮水印在照片裡：${W}×${H}、${n} 字`)}}
 
 // 家具庫
 const keys=new Set();for(const c of R.C){ok(!keys.has(c.k),'家具代號重複：'+c.k);keys.add(c.k);
@@ -1324,7 +1330,7 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
     /* 真正的 repPhotos：讀不到的要留一格、順序不變、中途可以取消 */
     const a=html.indexOf('async function repPhotos('),b=html.indexOf('async function repDocx(',a);ok(a>0&&b>a,'找得到放照片的函式');let P={},stop=1e9,said=[];
     const env={FIT:FT,store:{get:async k=>{const q=P[k.slice(6)];return q&&'data:image/jpeg;base64,'+q.id+'|'+'A'.repeat(Math.round(q.n/.75))}},DOCX:{jpgSize:u=>u.z},loadImg:async d=>{const q=P[d.slice(23).split('|')[0]];if(q.broken)throw new Error('圖片讀取失敗');return q},shrink:(q,px,Q)=>({q,px,Q}),
-      dataURLtoU8:d=>{if(typeof d==='string'){const q=P[d.slice(23).split('|')[0]];return {length:q.n,z:q.broken?null:q.small?{w:900,h:1200}:{w:2048,h:1536}}}const k=FT.STEP.findIndex(v=>v.join()===[d.px,d.Q].join());return {length:enc({...d.q,small:0},k),z:{w:d.px,h:d.px*.75}}},busy(on,msg){said.push(msg);if(said.length>stop)throw Object.assign(new Error('已取消'),{stop:true})}},rp=new Function(...Object.keys(env),'"use strict";'+html.slice(a,b)+';return repPhotos')(...Object.values(env));
+      projects:[],wmOf:()=>'',dataURLtoU8:d=>{if(typeof d==='string'){const q=P[d.slice(23).split('|')[0]];return {length:q.n,z:q.broken?null:q.small?{w:900,h:1200}:{w:2048,h:1536}}}const k=FT.STEP.findIndex(v=>v.join()===[d.px,d.Q].join());return {length:enc({...d.q,small:0},k),z:{w:d.px,h:d.px*.75}}},busy(on,msg){said.push(msg);if(said.length>stop)throw Object.assign(new Error('已取消'),{stop:true})}},rp=new Function(...Object.keys(env),'"use strict";'+html.slice(a,b)+';return repPhotos')(...Object.values(env));
     const go=async(n,room)=>{P={};const L=Array.from({length:n},(_,j)=>{const id='p'+j,det=5e4+rnd(100)*7e3,small=!rnd(5);if(rnd(9))P[id]={id,j,det,small,broken:!rnd(12),n:Math.round(small?det*.6:det/.62)};return {id}}),out=[];said=[];const r=await rp(L,room,'Word',async(q,o,i)=>{out.push([q.id,o,i])});return {L,out,r,sum:out.reduce((a,o)=>a+(o[1]?o[1].u.length:0),0)}};
     let bad=0;for(let t=0;t<60;t++){const room=t%3?9e6:1e6+rnd(50)*1e5,q=await go(1+rnd(t%5?40:200),room);if(q.sum>Math.max(room,q.L.length*8e3)+1||q.out.length!==q.L.length||q.out.some((o,i)=>o[2]!==i||o[0]!==q.L[i].id||(!o[1])!==(!P[o[0]]||P[o[0]].broken)||o[1]&&!(o[1].w>0&&o[1].h>0))||q.r.bad!==q.out.filter(o=>!o[1]).length)bad++}ok(!bad,'放照片：總和不超過、順序不變、讀不到的留一格：'+bad);
     const few=await go(3,9e6);ok(few.r.px===1600&&said.length===6,'照片少：不縮');stop=9;let e='';try{await go(8,9e6)}catch(x){e=x.stop}ok(e===true,'做到一半可以取消（不可以當成照片讀不到）');stop=1e9;

@@ -803,6 +803,27 @@ async function main(){
     for(const [nm,js] of [['不能分享檔案',()=>{delete Navigator.prototype.share;delete Navigator.prototype.canShare}],['在 Claude 裡',()=>{navigator.canShare=()=>true;navigator.share=async()=>{};window.claude={use:async()=>null}}]]){const c=await newCtx(browser);await c.addInitScript(js);const g=await open(c,URL0);await g.click('[data-act="newProject"]');await g.setInputFiles('#photoIn',camF(small[0]));await g.waitForSelector('.photos .ph img[src]');ok(!(await dock(g)),nm+'：不提醒');await g.click('.photos .ph');await peReady(g);ok(await g.innerText('.pe [data-e="share"]')==='分享',nm+'：按鈕叫「分享」');
       if(nm==='不能分享檔案'){const d=await download(g,()=>g.click('.pe [data-e="share"]'));ok(/照片1\.jpg$/.test(d.name)&&d.buf.length>1000,'存成檔案：'+d.name)}await c.close()}}
 
+  // ===== 32. 單位浮水印：預設開、設定可以關；看照片、存到相簿、報告都有，App 裡的照片不動 =====
+  if(want(32)){const ctx=await newCtx(browser);await fakeShare(ctx);await ctx.addInitScript(()=>{const s=navigator.share;navigator.share=async o=>{window.__f=o.files;return s(o)}});const pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);
+    /* 純灰的照片：右下角有黑有白＝有字，左上角永遠是灰的 */
+    const grey=Buffer.from((await pg.evaluate(()=>{const c=document.createElement('canvas');c.width=1200;c.height=900;const x=c.getContext('2d');x.fillStyle='#808080';x.fillRect(0,0,1200,900);return c.toDataURL('image/jpeg',.9)})).split(',')[1],'base64');
+    const look=u=>pg.evaluate(async u=>{const i=new Image();i.src=u||URL.createObjectURL(window.__f[0]);await i.decode();const c=document.createElement('canvas'),w=c.width=i.width,h=c.height=i.height,x=c.getContext('2d');x.drawImage(i,0,0);const has=(a,b)=>{const d=x.getImageData(a,b,w*.4|0,h*.12|0).data;let lo=255,hi=0;for(let k=0;k<d.length;k+=4){lo=Math.min(lo,d[k]);hi=Math.max(hi,d[k])}return lo<90&&hi>200};return [has(w*.6|0,h*.88|0),has(0,0),w]},u);
+    const same=(r,on)=>r[0]===on&&!r[1],b64=b=>'data:image/jpeg;base64,'+Buffer.from(b).toString('base64');
+    const see=()=>pg.$eval('.pe canvas',e=>{const r=e.getContext('2d').getImageData(0,0,e.width,e.height).data;let n=0;for(let k=0;k<r.length;k+=4)if(r[k+3]>250&&r[k]>235)n++;return n>40});
+    const share=async()=>{const n=await pg.evaluate(()=>window.__sent.length);await pg.click('.pe [data-e="share"]');await pg.waitForFunction(n=>window.__sent.length===n+1,n);return look()};
+    const docImg=async()=>{const d=await download(pg,async()=>{await pg.evaluate(()=>{window.__cs=navigator.canShare;navigator.canShare=()=>false});await pg.click('[data-act="stReport"]');await sleep(500);await pg.click('.sheet [data-r="docx"]')});await pg.evaluate(()=>{navigator.canShare=window.__cs});const b=d.buf,a=b.indexOf(Buffer.from([0xff,0xd8,0xff]),b.indexOf('word/media/')),z=b.indexOf(Buffer.from([0xff,0xd9]),a);return look(b64(b.subarray(a,z+2)))};
+    const toEd=async()=>{await pg.click('[data-svr="host"] .ph');await peReady(pg);await sleep(80)},out=async()=>{await pg.click('.pe [data-e="cancel"]');await pg.waitForSelector('.pe',{state:'detached'})};
+    await pg.click('[data-act="newStation"]');await stTab(pg,'sv');await pg.setInputFiles('[data-stph="host"]',libF(grey));await pg.waitForSelector('[data-svr="host"] .ph img[src]');
+    await toEd();ok(!await see()&&same(await share(),false),'還沒填單位：不印');await out();
+    await sleep(500);await pg.evaluate(()=>new Promise((res,rej)=>{const q=indexedDB.open('mw-radio');q.onsuccess=()=>{const db=q.result,t=db.transaction('kv','readwrite'),s=t.objectStore('kv'),c=s.openCursor();c.onsuccess=()=>{const k=c.result;if(!k)return;if(String(k.key).startsWith('radio:st:'))k.update({...k.value,unit:{br:'測試分署',grp:'甲山隊',post:'乙水安檢所'}});k.continue()};t.oncomplete=()=>{db.close();res()};t.onerror=rej}}));
+    await reopen(pg);const first=async()=>{await pg.click('[data-act="openStation"]');await stTab(pg,'sv')};await first();
+    const raw=JSON.stringify(Object.entries(await kv(pg)).filter(([k])=>/^(photo|pe):/.test(k)));
+    await toEd();ok(await see(),'預設開啟：點開照片就看得到');if(SHOTS)await pg.screenshot({path:path.join(SHOTS,'wm-on.png')});ok(same(await share(),true),'存到相簿：右下角有單位，左上角沒有');await out();ok(same(await docImg(),true),'Word 報告的照片有');
+    ok(JSON.stringify(Object.entries(await kv(pg)).filter(([k])=>/^(photo|pe):/.test(k)))===raw,'App 裡的照片沒有改到');
+    await home(pg);await pg.click('[data-act="settings"]');ok(await pg.isChecked('[data-sf="wm"]'),'設定：預設是開的');if(SHOTS)await pg.screenshot({path:path.join(SHOTS,'wm-set.png')});await pg.click('[data-sf="wm"]');await sleep(500);
+    await reopen(pg);await first();await toEd();ok(!await see()&&same(await share(),false),'關掉（重開也記得）：看照片、存到相簿都沒有');await out();ok(same(await docImg(),false),'關掉：報告也沒有');
+    const g=await open(ctx,URL0);await g.click('[data-act="settings"]');ok(!await g.$('[data-sf="wm"]'),'丈量大師沒有這個設定');await ctx.close()}
+
   // ===== 16. 照片放錯：改到別的項目、移到別臺，復原，兩支手機互相匯入 =====
   if(want(16)){const ctx=await newCtx(browser,{permissions:['geolocation'],geolocation:{latitude:23.75,longitude:120.5,accuracy:12}});await fakeShare(ctx);const pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);
     const im=await Promise.all([1,2,3,4].map(n=>jpgOf(pg,900,600,n))),db=async(g=pg)=>{await sleep(450);const D=await kv(g),S=Object.keys(D).filter(k=>k.startsWith('radio:st:')).map(k=>D[k]).sort((a,b)=>a.code.localeCompare(b.code)),P=S.map(x=>(D.projects||[]).find(p=>p.radio===x.id)||null);return {D,S,P}},J=JSON.stringify;
