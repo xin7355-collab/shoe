@@ -84,6 +84,12 @@ button.psr{border-color:var(--line)}.psl>button.psr:first-child{border-color:tra
 .ouk{display:flex;align-items:center;gap:10px;margin:22px 0 8px}.ouk h2{flex:1;min-width:0;margin:0 2px}.ouh+.ouk{margin-top:14px}.ouh{align-items:center}.ouk .chip{flex:none;padding:6px 12px}
 .kd-s.od{grid-template-columns:minmax(0,1fr) auto;align-items:center}.kd-s.od b{font-size:17px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kd-n.k4{grid-template-columns:1.3fr 1fr 1fr 1.3fr}
+/* 會勘路線：第幾站、地點、導航；一段一段的導航按鈕 */
+.trr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding-right:12px;border-top:1px solid var(--line)}.trr:first-child{border-top:0}
+.trr button:not(.chip){appearance:none;display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:center;min-height:56px;padding:10px 0 10px 10px;border:0;background:none;text-align:left;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.trr .idx{text-align:center;font-variant-numeric:tabular-nums}.trr small{display:block;color:var(--muted);font-size:14px;font-weight:500;line-height:1.5}
+.trr .chip{display:grid;place-items:center;padding:6px 14px;border-style:solid;border-color:var(--line);color:inherit;text-decoration:none}.trr a.chip{border-color:var(--dim);color:var(--dim)}
+.trl{text-decoration:none;text-align:left}.trl small{display:block;color:var(--muted);font-size:14px;font-weight:500;line-height:1.45}.trs{margin:10px 0}
 .fld[hidden]{display:none}
 /* 編號重複：一組一段 */
 .dn{padding:12px 0;border-top:1px solid var(--line)}.dn p{margin:0;font-size:16px}.dn .fld{margin-top:8px}.dn p.dnt{margin-top:8px;overflow-wrap:anywhere}.dn p.note{margin-top:8px;font-size:14px}.dn+.sheet-row{margin-top:6px}

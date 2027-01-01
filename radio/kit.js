@@ -29,7 +29,12 @@ const KIT=(()=>{
   function near(L,part=false,min=.7){const G=[];
     for(const q of L.map(q=>({...q,p:plain(q.s??q.v)})).sort((a,b)=>!!b.fix-!!a.fix||b.n-a.n)){let best=null,top=0;for(const g of G){if(q.fix&&g[0].fix)continue;const s=Math.min(...g.map(z=>like(z.p,q.p,part)));if(s>=min&&s>top){top=s;best=g}}if(best)best.push(q);else G.push([q])}
     return G.filter(g=>g.length>1)}
-  return {stack,wrap,plain,like,near}})();
+  /* ---------- Office 檔（.xlsx、.pptx） ----------
+   * 都是 ZIP 包 XML，這兩個檔案兩種都要：每個檔案是什麼、誰指到誰。rels：[[代號, 種類, 指到哪裡, 1＝外面的網址]…] */
+  const OP='http://schemas.openxmlformats.org/package/2006',HD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',opc={HD,OR:'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+    rels:L=>`${HD}<Relationships xmlns="${OP}/relationships">${L.map(([id,t,to,ext])=>`<Relationship Id="${id}" Type="${t}" Target="${DOCX.X(to)}"${ext?' TargetMode="External"':''}/>`).join('')}</Relationships>`,
+    types:(L,pic=[])=>`${HD}<Types xmlns="${OP}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${pic.map(e=>`<Default Extension="${e}" ContentType="image/${e==='jpg'?'jpeg':e}"/>`).join('')}${L.map(([f,t])=>`<Override PartName="/${f}" ContentType="${t}"/>`).join('')}</Types>`};
+  return {stack,wrap,plain,like,near,opc}})();
 /*@@PURE-END*/
 /* 圖紙：深色藍圖底。點到設備、或它旁邊的字，就選那一個（圖形帶 data-obj） */
 const kCan=(d,act,lab,cls='')=>`<div class="kcan ${cls}" data-act="${act}" role="img" aria-label="${esc(lab)}">${toSVG(d,0,0,TH_DARK)}</div>`;

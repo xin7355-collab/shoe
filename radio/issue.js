@@ -385,7 +385,7 @@ const ISS=(()=>{
     if(!brief){o.push(...tour(S,hot));const M=readMemo(S,said);if(M.length)o.push({b:'再來是各地點的備註。',s:''},...M)}
     if(S.todo.length)o.push({b:`還有 ${S.todo.length} 處沒會勘。`,s:`${say3(S.todo.map(x=>S.nm.get(x.id)))}。`});return o}
   const talkText=(S,o)=>talk(S,o).map(p=>p.b+p.s).join('\n\n');
-  return {CAT,BY,LV,ST,ASK,LEN,WHO,late,day,days,jobs,plan,track,money,nameIn,isCode,tkey,root,nameOf,unite,split,under,many,told,noted,dups,undup,auto,clean,list,edit,make,merge,typed,count,same,sum,wires,wireText,asks,ways,yuan,roc,when,pics,album,lead,any,memos,privs,report,talk,talkText}})();
+  return {CAT,BY,LV,ST,ASK,LEN,WHO,late,day,days,jobs,plan,track,money,nameIn,isCode,tkey,root,nameOf,unite,split,under,many,told,noted,dups,undup,auto,clean,list,edit,make,merge,typed,count,same,looked,sum,wires,wireText,asks,ways,yuan,roc,when,pics,album,lead,any,memos,privs,report,talk,talkText}})();
 /*@@PURE-END*/
 /* ================= 畫面 =================
  * m＝記下來的（設備 id → Map(代號 → 那一筆)）；改了用 later 排進去，和設備一起存（同一個交易）；

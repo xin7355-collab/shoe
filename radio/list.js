@@ -33,8 +33,8 @@ const LST=(()=>{
   /* 合成一份的名稱：全部同一種設備就寫那一種的報告名稱 */
   const title=X=>{const K=[...new Set(X.map(x=>x.kind))];return K.length===1?`無線電${RADIO.KIND[K[0]].n}`:'無線電設備'};
   /* ---------- 匯出：上次選的、交出去過的 ----------
-   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部（重複的只寫一次）、整段照抄、只放會勘備註、不放 */
-  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','full','sv','0']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k);return [k,V.includes(v)?v:V[0]]}));
+   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部（重複的只寫一次）、整段照抄、只放會勘備註、不放；tf＝地點清單的檔案 */
+  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','full','sv','0'],tf:['xlsx','pdf','docx','kml']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k);return [k,V.includes(v)?v:V[0]]}));
   /* 哪一臺的報告什麼時候交出去過 */
   const sent=s=>Object.fromEntries(Object.entries(at(s,'out')||{}).filter(([k,v])=>ID.test(k)&&typeof v==='string'&&/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)&&Date.parse(v)));
   /* 記下這幾臺剛交出去。have＝現在有哪幾臺，已經刪掉的順便拿掉 */
@@ -60,19 +60,20 @@ Object.assign(RX,{groups:(k,list)=>LST.groups(list,lsM(k),lsO(k)),card:lsCard,
   keep:(o,n)=>({...(o.sort?{sort:o.sort,ord:o.ord}:{}),...(o.outo?{outo:o.outo}:{}),out:{...LST.sent(n),...LST.sent(o)}})});
 /* ---------- 自己排 ----------
  * 點一臺，再用底下的按鈕移。按住上、下會一直走；要移很遠就直接選「第幾個」 */
-const odIds=()=>LST.sort(stOf(view.pid),'own',lsO(view.pid)).map(x=>x.id);
 function odSave(k,ids){settings.ord={...settings.ord,[k]:ids};saveSettings()}
+/* 排的是什麼：一種設備，或 ODS 裡登記的（會勘路線）。L()＝現在的順序 [{id, n 名稱, s 小字}]、save(ids)、q 量詞 */
+const ODS={},odOf=k=>ODS[k]||{L:()=>LST.sort(stOf(k),'own',lsO(k)).map(x=>({id:x.id,n:RADIO.nameOf(x),s:x.code})),save:ids=>odSave(k,ids),q:(RADIO.KIND[k]||{}).q},odL=()=>odOf(view.pid).L(),odIds=()=>odL().map(q=>q.id);
 const odNow=()=>{const L=odIds();return {L,i:Math.max(0,L.indexOf(view.od))}};
-function odDock(){const {L,i}=odNow();if(!L.length)return '';const x=radio.st.find(q=>q.id===L[i]),end=(a,t,off)=>`<button type="button" class="t" data-act="${a}" ${off?'disabled':''}>${t}</button>`;
-  return `<div class="dock"><div class="kd"><div class="kd-s od"><b>${esc(RADIO.nameOf(x))}</b><select data-ls="at" aria-label="移到第幾個">${kOpt(L.map((id,n)=>[String(n),`第 ${n+1} 個`]),String(i))}</select></div>
+function odDock(){const {L,i}=odNow();if(!L.length)return '';const x=odL()[i],end=(a,t,off)=>`<button type="button" class="t" data-act="${a}" ${off?'disabled':''}>${t}</button>`;
+  return `<div class="dock"><div class="kd"><div class="kd-s od"><b>${esc(x.n)}</b><select data-ls="at" aria-label="移到第幾個">${kOpt(L.map((id,n)=>[String(n),`第 ${n+1} 個`]),String(i))}</select></div>
     <div class="kd-n k4">${end('odTop','最上面',!i)}${kArrows(KARR.slice(1,3))}${end('odEnd','最下面',i===L.length-1)}</div></div></div>`}
 /* 只搬那一列、重寫號碼：按住的時候不可以整頁重畫，不然 iPhone 會漏掉下一下 */
 function odDraw(){const {L,i}=odNow(),box=$('#odl');if(!box)return;for(const [n,id] of L.entries()){let el=box.children[n];if(el.dataset.id!==id){el=box.querySelector(`[data-id="${id}"]`);box.insertBefore(el,box.children[n])}el.firstElementChild.textContent=n+1;el.classList.toggle('on',n===i);el.setAttribute('aria-pressed',n===i)}
   const el=box.children[i],r=el.getBoundingClientRect(),top=$('.bar').getBoundingClientRect().bottom,bot=$('.dock').getBoundingClientRect().top;if(r.top<top+60||r.bottom>bot-60)scrollBy(0,(r.top+r.bottom-top-bot)/2)}
-function odTo(n){const {L,i}=odNow(),to=Math.min(L.length-1,Math.max(0,n));if(to===i)return false;view.od=L[i];odSave(view.pid,LST.move(L,L[i],to));return true}
-PG.ord={n:'調整順序',dock:odDock,show(){const k=view.pid,X=LST.sort(stOf(k),'own',lsO(k));if(X.length<2)return go('list');if(!view.od)view.od=X[0].id;
+function odTo(n){const {L,i}=odNow(),to=Math.min(L.length-1,Math.max(0,n));if(to===i)return false;view.od=L[i];odOf(view.pid).save(LST.move(L,L[i],to));return true}
+PG.ord={n:'調整順序',dock:odDock,show(){const X=odL();if(X.length<2)return back();if(!view.od)view.od=X[0].id;
     app.innerHTML=bar(`${backBtn()}<div class="title">調整順序</div>`)
-    +`<main><p class="note" style="margin-top:0">點一${RADIO.KIND[k].q}，再用下面的按鈕移。</p><div class="panel" id="odl">${X.map(x=>`<button class="pbr odr" data-act="odPick" data-id="${x.id}"><i class="idx"></i><span>${esc(RADIO.nameOf(x))}${x.code&&x.code!==RADIO.nameOf(x)?`<small>${esc(x.code)}</small>`:''}</span></button>`).join('')}</div></main>${odDock()}`;odDraw()},
+    +`<main><p class="note" style="margin-top:0">點一${odOf(view.pid).q}，再用下面的按鈕移。</p><div class="panel" id="odl">${X.map(x=>`<button class="pbr odr" data-act="odPick" data-id="${x.id}"><i class="idx"></i><span>${esc(x.n)}${x.s&&x.s!==x.n?`<small>${esc(x.s)}</small>`:''}</span></button>`).join('')}</div></main>${odDock()}`;odDraw()},
   nud:{step(dx,dy){if(odTo(odNow().i+dy))return true;toast(dy<0?'已經在最上面了':'已經在最下面了');return false},live(){odDraw()},end(){odDraw();kDock(odDock())}}};
 /* ================= 勾選匯出 ================= */
 /* 看得到的：照種類、照首頁的順序。[{label, X}]；只有一長串（不照單位排）時沒有標題 */
