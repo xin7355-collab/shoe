@@ -2,18 +2,19 @@
 /*@@PURE-START*/
 const LST=(()=>{
   /* 排序方式。代號存在設定裡，只能新增、不可以改名；認不得的當成「照單位」 */
-  const MODE=[['','照單位'],['name','照地點名稱'],['code','照設備編號'],['new','最近改過的在前'],['date','會勘日期新的在前'],['todo','還沒做完的在前'],['prob','問題多的在前'],['own','自己排']];
+  const MODE=[['','照單位'],['ns','由北到南'],['name','照地點名稱'],['code','照設備編號'],['new','最近改過的在前'],['date','會勘日期新的在前'],['todo','還沒做完的在前'],['prob','問題多的在前'],['own','自己排']];
   /* 設定可能是別支手機來的、壞的：讀的時候才檢查，看不懂就當成沒有 */
   const at=(o,k)=>o&&typeof o==='object'&&Object.hasOwn(o,k)?o[k]:null,ID=/^[A-Za-z0-9_-]{1,40}$/;
   const mode=(s,k)=>{const v=at(s.sort,k);return MODE.some(m=>m[0]===v)?v:''};
   const own=(s,k)=>{const v=at(s.ord,k);return Array.isArray(v)?[...new Set(v.filter(id=>typeof id==='string'&&ID.test(id)))].slice(0,5000):[]};
-  /* 排成一串。ids＝自己排的順序（新增的還沒排，放最後）、open(x)＝還有幾個問題。分不出先後的照「照單位」的順序 */
-  function sort(list,m,{ids=[],open=()=>0}={}){const L=RADIO.group(list).flatMap(g=>g.list),pos=new Map(ids.map((id,i)=>[id,i])),up=(a,b)=>a-b,dn=(a,b)=>a<b?1:a>b?-1:0;
-    const R={name:[x=>RADIO.nameOf(x),RADIO.cmp],code:[x=>x.code,(a,b)=>!a-!b||RADIO.cmp(a,b)],new:[x=>x.updated||'',dn],date:[x=>x.sv.date||'',dn],prob:[x=>open(x),dn],own:[x=>pos.get(x.id)??1e9,up],
+  /* 排成一串。ids＝自己排的順序（新增的還沒排，放最後）、open(x)＝還有幾個問題、at＝每一臺在多北邊（NORTH.where）。分不出先後的照「照單位」的順序 */
+  function sort(list,m,{ids=[],open=()=>0,at=new Map()}={}){const L=RADIO.group(list).flatMap(g=>g.list),pos=new Map(ids.map((id,i)=>[id,i])),up=(a,b)=>a-b,dn=(a,b)=>a<b?1:a>b?-1:0;
+    const R={name:[x=>RADIO.nameOf(x),RADIO.cmp],code:[x=>x.code,(a,b)=>!a-!b||RADIO.cmp(a,b)],new:[x=>x.updated||'',dn],date:[x=>x.sv.date||'',dn],prob:[x=>open(x),dn],own:[x=>pos.get(x.id)??1e9,up],ns:[x=>at.has(x.id)?at.get(x.id).lat:-1e9,dn],
       todo:[x=>{const g=RADIO.progress(x);return g.all?g.n/g.all:1},up]}[m];
     if(!R)return L;const K=new Map(L.map(x=>[x.id,R[0](x)]));return L.sort((a,b)=>R[1](K.get(a.id),K.get(b.id)))}
-  /* 清單的分組：照單位才有標題，其他排法是一長串 */
-  const groups=(list,m,o)=>m?[{label:'',list:sort(list,m,o)}]:RADIO.group(list);
+  /* 清單的分組：照單位才有標題，其他排法是一長串。由北到南時，不知道在哪裡的另外放最後一組，不可以混在裡面 */
+  function groups(list,m,o={}){if(!m)return RADIO.group(list);const L=sort(list,m,o);if(m!=='ns')return [{label:'',list:L}];const at=o.at||new Map();
+    return [{label:'',list:L.filter(x=>at.has(x.id)),at},{label:'還不知道在哪裡',list:L.filter(x=>!at.has(x.id)),at}].filter(g=>g.list.length)}
   /* 把 id 移到第 to 個（0 起算，超出範圍就到頭為止），不改傳進來的 */
   function move(ids,id,to){const i=ids.indexOf(id);if(i<0)return ids;const o=ids.filter(q=>q!==id);o.splice(Math.max(0,Math.min(o.length,to)),0,id);return o}
   /* ---------- 好幾處合成一份 ----------
@@ -32,8 +33,8 @@ const LST=(()=>{
   /* 合成一份的名稱：全部同一種設備就寫那一種的報告名稱 */
   const title=X=>{const K=[...new Set(X.map(x=>x.kind))];return K.length===1?`無線電${RADIO.KIND[K[0]].n}`:'無線電設備'};
   /* ---------- 匯出：上次選的、交出去過的 ----------
-   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部、只放會勘備註、不放 */
-  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','sv','0']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k);return [k,V.includes(v)?v:V[0]]}));
+   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部（重複的只寫一次）、整段照抄、只放會勘備註、不放 */
+  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','full','sv','0']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k);return [k,V.includes(v)?v:V[0]]}));
   /* 哪一臺的報告什麼時候交出去過 */
   const sent=s=>Object.fromEntries(Object.entries(at(s,'out')||{}).filter(([k,v])=>ID.test(k)&&typeof v==='string'&&/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)&&Date.parse(v)));
   /* 記下這幾臺剛交出去。have＝現在有哪幾臺，已經刪掉的順便拿掉 */
@@ -43,10 +44,17 @@ const LST=(()=>{
   return {MODE,mode,own,sort,groups,move,size,split,join,title,opt,sent,mark,room}})();
 /*@@PURE-END*/
 /* ================= 排序 ================= */
-const lsM=k=>LST.mode(settings,k),lsO=k=>({ids:LST.own(settings,k),open:pbOpenN});
+/* 在多北邊。藏起來的種類不算：不然看別臺排在哪裡，就猜得到有那一臺 */
+const lsAt=()=>NORTH.where(kindsOn().flatMap(stOf),x=>{const sp=svProjOf(x);return sp?Object.values(sp.pg||{}):[]});
+const lsM=k=>LST.mode(settings,k),lsNs=k=>lsM(k)==='ns',lsO=k=>({ids:LST.own(settings,k),open:pbOpenN,at:lsNs(k)?lsAt():undefined});
 function lsSet(k,m){/* 第一次「自己排」：從現在看到的順序開始排 */if(m==='own'&&!LST.own(settings,k).length)odSave(k,stList(k).map(x=>x.id));settings.sort={...settings.sort,[k]:m};saveSettings()}
-Object.assign(RX,{groups:(k,list)=>LST.groups(list,lsM(k),lsO(k)),
-  tools(){const k=homeKind(),n=stOf(k).length,m=lsM(k);return n&&!radio.err?`<div class="${n>1?'two':'stack'}" style="margin-top:14px">${n>1?`<select data-ls="sort" aria-label="清單怎麼排">${kOpt(LST.MODE.map(([v,t])=>[v,'排序：'+t]),m)}</select>`:''}<button class="b" data-act="outGo">☑ 勾選匯出</button></div>${m==='own'&&n>1?'<button class="b" data-act="odGo" style="margin-top:10px">↕ 調整順序</button>':''}`:''},
+/* 由北到南時，卡片上多一行座標和地址。沒有座標的要說是照什麼排的，排錯了使用者才知道要改哪裡。車、船沒有自己的座標，跟著單位 */
+function lsCard(x,g){if(!g.at)return '';const w=g.at.get(x.id),mv=!stUI[x.kind].geo,ad=x.addr.trim();
+  const t=mv?w?w.by==='team'?'照同一隊的位置排':'跟著單位排':'還不知道這個單位在哪裡':!w?ad?'地址看不出是哪個鄉鎮市區':'還沒有座標，也沒有地址':{geo:GEO.text(x.geo)||'座標還沒填完整',ph:'沒有座標，用照片的位置排',addr:`沒有座標，用地址排（${w.n}）`,unit:'沒有座標，跟同一個單位的排在一起'}[w.by];
+  return `<small class="gps">📍 ${esc(t)}${ad&&!mv?`<br>${esc(ad)}`:''}</small>`}
+const lsNote=k=>{const W=lsAt(),n=stList(k).filter(x=>!W.has(x.id)).length,{q}=RADIO.KIND[k];return stUI[k].geo?`照座標由北往南排。沒有座標的，看地址寫的是哪個鄉鎮市區。${n?`還有 ${n} ${q}不知道在哪裡，放在最後面：點進去填座標或地址就會排好。`:''}`:`照所屬的單位由北往南排。${n?`還有 ${n} ${q}不知道單位在哪裡，放在最後面：幫那個單位的固定臺填座標或地址就會排好。`:''}`};
+Object.assign(RX,{groups:(k,list)=>LST.groups(list,lsM(k),lsO(k)),card:lsCard,
+  tools(){const k=homeKind(),n=stOf(k).length,m=lsM(k);return n&&!radio.err?`<div class="${n>1?'two':'stack'}" style="margin-top:14px">${n>1?`<select data-ls="sort" aria-label="清單怎麼排">${kOpt(LST.MODE.map(([v,t])=>[v,'排序：'+t]),m)}</select>`:''}<button class="b" data-act="outGo">☑ 勾選匯出</button></div>${m==='own'&&n>1?'<button class="b" data-act="odGo" style="margin-top:10px">↕ 調整順序</button>':m==='ns'&&n>1?`<p class="note">${lsNote(k)}</p>`:''}`:''},
   bak:()=>radio.st.length?'<button class="b" data-act="outGo">只備份幾臺（勾選）</button>':'',
   /* 自己排好的順序、上次選的不要被換掉；匯出過的兩邊都算 */
   keep:(o,n)=>({...(o.sort?{sort:o.sort,ord:o.ord}:{}),...(o.outo?{outo:o.outo}:{}),out:{...LST.sent(n),...LST.sent(o)}})});
@@ -96,7 +104,7 @@ function outForm(t,F,say){return new Promise(res=>{const o=LST.opt(settings);for
     <div class="sheet-row" style="margin-top:14px"><button class="b" data-r="0">取消</button><button class="b primary" data-r="1">開始匯出</button></div>`,(e,mm)=>{const b=e.target.closest('[data-r]');if(!b)return;mm.remove();if(b.dataset.r!=='1')return res(null);settings.outo={...o};saveSettings();res(o)});
   const hide=(k,v)=>m.querySelector(`[data-oo="${k}"]`)?.closest('.fld').toggleAttribute('hidden',v),note=()=>{m.querySelector('#outn').textContent=say(o,hide).filter(Boolean).join('')};
   m.addEventListener('click',e=>{if(e.target===m)res(null)});m.addEventListener('change',e=>{const k=e.target.dataset.oo;if(k){o[k]=e.target.value;note()}});note()})}
-function outAsk(X){const can=X.length>1&&outCan(),ph=X.reduce((a,x)=>a+outPh(x),0),S=ISS.sum(X,pbList),left=X.filter(x=>{const g=RADIO.progress(x);return g.n<g.all}).length;
+function outAsk(X){const can=X.length>1&&outCan(),ph=X.reduce((a,x)=>a+outPh(x),0),S=pbSum(X),left=X.filter(x=>{const g=RADIO.progress(x);return g.n<g.all}).length;
   return outForm(`匯出 ${X.length} 處的報告`,[['w','內容',[['sv','每一處的報告'],...(ISS.any(S)?[['pb',`會勘彙整（${S.n?`${S.n} 件待處理`:'統計、備註'}）`]]:[])]],['f','檔案',OUTF],...(X.length>1?[['one','幾個檔案',[['1','合成一個檔案，第一頁是目錄'],['0','每一處各一個檔案']]]]:[]),...(ph?[['ph','照片',outP(ph)]]:[]),...pbNt(S),...(can?[['go','怎麼交出去',[['1','一次全部儲存或分享'],['mail','寄信：做好一封寄一封']]]]:[])],
     (o,hide)=>{const sv=o.w==='sv',one=X.length>1&&o.one==='1',V=sv&&one?LST.split(X,outMB(o)):[],k=sv&&X.length>1&&!one?X.length:V.length;hide('one',!sv);hide('go',k<2);hide('nt',sv);
       return [sv&&left?`有 ${left} 處還沒填完，沒填的會印「未填」。`:'',V.length>1?`照片比較多，會分成 ${V.length} 個檔案。`:'',can&&k>1&&o.go==='mail'?`每一封寄出去都在 13 MB 以內，放得下的會放在同一封。${one?'':`想少寄幾封，改選「合成一個檔案」只要 ${LST.split(X,outMB(o)).length} 封。`}`:`${k>1?'每個':''}檔案${k>1?'都':''}在 9 MB 以內，寄信一封不會超過 13 MB。`,/* 一張分不到 0.35 MB，就會比原本的清楚度（長邊 1600）小 */sv&&one&&o.ph==='1'&&ph*.35/V.length>7.7?'照片會縮小；要看得最清楚，改選「每一處各一個檔案」。':'',sv?'':pbPriv(S,o.nt),!sv&&S.groups.some(g=>g.L.some(q=>!q.ask))?'有的問題還沒選「要上級協助什麼」，只是不會列在「需要上級協助的事項」。':'']})}
@@ -105,9 +113,9 @@ function outAsk(X){const can=X.length>1&&outCan(),ph=X.reduce((a,x)=>a+outPh(x),
 const outMB=o=>x=>LST.size(o.ph==='1'?outPh(x):0,o.f==='pdf',x.kind);
 /* 要做哪些檔案：[{n 哪幾處（失敗時要講）, x 是哪幾臺（記下匯出過）, make()→{name, blob, bad}}] */
 function outJobs(X,o){const k=o.f,on=o.ph==='1',P=x=>{const sp=on&&svProjOf(x);return sp?phOrder(sp):[]},N=RADIO.names(X);
-  if(o.w==='pb'){const S=ISS.sum(X,pbList),al=on?pbAlbum(S):null;return [{n:['會勘彙整'],x:[],make:()=>pbFile(S,X.length<radio.st.length?`勾選的 ${ISS.count(X)}`:'',k,al,o.nt)}]}
+  if(o.w==='pb'){const S=pbSum(X),al=on?pbAlbum(S):null;return [{n:['會勘彙整'],x:[],make:()=>pbFile(S,X.length<radio.st.length?`勾選的 ${ISS.count(X)}`:'',k,al,o.nt)}]}
   if(X.length===1||o.one==='0')return X.map(x=>({n:[N.get(x.id)],x:[x.id],make:()=>stFile(x,k,P(x))}));
-  const V=LST.split(X,outMB(o)),T=LST.title(X);return V.map((L,i)=>({n:L.map(x=>N.get(x.id)),x:L.map(x=>x.id),async make(){const R=L.map(x=>{const ph=P(x),r=stUI[x.kind].report(x,svProjOf(x));return {x,blocks:r.blocks(ph),figs:r.figs,n:ph.length,ph}}),rep=new Set(L.map(x=>stUI[x.kind].rep)),t=`${T}${rep.size===1?[...rep][0]:'報告'}`,no=V.length>1?`第${i+1}冊共${V.length}冊`:'';
+  const V=LST.split(X,outMB(o)),T=LST.title(X);return V.map((L,i)=>({n:L.map(x=>N.get(x.id)),x:L.map(x=>x.id),async make(){const R=L.map(x=>{const ph=P(x),r=stUI[x.kind].report(RX.slim(x),svProjOf(x));return {x,blocks:r.blocks(ph),figs:r.figs,n:ph.length,ph}}),rep=new Set(L.map(x=>stUI[x.kind].rep)),t=`${T}${rep.size===1?[...rep][0]:'報告'}`,no=V.length>1?`第${i+1}冊共${V.length}冊`:'';
       const J=LST.join(R,`${t}\n${L.length} 處${no?`（${no}）`:''}`,k==='pdf');return {name:`${t}_${L.length}處_${today()}${no?'_'+no:''}.${k}`,...await (k==='pdf'?repPDF:repDocx)(t,J.blocks,J.figs,R.flatMap(r=>r.ph),`${t}　${today()}`)}}}))}
 async function outRun(X,o){if(noPDF(o.f))return;const J=outJobs(X,o),mail=o.go==='mail'&&J.length>1&&outCan(),bad=[],by=j=>j.reduce((s,q)=>s+q.n.length,0);let i=0,done=0,no=0,lost=0,big=0,px=1e9,hold=null,stop=false;wake(true);
   try{while((i<J.length||hold)&&!stop){const L=[],used=new Set();let sum=0;

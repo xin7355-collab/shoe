@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、會勘彙整（統計、問題、備註、講稿、匯出）、每種設備一次加多張照片、地點名稱與排序、勾選匯出報告、勾選備份、連續拍照、照片轉正、選照片（照片晚幾秒才到）、匯入掃描檔、報告都在 9 MB 以內、整理資料（重複、沒填、用詞、移到船臺、合併與修改問題）、往右滑與停在原來的位置、找關鍵字、編號重複、一封一封寄。
+/* 丈量大師 瀏覽器測試（Playwright）：舊資料相容與退版、開庫被擋、無線電固定臺設備清冊、備份還原、門窗回歸、照片編輯與案場複製、照片畫質與座標、照片勾選分類、貼文字匯入、平面圖分頁的匯入與刪除、搬家、離線快取、車裝臺、站臺、拍的照片存到相簿、照片移到別項別臺、船臺、會勘彙整（統計、問題、備註、講稿、匯出）、每種設備一次加多張照片、地點名稱與排序、勾選匯出報告、勾選備份、連續拍照、照片轉正、選照片（照片晚幾秒才到）、匯入掃描檔、報告都在 9 MB 以內、整理資料（重複、沒填、用詞、移到船臺、合併與修改問題）、往右滑與停在原來的位置、找關鍵字、編號重複、一封一封寄、單位浮水印、由北到南、備註和清單重複。
  * 用法：node tests/e2e.js
  *   需要 playwright（require('playwright') 找得到）與 Chromium；git 找得到 v8（49ce210）時才跑退版測試。
  *   環境變數：JSPDF=jspdf.umd.min.js 的本機路徑（沒給就跳過 PDF 測試，因為 CDN 可能連不到）
@@ -48,7 +48,7 @@ const put=(pg,o)=>pg.evaluate(o=>new Promise((res,rej)=>{const r=indexedDB.open(
 async function download(pg,click,o){const [d]=await Promise.all([pg.waitForEvent('download',o),click()]);return {name:d.suggestedFilename(),buf:fs.readFileSync(await d.path())}}
 /* 改欄位並觸發 change（模擬離開欄位） */
 async function setField(pg,sel,v){await pg.fill(sel,String(v));await pg.$eval(sel,e=>e.dispatchEvent(new Event('change',{bubbles:true})))}
-/* 丈量大師裡還沒搬走的固定臺：入口藏在標題，2.5 秒內連點 5 下才打開／關閉 */
+/* v38 以前的丈量大師：無線電的入口藏在標題，2.5 秒內連點 5 下才打開／關閉（只用在拿舊版建資料的時候） */
 async function radioOn(pg){for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await pg.waitForSelector('[data-act="homeMode"]')}
 /* 固定臺頁的三個分頁：info 設備資料（預設）、sv 會勘、plan 平面圖 */
 const stTab=(pg,v)=>pg.click(`[data-act="stTab"][data-v="${v}"]`);
@@ -130,16 +130,15 @@ async function main(){
     ok(JSON.stringify(after.projects)===JSON.stringify(before.projects),'新版開舊資料：projects 一個字都沒變');
     ok(Object.keys(before).filter(k=>k.startsWith('photo:')).every(k=>after[k]===before[k]),'新版開舊資料：照片完全一樣');
     ok(Object.keys(before.settings||{}).every(k=>JSON.stringify(after.settings&&after.settings[k])===JSON.stringify(before.settings[k])),'新版開舊資料：原有設定不變');
-    /* 以前在丈量大師裡建的固定臺（v9～v20）：還沒搬走之前照樣要看得到 */
+    /* 以前在丈量大師裡建的固定臺（v9～v20）：v39 起沒有無線電的頁面了，手機裡的不可以自己刪掉，問一次要匯出還是刪 */
     await put(pg,{'radio:st:old1':{id:'old1',v:1,code:'APX6500-001',kind:'fixed',model:'Motorola APX 6500',unit:{br:'甲分署',grp:'',post:'甲山'},created:'2026-12-20T00:00:00.000Z',updated:'2026-12-20T00:00:00.000Z'}});await reopen(pg);
-    ok(!(await pg.$('[data-act="homeMode"]')),'有固定臺也一樣：沒點標題 5 下看不到');await radioOn(pg);await sleep(450);
-    ok(await pg.isVisible('[data-act="openStation"]:has-text("APX6500-001")')&&!!(await pg.$('[data-act="rMove"]')),'丈量大師裡還沒搬走的固定臺：看得到，上面有搬家的步驟');
+    ok(!(await pg.$('[data-act="homeMode"],[data-act="openStation"],[data-act="logo"]'))&&/無線電已經從丈量大師拿掉了/.test(await pg.innerText('main'))&&/留著以前的 1 臺、0 張照片/.test(await pg.innerText('main')),'丈量大師沒有無線電的頁面；以前的還在手機裡，問要匯出還是刪掉');
     oldHtml=old;await reopen(pg);await sleep(300);
     ok(await pg.isVisible('text=王先生')&&!(await pg.isVisible('text=這個瀏覽器無法儲存資料')),'退回舊版：門窗資料照常、資料庫正常開啟');
     await pg.click('[data-act="openProject"]');await pg.fill('[data-pf="name"]','王先生（退版後改）');await sleep(600);
     ok(Object.keys(await kv(pg,'radio:st:')).length===1,'退回舊版並存檔：固定臺資料沒被刪');
     oldHtml=null;await reopen(pg);
-    ok(await pg.isVisible('[data-act="openStation"]'),'再回新版：固定臺還在');
+    ok(/留著以前的 1 臺/.test(await pg.innerText('main')),'再回新版：以前的固定臺還在');
     await ctx.close()}
 
   // ===== 2. 開庫被擋：等不到就改用記憶體，之後就算開好也不接上（不可用空資料蓋掉真資料） =====
@@ -158,7 +157,7 @@ async function main(){
   // ===== 3. 固定臺設備清冊 =====
   if(want(3)){const ctx=await newCtx(browser);let pg=await open(ctx,URLR);
     ok(await pg.title()==='無線電大師'&&/無線電大師/.test(await pg.innerText('.title'))&&!(await pg.$('[data-act="newProject"]')),'新網址打開就是無線電大師，沒有門窗案場');
-    ok(await pg.isVisible('text=從「丈量大師」把資料搬過來'),'第一次打開：說明怎麼把舊資料搬過來');
+    ok(await pg.isVisible('text=以前記在「丈量大師」的，可以搬過來'),'第一次打開：說明怎麼把舊資料搬過來');
     ok(await pg.isVisible('text=請從主畫面開啟'),'用瀏覽器分頁開：顯示加入主畫面警告');
     ok(await pg.isVisible('text=還沒有固定臺'),'空清單說明');
     await pg.click('[data-act="newStation"]');ok(await pg.$$eval('.tabs [role="tab"]',e=>e.map(x=>x.dataset.v+(x.classList.contains('on')?'*':'')).join())==='info*,sv,plan','分頁由左到右：設備資料、會勘、平面圖，打開就是設備資料');
@@ -234,7 +233,7 @@ async function main(){
 
   // ===== 5. 門窗回歸 =====
   if(want(5)){const ctx=await newCtx(browser);const pg=await open(ctx,URL0);
-    ok(!(await pg.$('[data-act="homeMode"]'))&&await pg.isVisible('[data-act="newProject"]'),'預設只有門窗案場、看不到固定臺分頁');
+    ok(!(await pg.$('[data-act="homeMode"]'))&&await pg.isVisible('[data-act="newProject"]'),'只有門窗案場，沒有無線電');
     await pg.click('[data-act="newProject"]');await pg.fill('[data-pf="name"]','李小姐');await pg.click('[data-act="addItem"][data-t="slide"]');
     await setField(pg,'[data-f="W"]','200');await setField(pg,'[data-f="H"]','150');await pg.click('.back');
     ok(await pg.isVisible('.tot b:has-text("32.7")'),'橫拉窗 200×150 cm = 32.7 才');
@@ -245,10 +244,10 @@ async function main(){
     const v2={app:'mw-measure',v:2,projects:[{id:'p_old',name:'舊備份案場',items:[]}]};
     await home(pg);await pg.click('[data-act="settings"]');await pg.setInputFiles('#importIn',{name:'v2.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(v2))});await sleep(300);
     ok(/新增 1 個/.test(await toast(pg))&&!/固定臺/.test(await toast(pg)),'舊格式（v2）備份照常匯入');
-    /* 沒有固定臺資料的人：點 5 下只會看到新 App 的網址 */
-    for(let i=0;i<4;i++)await pg.click('[data-act="logo"]');ok(!(await pg.$('.sheet')),'點 4 下沒有反應');await pg.click('[data-act="logo"]');
-    ok(await pg.isVisible('.sheet >> text=xin7355-collab.github.io/shoe/radio/')&&!(await pg.$('[data-act="homeMode"]')),'點第 5 下：告訴使用者無線電大師的新網址，丈量大師裡不再開新的固定臺');await pg.click('.sheet [data-r="0"]');
-    ok(await pg.isVisible('text=李小姐'),'關掉說明後案場還在');
+    /* v39 起標題不再是入口，點幾下都不會跑出無線電 */
+    for(let i=0;i<6;i++)await pg.click('.bar .title');await sleep(100);ok(!(await pg.$('.sheet'))&&!/無線電|固定臺/.test(await pg.innerText('body'))&&await pg.isVisible('text=李小姐'),'連點標題沒有反應，整頁沒有無線電');
+    /* 收起來的、選單裡的也要看（textContent）：家具庫、工項、平面圖的工具、設定，都不可以有無線電的東西 */
+    {const T=[];for(const t of ['addItem"][data-t="room','addItem"][data-t="floor','addWork']){await home(pg);await pg.click('[data-act="openProject"]:has-text("李小姐")');T.push(['案場',await pg.$eval('main',e=>e.textContent)]);await pg.$eval(`[data-act="${t}"]`,e=>e.click());await pg.waitForSelector('main');await sleep(150);T.push([t,await pg.$eval('main',e=>e.textContent)])}await home(pg);await pg.click('[data-act="settings"]');T.push(['設定',await pg.$eval('main',e=>e.textContent)]);ok(T.every(([,s])=>s.length>200&&!/無線電|固定臺|饋線|天線|安檢所|會勘/.test(s)),'家具庫、工項、平面圖、設定都沒有無線電：'+T.map(([t,s])=>t+s.length+((s.match(/.{0,8}(?:無線電|固定臺|饋線|天線|安檢所|會勘).{0,8}/)||[''])[0])))}
     await ctx.close()}
 
   // ===== 6. 固定臺會勘：隱藏入口、會勘照片、掃描場景檔匯入、配線與材料、刪除連動 =====
@@ -575,20 +574,21 @@ async function main(){
     await pg.setInputFiles('[data-stph="host"]',{name:'h.png',mimeType:'image/png',buffer:photoPNG(800,600)});await pg.waitForSelector('[data-act="stPhoto"] img[src^="data:image"]');await pg.click('[data-act="stPhoto"]');await peReady(pg);await pg.click('.pe-tools [data-v="arrow"]');
     {const q=await peRect(pg);await pg.mouse.move(q[0]+q[2]*.2,q[1]+q[3]*.3);await pg.mouse.down();await pg.mouse.move(q[0]+q[2]*.7,q[1]+q[3]*.6,{steps:3});await pg.mouse.up()}await pg.click('.pe [data-e="done"]');await pg.waitForSelector('.pe',{state:'detached'});
     await stTab(pg,'plan');await pg.setInputFiles('#stScanIn',{name:'s.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(demoScene()))});await pg.click('[data-act="dxfUse"]');await pg.waitForSelector('#fcan svg');await pg.click('.back');await home(pg);await pg.click('[data-act="newStation"]');await sleep(600);
-    /* 換新版：舊資料一個字都沒變，畫面上有搬家的步驟 */
+    /* 換新版：舊資料一個字都沒變；沒有無線電的頁面，首頁問一次要匯出還是刪掉 */
     const a=await kv(pg);oldHtml=null;await reopen(pg);await sleep(300);const b=await kv(pg);
     ok(Object.keys(a).filter(k=>k!=='settings').every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]))&&Object.keys(a).length===Object.keys(b).length,'v20 → 新版：案場、照片、固定臺一個字都沒變');
-    ok(await pg.isVisible('text=無線電已經獨立成新的 App')&&!(await pg.$('[data-act="rClear"]')),'新版的固定臺頁：有搬家步驟；還沒匯出過，不出現刪除按鈕');
-    await pg.evaluate(()=>{window.__sh=0;navigator.canShare=()=>true;navigator.share=async()=>{window.__sh++;throw new DOMException('x','AbortError')}});await pg.click('[data-act="rMove"]');await pg.waitForFunction(()=>window.__sh===1);await sleep(500);ok(!(await pg.$('[data-act="rClear"]')),'匯出時按取消：不當成已經匯出');await pg.evaluate(()=>{delete navigator.canShare;delete navigator.share});
+    {const t=await pg.innerText('main');ok(/無線電已經從丈量大師拿掉了/.test(t)&&/留著以前的 2 臺、1 張照片/.test(t)&&/王先生/.test(t)&&!/匯出過|APX6500|甲山/.test(t)&&!(await pg.$('[data-act="homeMode"],[data-act="openStation"],[data-act="logo"]')),'沒有無線電的頁面；以前的 2 臺還在，首頁問要匯出還是刪掉：'+t.slice(0,160))}
+    /* 按「先留著」：首頁不再出現，設定裡還有 */await pg.click('[data-act="rKeep"]');ok(!/無線電/.test(await pg.innerText('main')),'先留著：首頁就沒有了');await pg.click('[data-act="settings"]');ok(/以前的無線電資料/.test(await pg.innerText('main'))&&await pg.isVisible('[data-act="rMove"]')&&!(await pg.$('[data-act="rKeep"]')),'設定最下面還找得到');
+    await pg.evaluate(()=>{window.__sh=0;navigator.canShare=()=>true;navigator.share=async()=>{window.__sh++;throw new DOMException('x','AbortError')}});await pg.click('[data-act="rMove"]');await pg.waitForFunction(()=>window.__sh===1);await sleep(500);ok(!/匯出過/.test(await pg.innerText('main')),'匯出時按取消：不當成已經匯出');await pg.evaluate(()=>{delete navigator.canShare;delete navigator.share});
     const mv=await download(pg,()=>pg.click('[data-act="rMove"]')),M=JSON.parse(mv.buf.toString()),sp=b.projects.find(p=>p.radio);await sleep(500);
     ok(/無線電搬家檔/.test(mv.name)&&M.app==='mw-measure'&&M.radio.stations.length===2&&M.projects.length===1&&M.projects[0].id===sp.id&&Object.keys(M.photos).join()===sp.photos.join()&&!!M.edits[sp.photos[0]]&&!/王先生/.test(mv.buf.toString())&&Object.keys(M.settings).sort().join()==='co,logo,wp','搬家檔只有固定臺、會勘照片（含標註）、平面圖和圖框資料，沒有門窗案場');
-    ok(!!(await pg.$('[data-act="rClear"]')),'匯出過之後，才出現「刪除丈量大師裡的無線電資料」');
+    ok(/\d{4}-\d\d-\d\d 匯出過/.test(await pg.innerText('main')),'匯出過的寫出日期');
     /* 新 App：iPhone 加入主畫面後，資料和丈量大師是分開的（這裡用另一個瀏覽器環境模擬） */
     const c2=await newCtx(browser);let g=await open(c2,URLR);g.setDefaultTimeout(8000);await g.setInputFiles('#importIn',{name:'m.json',mimeType:'application/json',buffer:mv.buf});await g.waitForSelector('[data-act="openStation"]');await sleep(400);let t=await toast(g),K=await kv(g);
     ok(/新增 2、更新 0 臺、照片 1 張/.test(t)&&!/沒有匯入|不在檔案裡/.test(t),'第一次打開就能選搬家檔：'+t);
     const F=p=>JSON.stringify(p.items.map(i=>[i.id,i.type,i.loc,i.p])),/* v34 起每一臺多一格 na（空著的原因） */S=o=>Object.entries(o).filter(([k])=>k.startsWith('radio:st:')).map(([k,{na,...x}])=>[k,x]).sort();
     ok(JSON.stringify(S(K))===JSON.stringify(S(b))&&K.projects.length===1&&F(K.projects[0])===F(sp)&&JSON.stringify(K.projects[0].pt)===JSON.stringify(sp.pt)&&K['photo:'+sp.photos[0]]===b['photo:'+sp.photos[0]]&&JSON.stringify(K['pe:'+sp.photos[0]])===JSON.stringify(b['pe:'+sp.photos[0]])&&K.settings.co.name==='甲單位','搬過來的設備、會勘紀錄、照片分類、標註、平面圖、圖框資料都和原本一樣');
-    ok(!(await g.$('#importIn'))&&!(await g.isVisible('text=從「丈量大師」把資料搬過來')),'搬完之後，搬家說明就不見了');
+    ok(!(await g.$('#importIn'))&&!(await g.isVisible('text=以前記在「丈量大師」的，可以搬過來')),'搬完之後，搬家說明就不見了');
     t=await imp(g,mv.buf);ok(/新增 0、更新 0 臺，2 臺手機上的比較新/.test(t)&&JSON.stringify(S(await kv(g)))===JSON.stringify(S(b)),'同一份再匯入一次：不重複、不覆蓋');
     /* 在新 App 只改平面圖（刪掉一件東西也算）和照片標註，再匯入舊的搬家檔：不可以被蓋回去 */
     await g.click('[data-act="openStation"]:has-text("APX6500-001")');await stTab(g,'plan');await g.click('.stplan');await g.waitForSelector('#fcan svg');await g.click('[data-act="fTool"][data-v="dev"]');{const xy=await g.$eval('#fcan svg',v=>{const m=v.getScreenCTM(),q=v.createSVGPoint();q.x=1500;q.y=1500;const r=q.matrixTransform(m);return [r.x,r.y]});await g.mouse.click(...xy)}await sleep(600);
@@ -598,8 +598,8 @@ async function main(){
     {const M2=JSON.parse(JSON.stringify(M)),x=M2.radio.stations.find(x=>x.code==='APX6500-001');x.updated='2099-01-01T00:00:00.000Z';x.sn='SN-2';t=await imp(g,M2);K=await kv(g);const y=Object.values(K).find(v=>v&&v.code==='APX6500-001'),p=K.projects.find(p=>p.radio===y.id);
       ok(/新增 0、更新 1 臺，1 臺手機上的比較新.*照片 1 張.*原有的 1 張照片也留著/.test(t)&&y.sn==='SN-2'&&p.photos.length===2&&p.photos.every(id=>K['photo:'+id])&&Object.values(p.pt).sort().join()==='ant,host'&&K.projects.length===1,'檔案裡的比較新：設備更新，手機上多拍的照片和分類都留著：'+t)}
     /* 完整備份（含門窗）：只收無線電，並講清楚還有幾個沒收 */
-    {const full=await download(pg,async()=>{await pg.click('[data-act="settings"]');await pg.click('main [data-act="backupAll"]')}),c3=await newCtx(browser),h=await open(c3,URLR);t=await imp(h,full.buf);K=await kv(h);ok(/新增 2/.test(t)&&/另外 1 個門窗案場沒有匯入/.test(t)&&K.projects.length===1&&Object.keys(K).filter(k=>k.startsWith('photo:')).length===1,'丈量大師的完整備份：只收無線電，說明門窗案場沒有匯入：'+t);
-      t=await imp(h,{app:'mw-measure',v:3,projects:[{id:'p1',name:'只有門窗',items:[],photos:[]}]});ok(/沒有無線電資料/.test(t)&&/匯出搬家檔/.test(t),'沒有無線電的備份：告訴使用者要去哪裡匯出');t=await imp(h,{app:'別的',projects:[]});ok(/這不是無線電大師的備份檔/.test(t),'別的檔案：說明不是備份檔');
+    {const full=await download(pg,()=>pg.click('main [data-act="backupAll"]')),c3=await newCtx(browser),h=await open(c3,URLR);t=await imp(h,full.buf);K=await kv(h);ok(/新增 2/.test(t)&&/另外 1 個門窗案場沒有匯入/.test(t)&&K.projects.length===1&&Object.keys(K).filter(k=>k.startsWith('photo:')).length===1,'丈量大師的完整備份：只收無線電，說明門窗案場沒有匯入：'+t);
+      t=await imp(h,{app:'mw-measure',v:3,projects:[{id:'p1',name:'只有門窗',items:[],photos:[]}]});ok(/沒有無線電資料/.test(t)&&/丈量大師的「設定」最下面按「匯出成檔案」/.test(t),'沒有無線電的備份：告訴使用者要去哪裡匯出');t=await imp(h,{app:'別的',projects:[]});ok(/這不是無線電大師的備份檔/.test(t),'別的檔案：說明不是備份檔');
       t=await imp(h,{app:'mw-radio',v:3,projects:[],radio:{v:1,stations:[{id:'u1',kind:'以後才有的',code:'Z-1'},{id:'u2',kind:'fixed',code:'APX6500-050'}]}});ok(/新增 1、更新 0 臺/.test(t)&&/1 臺是較新版本的/.test(t)&&!(await kv(h))['radio:st:u1'],'認不得的設備種類：不硬當成固定臺，講出有幾臺：'+t);
       /* 單一臺備份：傳到另一支手機 */
       await h.click('[data-act="openStation"]:has-text("APX6500-001")');const one=await download(h,()=>h.click('[data-act="stBackup"]')),O=JSON.parse(one.buf.toString());ok(/^甲山（APX6500-001）_備份_\d{4}-\d\d-\d\d\.json$/.test(one.name)&&O.app==='mw-radio'&&O.radio.stations.length===1&&O.projects.length===1&&Object.keys(O.photos).length===1&&O.settings===undefined,'備份這一臺：只有那一臺的資料、照片、平面圖：'+one.name);
@@ -607,10 +607,18 @@ async function main(){
       const c4=await newCtx(browser),j=await open(c4,URLR);t=await imp(j,one.buf);ok(/新增 1、更新 0 臺、照片 1 張/.test(t)&&(await kv(j)).projects.length===1,'另一支手機匯入單一臺');await c4.close();await c3.close()}
     /* 兩個 App 開在同一個瀏覽器：各有各的資料庫 */
     {const r2=await open(ctx,URLR);ok(await r2.isVisible('text=還沒有固定臺')&&!Object.keys(await kv(r2,'radio:st:')).length,'同一個瀏覽器：無線電大師看不到、也不會動到丈量大師的資料');await r2.click('[data-act="newStation"]');await sleep(500);await r2.close();ok(Object.keys(await kv(pg,'radio:st:')).length===2,'在無線電大師新增，丈量大師不受影響')}
-    /* 確認都搬好了才刪：問兩次；門窗案場和它的照片都還在，之後點 5 下只剩新網址 */
-    await home(pg);await pg.click('[data-act="rClear"]');await kill2(pg);await pg.waitForSelector('[data-act="newProject"]');await sleep(600);K=await kv(pg);
+    /* 丈量大師匯入有無線電的舊備份：只收門窗案場，講清楚無線電要到哪裡匯入；只有無線電的檔案整個不收 */
+    {const full=await download(pg,async()=>{await home(pg);await pg.click('[data-act="settings"]');await pg.click('main [data-act="backupAll"]')}),F=JSON.parse(full.buf.toString());ok(F.radio.stations.length===2&&F.projects.length===2,'還沒刪之前，全部備份照樣帶著以前的無線電');
+      const c5=await newCtx(browser),q=await open(c5,URL0);t=await imp(q,full.buf);K=await kv(q);ok(/新增 1 個、更新 0 個案場。檔案裡另外 2 臺無線電沒有匯入，請在「無線電大師」匯入同一個檔案/.test(t)&&K.projects.length===1&&K.projects[0].name==='王先生'&&Object.keys(K).filter(k=>/^(photo|pe):/.test(k)).join()==='photo:'+K.projects[0].photos[0]&&!Object.keys(K).some(k=>/^radio:/.test(k)),'新的手機匯入：只收門窗案場和它的照片：'+t);
+      await q.click('[data-act="settings"]');ok(!/無線電/.test(await q.innerText('main')),'沒有以前的資料：設定裡看不到無線電');const n=Object.keys(K).length;t=await imp(q,mv.buf);ok(/只有無線電的資料，請打開「無線電大師」匯入/.test(t)&&Object.keys(await kv(q)).length===n,'只有無線電的檔案：不收，說明要去哪裡匯入：'+t);await c5.close()}
+    /* 以前的無線電剛好讀不到：會勘案場不可以混進門窗案場（會被當成不要的刪掉），備份要講少了什麼，手機裡的一筆都不動 */
+    {const n=Object.keys(await kv(pg)).length,p3=await ctx.newPage();p3.on('pageerror',e=>errs.push(String(e&&e.message||e)));await p3.addInitScript(()=>{const o=IDBObjectStore.prototype.openCursor;IDBObjectStore.prototype.openCursor=function(r,...a){if(r&&String(r.lower).startsWith('radio:st:'))throw new Error('read');return o.call(this,r,...a)}});
+      await p3.goto(URL0);await p3.waitForSelector('main');await home(p3);ok(/王先生/.test(await p3.innerText('main'))&&(await p3.$$('[data-act="openProject"]')).length===1&&!/APX6500/.test(await p3.innerText('body')),'讀不到以前的無線電：門窗案場照樣能用，會勘案場不會混進來');
+      const f=await download(p3,async()=>{await p3.click('[data-act="settings"]');await p3.click('main [data-act="backupAll"]')}),F=JSON.parse(f.buf.toString());await p3.waitForSelector('.sheet');ok(!F.radio&&/備份裡沒有以前的無線電資料/.test(await p3.innerText('.sheet')),'備份時講清楚少了什麼');await sleep(600);await p3.close();ok(Object.keys(await kv(pg)).length===n,'手機裡的一筆都沒有少');await reopen(pg)}
+    /* 確認都搬好了才刪：問兩次，停在同一頁；門窗案場和它的照片都還在 */
+    await home(pg);await pg.click('[data-act="settings"]');await pg.click('[data-act="rClear"]');ok(/設備資料、照片、平面圖都會從丈量大師刪除，無法復原；無線電大師裡的不受影響。請先打開無線電大師/.test(await pg.innerText('.sheet')),'刪之前說清楚會刪什麼');await kill2(pg);await pg.waitForFunction(()=>!/以前的無線電資料/.test(document.querySelector('main').textContent));ok(/已刪掉以前的 2 臺無線電/.test(await toast(pg))&&!!(await pg.$('#importIn')),'刪完停在設定，那一張卡不見了：'+await toast(pg));await sleep(600);K=await kv(pg);
     ok(!Object.keys(K).some(k=>/^(radio:|pe:)/.test(k))&&K.projects.length===1&&K.projects[0].name==='王先生'&&K['photo:'+K.projects[0].photos[0]]&&Object.keys(K).filter(k=>k.startsWith('photo:')).length===1&&!(await pg.$('[data-act="homeMode"]')),'刪除丈量大師裡的無線電資料：門窗案場和照片都還在');
-    await reopen(pg);for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');ok(await pg.isVisible('.sheet >> text=無線電大師'),'搬完之後點 5 下：只告訴新網址');await c2.close();await ctx.close()}
+    await reopen(pg);ok(!/無線電/.test(await pg.innerText('body'))&&/王先生/.test(await pg.innerText('main')),'之後整個丈量大師看不到無線電');await c2.close();await ctx.close()}
 
   // ===== 12. 離線快取：兩個 App 在同一個網域，各管各的 =====
   if(want(12)){let ver='',lib='',wait=60000;/* 要先下載的元件（PDF、3D）換成假的：測試環境連不到外網。lib＝空的不下載、ok 下載得到、hang 連上了卻一直沒有回應（訊號很差）。等待的時間縮短，不然要跑好幾分鐘 */
@@ -1004,7 +1012,7 @@ async function main(){
     await pg.click('.card[data-id="f7"]');ok(await pg.innerText('.title')==='戊灣安檢所（T-010）','同一個地點有兩臺：標題加編號才分得出來');await pg.click('.back');await pg.click('.card[data-id="f6"]');ok(await pg.innerText('.title')==='第十隊 值班桌','標題是地點');
     if(!(await pg.$('[data-act="stReport"]')))await stTab(pg,'sv');{const w=await download(pg,async()=>{await pg.click('[data-act="stReport"]');await pg.click('.sheet [data-r="docx"]')});ok(/^第十隊_值班桌_\d{4}-\d\d-\d\d_會勘報告\.docx$/.test(w.name)&&w.buf.toString().includes('第十隊 值班桌'),'報告和檔名也用地點：'+w.name)}await pg.click('.back');
     /* 排序 */
-    ok((await pg.$$eval('[data-ls="sort"] option',e=>e.map(o=>o.value))).join()===',name,code,new,date,todo,prob,own','排序選單');
+    ok((await pg.$$eval('[data-ls="sort"] option',e=>e.map(o=>o.value))).join()===',ns,name,code,new,date,todo,prob,own','排序選單');
     await sort('code');ok(await ids()==='f1,f2,f3,f4,f5,f6,f7,f8,f9'&&!(await h2()).length&&/甲山分署 › 第八隊/.test(await pg.innerText('.card[data-id="f1"]')),'照編號：一長串，隊名寫在卡片上');
     await sort('new');ok((await ids()).startsWith('f2,f1,f3,'),'最近改過的在前');await sort('date');ok((await ids()).startsWith('f2,f1,f6,'),'會勘日期新的在前，沒填的在後');await sort('prob');ok(['f4','f1'].includes((await ids()).split(',')[0]),'問題多的在前：'+await ids());await sort('todo');ok((await ids()).endsWith('f1')||/f1|f4/.test((await ids()).split(',').slice(-2).join()),'還沒做完的在前：'+await ids());
     await sort('name');{const n=await heads();ok(J(n)===J([...n].sort(RQ.cmp)),'照地點名稱')}await sleep(450);await reopen(pg);ok(await pg.$eval('[data-ls="sort"]',e=>e.value)==='name','重開還記得怎麼排');
@@ -1455,8 +1463,7 @@ async function main(){
         r=await find('onerror');ok(r.length===1&&/<img src=x onerror=/.test(await pg.innerText('.fdc .pbr'))&&!(await pg.evaluate(()=>window.__xss)),'找到的內容只當文字');await find('沒有這種字');ok(/找不到「沒有這種字」/.test(await pg.innerText('#fdl')),'找不到就說找不到');
         await find('重拉');await pg.evaluate(()=>scrollTo(0,200));const y=await top(pg);await tap(pg,'.fdc .pbu',2);await bk(pg);ok(y>0&&Math.abs(await top(pg)-y)<3,'返回：停在原來的位置');await sleep(700);await pg.reload();await pg.waitForSelector('.fdc');ok(await pg.inputValue('#fdq')==='重拉'&&await pg.$$eval('.fdc',L=>L.length)===3,'重開 App：還在這一頁、字還在');
         await pg.fill('#fdq','');ok(/重拉（400）（2）/.test(await pg.innerText('#fdl')),'還沒打字：列出常寫的');await tap(pg,'[data-act="fdPick"]');ok(await pg.$$eval('.fdc',L=>L.length)>=2,'點一下就找');await home(pg);
-        /* 打開站臺之後：天線的對方站臺也找得到，點了選好那一支 */for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await tap(pg,'[data-act="fdOpen"]');ok((await find('鑰匙山')).join()==='庚山：微波甲的對方站臺'&&(await tap(pg,'.fdc .pbr'),await ttl(pg)==='庚山'&&await seen(pg)==='w1'),'站臺打開後才找得到：點了到那一支天線：'+await seen(pg));ok(await wide(pg)<=0,'沒有左右多出來');await ctx.close();
-        /* 丈量大師裡的固定臺：沒有這一頁，照舊用原本的搜尋框 */const c2=await newCtx(browser),g=await open(c2,URL0);await put(g,{...db(L.slice(0,5)),settings:{radioOn:true,home:'radio',lastBackup:new Date().toISOString()}});await reopen(g);await g.waitForSelector('.card');ok(!(await g.$('[data-act="fdOpen"]'))&&await g.isVisible('#rq'),'丈量大師：原本的搜尋框還在');await g.fill('#rq','丙角');ok(await g.$$eval('.card',L=>L.length)===1,'照舊找得到');await c2.close()},
+        /* 打開站臺之後：天線的對方站臺也找得到，點了選好那一支 */for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await tap(pg,'[data-act="fdOpen"]');ok((await find('鑰匙山')).join()==='庚山：微波甲的對方站臺'&&(await tap(pg,'.fdc .pbr'),await ttl(pg)==='庚山'&&await seen(pg)==='w1'),'站臺打開後才找得到：點了到那一支天線：'+await seen(pg));ok(await wide(pg)<=0,'沒有左右多出來');await ctx.close();},
       async()=>{/* 編號重複：打開就問、選誰留著、先不改就不再問、有新的重複再問 */const L=[['a1','APX6500-001','乙水安檢所','05'],['a2','apx6500-001','丙角安檢所','03'],['a3','APX6500-002','戊灣安檢所','04'],['a4','ＡＰＸ6500-002','己嶺安檢所','06'],['a5','APX6500-007','庚坪安檢所','07']].map(([id,code,post,d])=>mk(id,'fixed',code,['第八岸巡隊',post],x=>{x.created=`2026-12-${d}T00:00:00.000Z`})),pj={projects:[{id:'p1',name:'apx6500-001 會勘',radio:'a2',photos:[],items:[]}]};
         const {ctx,pg}=await start(db([...L,mk('z1','site','APX6500-007',[''],x=>{x.site.name='庚山'})],pj));await pg.waitForSelector('.sheet');let t=await sheet(pg);ok(/3 臺的編號和別臺重複，要改嗎？/.test(t)&&/APX6500-008/.test(t)&&/APX6500-010/.test(t)&&/別的設備也是這個編號/.test(t)&&!/庚山|站臺/.test(t),'打開就直接問，並給沒有人用的編號；隱藏的站臺不說是哪一臺：'+t);
         ok(await pg.$eval('[data-dn="0"]',e=>e.value)==='a2','先建的那一臺留著原本的編號');await pg.selectOption('[data-dn="0"]','a1');ok(/丙角安檢所 → APX6500-\d{3}/.test(await sheet(pg)),'可以改成另一臺留著：'+await sheet(pg));await press(pg,1);await say(pg,/3 臺的編號都改好了/);let c=await codes(pg);ok(uniq(c)&&c.a1==='APX6500-001'&&c.a3==='APX6500-002'&&c.z1==='APX6500-007'&&!/編號重複/.test(await pg.innerText('main')),'換好了，全部都不一樣：'+J(c));ok((await kv(pg,'projects')).projects[0].name==='','會勘案場的名稱跟著新的編號走');
@@ -1532,7 +1539,7 @@ async function main(){
         ok(/備註寫到「鑰匙」的有 1 處（乙水安檢所）/.test(await main(pg))&&/共 \d+ 個字，照一分鐘 200 個字唸，大約 \d+ 分鐘/.test(await main(pg)),'寫到鑰匙的先提醒；大約要講多久');await tap(pg,'[data-act="pbCopy"]');ok(await pg.evaluate(()=>navigator.clipboard.readText())===t,'複製的跟畫面上的一樣');
         await pg.selectOption('[data-pbs="brief"]','1');t=await txt();ok(!/每一項的位置|備註/.test(t)&&/^這次一共/.test(t)&&/第五，/.test(t)&&!/鑰匙/.test(await main(pg)),'只講重點：問題都在，沒有每一項、沒有備註');await tap(pg,'[data-act="pbCopy"]');ok(await pg.evaluate(()=>navigator.clipboard.readText())===t,'複製的是只講重點的');await seg(pg,'q');await seg(pg,'t');ok(await txt()===t,'換分頁回來還是只講重點');await ctx.close()},
       async()=>{/* 匯出：備註預設全部放；不放設備備註、都不放時，那些字哪裡都不可以有，問題照算 */const {ctx,pg}=await start(base());await tap(pg,'[data-act="pbGo"]');await tap(pg,'[data-act="pbOut"]');await sleep(480);ok(/備註（4 處有寫）\s*全部放進去/.test(await pg.innerText('.sheet'))&&await pg.$eval('[data-oo="nt"]',e=>e.value)==='all'&&/備註寫到「鑰匙」的有 1 處（乙水安檢所），要給外單位的話先看過/.test(await pg.innerText('#outn')),'匯出前：備註預設全部放，寫到鑰匙的有提醒：'+await pg.innerText('.sheet'));await tap(pg,'.sheet [data-r="0"]');
-        let w=await out(pg,{f:'docx'});ok(/^無線電會勘彙整_[\d-]+\.docx$/.test(w.name)&&['無線電會勘彙整報告','各單位統計','問題彙整','各地點問題明細','安裝位置與作法統計','各地點備註',...[N1,N2,N3,N4].flatMap(s=>s.split('\n')),'值班臺桌下','副駕駛座下面'].every(s=>w.t.includes(s))&&!/undefined|NaN|\[object/.test(w.t),'Word：統計、每一項、全部的備註：'+w.name);
+        let w=await out(pg,{f:'docx'});ok(/^無線電會勘彙整_[\d-]+\.docx$/.test(w.name)&&['無線電會勘彙整報告','各單位統計','問題彙整','各地點問題明細','安裝位置與作法統計','各地點備註',...[N1,N2,N3,N4].flatMap(s=>s.split(/[\n。]/)),'值班臺桌下','副駕駛座下面'].every(s=>w.t.includes(s))&&!/undefined|NaN|\[object/.test(w.t),'Word：統計、每一項、全部的備註：'+w.name);
         w=await out(pg,{nt:'sv'});ok(['接地箱鑰匙在值班臺','車主說電瓶去年換過','天線底座鏽蝕','主機故障'].every(s=>w.t.includes(s))&&!w.t.includes('要送修')&&!w.t.includes('設備備註'),'不放設備備註：那一句哪裡都沒有，問題照算');
         await tap(pg,'[data-act="pbOut"]');await sleep(480);ok(await pg.$eval('[data-oo="nt"]',e=>e.value)==='sv','下一次記得上次選的');await tap(pg,'.sheet [data-r="0"]');w=await out(pg,{nt:'0'});ok(!/鑰匙|所長|底座|工作時間|要送修|去年換過|各地點備註/.test(w.t)&&['主機故障','天線損壞或老舊','安裝位置與作法統計'].every(s=>w.t.includes(s)),'都不放：備註的字哪裡都沒有，問題照算');
         if(JSPDF){const p=await out(pg,{f:'pdf',nt:'all'});ok(/\.pdf$/.test(p.name)&&p.buf.slice(0,5).toString()==='%PDF-','PDF')}else skip('沒有設定 JSPDF，不測會勘彙整的 PDF');
@@ -1547,6 +1554,59 @@ async function main(){
         const E=[mk('g1','fixed',[X+'隊',X+'所'],x=>{Object.assign(x.sv,{host:X,panel:'"\'><b>桌面',feed:'重拉'+X,note:X+'\n天線斷裂'+X});x.note='饋線接頭鬆脫</small>'+X}),mk('g2','car',[X],x=>{x.car.type='sedan';x.car.plate=X;x.car.host='"><u>自己打的';x.sv.note=X+'電瓶膨脹'})];await put(pg,Object.fromEntries(E.map(x=>['radio:st:'+x.id,x])));await reopen(pg);await tap(pg,'[data-act="pbGo"]');
         for(const v of ['s','q','p','n','t']){await seg(pg,v);for(const d of await pg.$$('main details:not([open])>summary'))await d.evaluate(e=>e.click());await sleep(60);ok(await wide(pg)<=0&&!(await pg.$('main img,main u'))&&(await main(pg)).includes('<img src=x'),`320 寬全部打開、內容藏了標籤：${v}`)}ok(!(await pg.evaluate(()=>window.__xss)),'只當文字');{const w=await out(pg,{nt:'all'});ok(w.t.includes('&lt;img src=x')||w.t.includes('<img src=x'),'匯出也是')}await ctx.close()}
     ].map(f=>f().catch(e=>ok(false,'第 31 段中斷：'+String(e.stack).split('\n').filter((l,i)=>!i||/e2e\.js/.test(l)).join(' ').slice(0,400)))))}
+
+  // ===== 33. 由北到南的排序（座標、照片、地址、同單位）；備註和清單重複只講一次，可以一鍵拿掉、復原 =====
+  if(want(33)){const J=JSON.stringify,TU='2026-12-10T00:00:00.000Z',W=async pg=>{await sleep(450);return kv(pg)},ttl=pg=>pg.$eval('.title',e=>e.innerText.split('\n')[0].trim()),main=pg=>pg.innerText('main'),wide=pg=>pg.evaluate(()=>document.documentElement.scrollWidth-innerWidth),
+      /* 直接按：Playwright 的 click 會自己捲動頁面 */tap=async(pg,s,i=0)=>{const n=await pg.$$eval(s,(L,i)=>{if(L[i])L[i].click();return L.length},i);if(!n)throw new Error('沒有 '+s);await sleep(120)},bk=pg=>tap(pg,'.back'),seg=(pg,v)=>tap(pg,`[data-act="pbSeg"][data-v="${v}"]`),sort=async(pg,v)=>{await pg.selectOption('[data-ls="sort"]',v);await sleep(120)},
+      ids=pg=>pg.$$eval('main .card',e=>e.map(x=>x.dataset.id).join()),heads=pg=>pg.$$eval('#rlist h2',e=>e.map(x=>x.textContent)),gps=(pg,id)=>pg.$eval(`.card[data-id="${id}"]`,e=>(e.querySelector('.gps')||{innerText:''}).innerText.replace(/\n+/g,' | ')),
+      mk=(id,kind,unit,f)=>{const x=RQ.blank(id,TU,kind);x.code='T-'+id;x.unit={br:'甲山分署',grp:unit[0],post:unit[1]||''};x.sv.date='2026-12-10';f&&f(x);return x},
+      start=async(L,opt={},more={})=>{const ctx=await newCtx(browser,opt);const pg=await open(ctx,URLR);pg.setDefaultTimeout(8000);await put(pg,{...Object.fromEntries(L.map(x=>['radio:st:'+x.id,x])),settings:{lastBackup:new Date().toISOString()},...more});await reopen(pg);await pg.waitForSelector('.card');return {ctx,pg}},
+      word=d=>d.buf.toString('utf8').replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,''),out=async(pg,act,o)=>{await tap(pg,act);await sleep(480);for(const [k,v] of Object.entries(o))await pg.selectOption(`[data-oo="${k}"]`,v);return word(await download(pg,()=>pg.click('.sheet [data-r="1"]')))},
+      /* 這幾個名稱第一次出現的先後 */order=(t,L)=>L.map(n=>[t.indexOf(n),n]).sort((a,b)=>a[0]-b[0]).map(q=>q[0]<0?'沒有'+q[1]:q[1]).join();
+    const geo=(lat,lng)=>x=>{x.geo={lat,lng}},N=(id,post,grp,f)=>mk(id,'fixed',[grp,post],f),
+      north=()=>[N('n1','甲山安檢所','第八岸巡隊',x=>{geo(22.91,120.17)(x);x.addr='高雄市茄萣區海邊路1號';x.sv.host='機櫃內'}),N('n2','乙水安檢所','第九岸巡隊',x=>{geo(24.82,120.93)(x);x.sv.host='值班臺桌下'}),N('n3','丙港安檢所','第八岸巡隊',x=>{x.addr='台中市石岡區豐勢路12號';x.sv.host='機櫃內'}),N('n4','丁溪安檢所','第九岸巡隊',x=>{x.sv.host='機櫃內'}),
+        N('n5','丙港安檢所','第八岸巡隊'),N('n6','己嶺安檢所','第八岸巡隊'),N('n7','庚岬安檢所','第九岸巡隊',x=>{x.addr='港區內 3 號碼頭'})],
+      car=()=>[mk('k1','car',['第八岸巡隊','甲山安檢所'],x=>{x.car.type='sedan';x.car.plate='KAA-0001'}),mk('k2','car',['第九岸巡隊'],x=>{x.car.type='sedan';x.car.plate='KAA-0002'}),mk('k3','car',['第七岸巡隊'],x=>{x.car.type='sedan';x.car.plate='KAA-0003'})],
+      pj=[{id:'pn4',name:'',radio:'n4',date:'2026-12-10',items:[],photos:['q1','q2','q3'],pt:{},pg:{q1:{lat:23.5,lng:120.1},q2:{lat:23.51,lng:120.1},q3:{lat:25.2,lng:121.4}}}],px='data:image/png;base64,'+photoPNG(40,30).toString('base64'),ph={'photo:q1':px,'photo:q2':px,'photo:q3':px};
+    const N1='1.電源額外做延伸插座\n2.改用隔壁機櫃，需新增層板',N2='早上比較好找人，停車要先登記',
+      twice=()=>[N('m1','甲山安檢所','第八岸巡隊',x=>{Object.assign(x.sv,{host:'機櫃內',pwr:'新增延伸插座',note:N1})}),N('m2','乙水安檢所','第八岸巡隊',x=>{Object.assign(x.sv,{host:'值班臺桌下',pwr:'使用牆壁既有插座',note:N2})}),N('m3','丙港安檢所','第八岸巡隊',x=>{Object.assign(x.sv,{host:'機櫃內',note:'頂樓要申請。'+N2});x.note='頂樓要申請'}),N('m4','丁溪安檢所','第八岸巡隊',x=>{x.sv.note='門口有狗';x.note='門口有狗'})];
+    await Promise.all([
+      async()=>{/* 清單：順序、寫出照什麼排的、不知道在哪裡的放最後；填了座標或地址就重排；重開還記得 */const {ctx,pg}=await start([...north(),...car()],{},{projects:pj,...ph});ok(!(await pg.$('.gps'))&&await pg.$$eval('[data-ls="sort"] option',e=>e[1].textContent)==='排序：由北到南','排序選單第二個就是「由北到南」；沒選的時候卡片跟以前一樣');
+        await sort(pg,'ns');ok(await ids(pg)==='n2,n3,n5,n4,n1,n6,n7'&&J(await heads(pg))===J(['還不知道在哪裡']),'由北到南：座標、地址、照片的位置混著排，不知道的另外放最後：'+await ids(pg)+J(await heads(pg)));
+        ok(/東經120度55分48\.0秒　北緯24度49分12\.0秒/.test(await gps(pg,'n2'))&&/北緯22度54分36\.0秒 \| 高雄市茄萣區海邊路1號$/.test(await gps(pg,'n1')),'卡片上看得到座標和地址：'+await gps(pg,'n1'));
+        ok(/沒有座標，用地址排（臺中市石岡區） \| 台中市石岡區豐勢路12號/.test(await gps(pg,'n3'))&&/沒有座標，跟同一個單位的排在一起/.test(await gps(pg,'n5'))&&/沒有座標，用照片的位置排/.test(await gps(pg,'n4'))&&/還沒有座標，也沒有地址/.test(await gps(pg,'n6'))&&/地址看不出是哪個鄉鎮市區 \| 港區內 3 號碼頭/.test(await gps(pg,'n7')),'沒有座標的寫出是照什麼排的：'+J([await gps(pg,'n3'),await gps(pg,'n5'),await gps(pg,'n4'),await gps(pg,'n6'),await gps(pg,'n7')]));
+        ok(/還有 2 臺不知道在哪裡/.test(await main(pg))&&/甲山分署 › 第八岸巡隊/.test(await pg.innerText('.card[data-id="n3"]')),'上面說還有幾臺不知道、單位寫在卡片上');await pg.setViewportSize({width:320,height:640});ok(await wide(pg)<=0,'320 寬不會左右捲');await pg.setViewportSize({width:390,height:844});
+        /* 填了就重排 */await tap(pg,'.card[data-id="n6"]');await setField(pg,'[data-rs="addr"]','基隆市中正區和平島路1號');await bk(pg);ok(await ids(pg)==='n6,n2,n3,n5,n4,n1,n7'&&/還有 1 臺不知道在哪裡/.test(await main(pg)),'填了地址，返回就排好：'+await ids(pg));
+        await tap(pg,'.card[data-id="n7"]');for(const [i,v] of [[0,'21'],[1,'57'],[2,'0']])await pg.$$eval('[data-geo="lat"]',(L,[i,v])=>{L[i].value=v;L[i].dispatchEvent(new Event('change',{bubbles:true}))},[i,v]);ok((await W(pg))['radio:st:n7'].geo.lat===21.95,'填北緯');await bk(pg);ok(await ids(pg)==='n6,n2,n3,n5,n4,n1,n7'&&/座標還沒填完整/.test(await gps(pg,'n7'))&&!(await heads(pg)).length&&!/不知道在哪裡/.test(await main(pg)),'只填了北緯也排得出來，寫出還沒填完整：'+await gps(pg,'n7'));
+        await sleep(450);await reopen(pg);ok(await pg.$eval('[data-ls="sort"]',e=>e.value)==='ns'&&(await ids(pg)).startsWith('n6,n2,'),'重開還是由北到南');
+        /* 車裝臺：沒有自己的座標，跟著單位；每一種設備各記各的 */await tap(pg,'[data-act="homeMode"][data-m="car"]');ok(await pg.$eval('[data-ls="sort"]',e=>e.value)==='','車裝臺的排法另外記');await sort(pg,'ns');ok(await ids(pg)==='k2,k1,k3'&&/照同一隊的位置排/.test(await gps(pg,'k2'))&&/跟著單位排/.test(await gps(pg,'k1'))&&/還不知道這個單位在哪裡/.test(await gps(pg,'k3'))&&/照所屬的單位由北往南排。還有 1 臺不知道單位在哪裡/.test(await main(pg)),'車裝臺跟著單位：'+await ids(pg));
+        await tap(pg,'[data-act="homeMode"][data-m="fixed"]');await sort(pg,'');ok(!(await pg.$('.gps'))&&(await heads(pg)).length===2,'換回照單位：跟以前一樣');await ctx.close()},
+      async()=>{/* 會勘彙整、報告、勾選匯出也照同一個順序；座標和地址不會跑進報告；站臺沒打開時看不出來有那一座 */const t1=mk('t1','site',['第八岸巡隊','己嶺安檢所'],x=>{x.site.name='己嶺站';x.geo={lat:25.1,lng:121.5}}),{ctx,pg}=await start([...north().map(x=>{x.sv.pwr='目前用延長線';return x}),t1],{},{projects:pj,...ph,settings:{lastBackup:new Date().toISOString(),sort:{fixed:'ns'}}});
+        ok((await ids(pg)).endsWith('n6,n7')&&/還沒有座標，也沒有地址/.test(await gps(pg,'n6')),'站臺沒打開：不會因為那一座的座標排到前面');for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');await tap(pg,'[data-act="homeMode"][data-m="fixed"]');ok((await ids(pg)).startsWith('n6,n2,')&&/跟同一個單位的排在一起/.test(await gps(pg,'n6')),'打開站臺以後才算進來：'+await ids(pg));for(let i=0;i<5;i++)await pg.click('[data-act="logo"]');ok((await ids(pg)).endsWith('n6,n7'),'藏起來又不算了');
+        const NM=['乙水安檢所','丙港安檢所（T-n3）','丙港安檢所（T-n5）','丁溪安檢所','甲山安檢所','己嶺安檢所','庚岬安檢所'],NS=NM.join();await tap(pg,'[data-act="pbGo"]');ok((await pg.$$eval('.psu p,.psu summary',L=>L.slice(1,3).map(p=>p.children[0].textContent).join()))==='第九岸巡隊,第八岸巡隊','統計：單位照最北邊的那一處排');await seg(pg,'p');
+        ok(J(await pg.$$eval('.pbp .pbh b',L=>L.map(b=>b.firstChild.textContent)))===J(NM)&&/第八岸巡隊/.test(await pg.innerText('.pbp >> nth=1'))&&!(await pg.$$eval('main h2',L=>L.map(h=>h.textContent).join())).includes('岸巡隊'),'地點照順序，單位寫在卡片上：'+J(await pg.$$eval('.pbp .pbh b',L=>L.map(b=>b.firstChild.textContent))));
+        let t=await out(pg,'[data-act="pbOut"]',{f:'docx'});const part=t.slice(t.lastIndexOf('各地點問題明細'));ok(/由北到南排列/.test(t)&&!/北緯|東經|茄萣|石岡區|豐勢路|海邊路|號碼頭|22\.91|24\.82/.test(t),'報告註明由北到南，沒有座標和地址');ok(order(part,NM)===NS,'報告的明細照順序：'+order(part,NM));
+        await home(pg);await tap(pg,'[data-act="outGo"]');ok((await pg.$$eval('.our',L=>L.map(e=>e.dataset.id).join()))==='n2,n3,n5,n4,n1,n6,n7','勾選匯出的清單也是');for(const id of ['n1','n2','n3'])await tap(pg,`.our[data-id="${id}"]`);t=await out(pg,'[data-act="outRep"]',{w:'sv',f:'docx',one:'1'});ok(order(t,['甲山安檢所','乙水安檢所','丙港安檢所'])==='乙水安檢所,丙港安檢所,甲山安檢所','三處合成一份：目錄由北到南');
+        /* 照單位的時候，彙整跟以前一樣 */await home(pg);await sort(pg,'');await tap(pg,'[data-act="pbGo"]');await seg(pg,'p');ok(/岸巡隊/.test(await pg.$$eval('main h2',L=>L.map(h=>h.textContent).join())),'照單位：單位還是當標題');t=await out(pg,'[data-act="pbOut"]',{f:'docx'});ok(!/由北到南/.test(t),'報告也不寫由北到南');await ctx.close()},
+      async()=>{/* 會勘頁：備註下面說哪一句重複，邊打邊變；拿掉、復原都留在同一頁；一般報告不重複 */const {ctx,pg}=await start(twice()),note='[data-rs="sv.note"]',see=()=>pg.$eval('#psmemo',e=>e.hidden?'':e.innerText.replace(/\s+/g,' ')),type=async v=>{await pg.fill(note,v);await sleep(60)};
+        await tap(pg,'.card[data-id="m1"]');await stTab(pg,'sv');ok(/已經寫過了，報告和講稿只講一次：「電源額外做延伸插座」/.test(await see())&&!/層板/.test(await see()),'備註下面：哪一句清單已經寫過了：'+await see());
+        await type('主機放在機櫃內\n改用隔壁機櫃，需新增層板');ok(/「主機放在機櫃內」/.test(await see()),'還在打字就跟著變');await type('改用隔壁機櫃，需新增層板');ok(await see()===''&&!(await pg.$('#psmemo:visible')),'沒有重複就不出現');await type('電源額外做延伸插座兩處');ok(await see()==='','多寫了別的，不算重複');await type(N1);ok(/電源額外做/.test(await see()),'改回來');
+        /* 清單改了，備註那一句就不算重複 */await pg.selectOption('[data-svs="sv.pwr"]','');await sleep(150);ok(await see()==='','清單那一格清掉：備註那一句留著講');await pg.selectOption('[data-svs="sv.pwr"]','新增延伸插座').catch(async()=>{await pg.selectOption('[data-svs="sv.pwr"]','__own');await pg.fill('[data-rs="sv.pwr"]','新增延伸插座')});await sleep(150);ok(/電源額外做/.test(await see()),'填回去又提醒');
+        const a=(await W(pg))['radio:st:m1'];{const q=word(await download(pg,async()=>{await pg.click('[data-act="stReport"]');await sleep(480);await pg.click('.sheet [data-r="docx"]')}));ok(!q.includes('電源額外做')&&q.includes('改用隔壁機櫃，需新增層板')&&!q.includes('2.改用')&&(q.match(/新增延伸插座/g)||[]).length>=1,'這一臺的報告只講一次，其他的照印')}ok((await W(pg))['radio:st:m1'].sv.note===N1,'匯出不會改到備註');
+        await tap(pg,'[data-act="psCut"]');ok(await pg.inputValue(note)==='改用隔壁機櫃，需新增層板'&&/剛剛：從備註拿掉 1 句/.test(await see())&&await pg.isVisible('#pbsv'),'拿掉：其他字都在，還在會勘這一頁');ok((await W(pg))['radio:st:m1'].sv.note==='改用隔壁機櫃，需新增層板','存進去了');
+        await tap(pg,'#psmemo [data-act="tdUndo"]');ok(await pg.inputValue(note)===N1&&/電源額外做/.test(await see())&&await pg.isVisible('#pbsv'),'復原：一個字都沒少，還在這一頁');{const b=(await W(pg))['radio:st:m1'];ok(J({...b,updated:''})===J({...a,updated:''}),'復原以後跟原來一樣')}
+        /* 拿掉以後又改了字：不可以復原，免得把剛打的字蓋掉 */await tap(pg,'[data-act="psCut"]');await type('改用隔壁機櫃，需新增層板。要帶梯子');await sleep(60);if(await pg.$('#psmemo:visible [data-act="tdUndo"]'))await tap(pg,'#psmemo [data-act="tdUndo"]');ok(await pg.inputValue(note)==='改用隔壁機櫃，需新增層板。要帶梯子','之後又打了字：不會被復原蓋掉');
+        /* 設備備註重複的要說是哪一種備註；留下來的是會勘備註那一句，才還算會勘過 */await bk(pg);await tap(pg,'.card[data-id="m4"]');await stTab(pg,'sv');ok(/只講一次：設備備註的「門口有狗」/.test(await see()),'兩種備註寫一樣的：說是設備備註的那一句：'+await see());await tap(pg,'[data-act="psCut"]');{const b=(await W(pg))['radio:st:m4'];ok(b.note===''&&b.sv.note==='門口有狗'&&/剛剛：從備註拿掉 1 句/.test(await see()),'拿掉的是設備備註那一句')}await ctx.close()},
+      async()=>{/* 彙整：一次拿掉，先列出來，可以取消、可以復原；講稿、報告只講一次，選「整段照抄」就照抄 */const {ctx,pg}=await start(twice()),txt=()=>pg.$$eval('.pbt p',L=>L.map(p=>p.textContent).join('\n'));const a=await W(pg);await tap(pg,'[data-act="pbGo"]');await seg(pg,'t');let t=await txt();
+        ok(!/電源額外做/.test(t)&&/新增延伸插座/.test(t)&&/改用隔壁機櫃，需新增層板/.test(t)&&/「早上比較好找人，停車要先登記」有 2 處，乙水安檢所、丙港安檢所/.test(t)&&(t.match(/頂樓要申請/g)||[]).length===1,'講稿：重複的只講一次，好幾處寫一樣的放在一起講：'+t.slice(-220));
+        t=await out(pg,'[data-act="pbOut"]',{f:'docx'});ok(!/電源額外做/.test(t)&&/不再重複/.test(t)&&/改用隔壁機櫃，需新增層板/.test(t),'報告：只寫一次，有註明');t=await out(pg,'[data-act="pbOut"]',{nt:'full'});ok(/電源額外做延伸插座/.test(t)&&!/不再重複/.test(t),'選「整段照抄」：一個字都不少');
+        await seg(pg,'n');ok(/備註有 3 句重複/.test(await main(pg))&&/已經寫過了，只講一次：「電源額外做延伸插座」/.test(await main(pg))&&/已經寫過了，只講一次：設備備註的「頂樓要申請」/.test(await main(pg))&&/設備備註的「門口有狗」/.test(await main(pg)),'備註分頁：哪幾句重複寫出來');
+        await tap(pg,'[data-act="psDup"]');await sleep(480);ok(/甲山安檢所：「電源額外做延伸插座」\s*乙?[^]*丙港安檢所：設備備註的「頂樓要申請」/.test(await pg.innerText('.sheet')),'先列出是哪幾句：'+(await pg.innerText('.sheet')).replace(/\s+/g,' '));await tap(pg,'.sheet [data-r=""],.sheet [data-r="0"]');{const b=await W(pg);ok(a['radio:st:m1'].sv.note===b['radio:st:m1'].sv.note&&b['radio:st:m3'].note==='頂樓要申請','取消：什麼都沒改')}
+        await tap(pg,'[data-act="psDup"]');await sleep(480);await tap(pg,'.sheet [data-r="1"]');await sleep(200);{const b=await W(pg);ok(b['radio:st:m1'].sv.note==='改用隔壁機櫃，需新增層板'&&b['radio:st:m3'].note===''&&b['radio:st:m3'].sv.note==='頂樓要申請。'+N2&&b['radio:st:m4'].note===''&&b['radio:st:m4'].sv.note==='門口有狗'&&J(b['radio:st:m2'])===J(a['radio:st:m2']),'一次拿掉三處，別臺沒動到');ok(!/句重複/.test(await main(pg))&&/剛剛：從 3 處的備註拿掉 3 句/.test(await pg.innerText('.dock')),'提醒收掉，底下可以復原')}
+        await tap(pg,'.dock [data-act="tdUndo"]');await sleep(200);{const b=await W(pg);ok(['m1','m3','m4'].every(i=>J({...b['radio:st:'+i],updated:''})===J({...a['radio:st:'+i],updated:''}))&&/備註有 3 句重複/.test(await main(pg)),'復原：三處都回來了')}await ctx.close()},
+      async()=>{/* 匯入的字藏了標籤；320 寬、深色也不會跑版 */const X='<img src=x onerror="window.__xss=1">',{ctx,pg}=await start([N('x1',X,X,x=>{x.addr='台中市石岡區'+X;x.sv.host=X+'機櫃';x.sv.pwr='新增延伸插座';x.sv.note='新增延伸插座。'+X+'機櫃；'+X}),N('x2','乙水安檢所','第八岸巡隊',x=>{x.addr=X;x.sv.note=X;x.note=X}),N('x3','丙港安檢所','第八岸巡隊',geo(23.5,120.1))],{viewport:{width:320,height:640},colorScheme:'dark'});
+        await sort(pg,'ns');ok(await ids(pg)==='x1,x3,x2'&&(await gps(pg,'x1')).includes(X)&&await wide(pg)<=0,'地址藏了標籤：照樣排、只當文字');await tap(pg,'.card[data-id="x1"]');await stTab(pg,'sv');ok((await pg.innerText('#psmemo')).includes('「新增延伸插座」')&&await wide(pg)<=0,'備註下面的提醒');await bk(pg);await tap(pg,'[data-act="pbGo"]');for(const v of ['s','p','n','t']){await seg(pg,v);ok(await wide(pg)<=0&&!(await pg.$('main img')),'320 寬：'+v)}await seg(pg,'n');await tap(pg,'[data-act="psDup"]');await sleep(480);ok(!(await pg.$('.sheet img')),'確認視窗也只當文字');ok(!(await pg.evaluate(()=>window.__xss)),'沒有執行到');await ctx.close()}
+    ].map(f=>f().catch(e=>ok(false,'第 33 段中斷：'+String(e.stack).split('\n').filter((l,i)=>!i||/e2e\.js/.test(l)).join(' ').slice(0,400)))))}
 
   ok(!errs.length,'沒有任何 JS 錯誤或對話框：'+errs.slice(0,3).join(' | '));
   await browser.close();server.close();

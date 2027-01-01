@@ -15,6 +15,18 @@ const STAT=(()=>{
   const mine=s=>String(s??'').split('\n').map(l=>LINE.test(l)?'':BOX.test(l)?l.slice(l.lastIndexOf('〕')+1||l.length):l).join('\n').replace(/\n{3,}/g,'\n\n').trim();
   /* 一臺的備註：[[欄位, 名稱, 內容]…]，沒寫的不列 */
   const W=x=>x.kind==='car'||x.kind==='boat'?'規劃':'會勘',notes=x=>[['sv.note',W(x)+'備註',mine(x.sv.note)],['note','設備備註',mine(x.note)]].filter(q=>q[2]);
+  /* 一句一句看：照換行、句號、分號分開，每一條最前面的號碼（1.、(2)、一、）不算內容。一行＝{head App 自己寫的那一段, I:[{n 號碼, P:[一句（連後面的標點）…]}…]}，全部接起來剛好是原本的字 */
+  const NUM=/^\s*(?:[(（]?[\d０-９]{1,2}(?:[)）]|[、.．](?![\d０-９]))|[(（]?[一二三四五六七八九十]{1,3}(?:[)）]|、(?![一二三四五六七八九十]))|[①-⑳]|(?:[-–—](?![\d０-９])|[•‧・●○◎◆◇■□▪*])+)\s*/;
+  const rows=s=>String(s??'').split('\n').map(raw=>{if(LINE.test(raw))return {head:raw,I:[]};const i=BOX.test(raw)?raw.lastIndexOf('〕')+1||raw.length:0,j=i+raw.slice(i).match(/^[。！？!?；;]*/)[0].length,I=[];
+    for(const z of raw.slice(j).match(/[^。！？!?；;]+[。！？!?；;]*/g)||[]){const n=(z.match(NUM)||[''])[0];if(n||!I.length)I.push({n,P:[]});I[I.length-1].P.push(z.slice(n.length))}return {head:raw.slice(0,j),I}});
+  const plain=t=>t.replace(/[。！？!?；;，,、.\s]+$/,'').trim(),unno=s=>String(s).replace(NUM,''),says=s=>rows(s).flatMap(l=>l.I.flatMap(e=>e.P)).map(plain).filter(Boolean);
+  const CN='一二三四五六七八九十',no=e=>{const t=e.n.normalize('NFKC'),m=t.match(/\d+/),c=t.match(/[一二三四五六七八九十]+/);return m?+m[0]:c&&c[0].length<2?CN.indexOf(c[0])+1:0};
+  const renum=(z,i)=>z.replace(/[\d０-９]+|[①-⑳]|[一二三四五六七八九十]+/,c=>/[①-⑳]/.test(c)?String.fromCharCode(9311+i):CN.includes(c[0])?CN[i-1]:/[０-９]/.test(c)?String(i).replace(/\d/g,d=>String.fromCharCode(+d+65296)):i);
+  /* 拿掉第幾句（hit(那一句, 第幾句) 為真的）。其他的一個字都不動，App 自己寫的那幾行也照留；一整條都拿掉時，後面的 2.、3. 往前補，只剩一條就不用號碼 */
+  function drop(s,hit){let k=0,i=0;const L=rows(s).map(l=>({...l,I:l.I.map(e=>{const P=e.P.filter(t=>{const p=plain(t);return !p||!hit(p,k++)});return {n:e.n,P,cut:P.length<e.P.length}})})),A=L.flatMap(l=>l.I);
+    if(!A.some(e=>e.cut))return String(s??'');const gone=e=>e.cut&&!e.P.some(plain),N=A.filter(no),seq=N.length>1&&N.every((e,j)=>no(e)===j+1),left=N.filter(e=>!gone(e)).length;
+    return L.flatMap(l=>{const K=l.I.filter(e=>!gone(e)),cut=l.I.some(e=>e.cut);if(cut&&!K.length&&!l.head)return [];
+      const t=K.map(e=>{const n=seq&&no(e)?left<2?'':renum(e.n,++i):e.n,p=e.P.join('');return n+(/* 「1.」後面接「7.5 歐姆」會變成 1.7.5 */e.cut&&/[.．]$/.test(n)&&/^[\d０-９]/.test(p)?' ':'')+p}).join('');return [l.head+(cut?t.trim().replace(/[；;，,、]+$/,''):t)]}).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
   /* 給外單位看之前要先想一下的字。回傳寫到哪幾個 */
   const PRIV=[/鑰匙/,/密碼/,/帳號/,/門禁/,/頻率|mhz/i,/電話|手機|09\d{2}-?\d{3}-?\d{3}/],priv=s=>PRIV.map(r=>(String(s).match(r)||[])[0]).filter(Boolean).map(w=>/^09/.test(w)?'電話':/mhz/i.test(w)?'頻率':w);
 
@@ -40,15 +52,15 @@ const STAT=(()=>{
   const kinds=X=>Object.keys(RADIO.KIND).map(kind=>({kind,X:X.filter(x=>x.kind===kind)})).filter(g=>g.X.length).map(g=>({...g,I:items(g.X)}));
   /* 一臺寫了哪些：[[簡稱, 內容]…]。沒寫的不列；標了原因的寫原因 */
   function brief(x){return RADIO.stepsOf(x).map(q=>[q.s,q.f.map((f,i)=>{const v=val(x,f);return v?f.p==='fdr.type'&&norm(val(x,q.f[0])).includes(norm(v))?'':unit(f,v):i?'':RADIO.naText(x,f.p)}).filter(Boolean).join('，')]).filter(q=>q[1])}
-  /* 每個單位幾臺、會勘了幾臺、幾件問題、幾處有備註。S＝ISS.sum 的結果。s＝手機上寫的名稱：都是同一個分署的話，前面那一段不用每一列都寫 */
-  function units(S){const G=RADIO.group(S.X),one=new Set(G.map(g=>g.br)).size===1;return G.map(g=>{const has=new Set(g.list),O=S.open.filter(q=>has.has(q.x));return {label:g.label,s:one&&g.grp||g.label,L:g.list,all:g.list.length,done:g.list.filter(x=>!S.todo.includes(x)).length,bad:new Set(O.map(q=>q.x)).size,n:ISS.many(O),memo:g.list.filter(x=>notes(x).length).length}})}
-  return {norm,flat,mine,notes,priv,unit,cab,cables,wireName,wireNo,words,items,kinds,brief,units}})();
+  /* 每個單位幾臺、會勘了幾臺、幾件問題、幾處有備註。S＝ISS.sum 的結果。s＝手機上寫的名稱：都是同一個分署的話，前面那一段不用每一列都寫。由北到南時，單位照最北邊的那一處排 */
+  function units(S){const G=RADIO.group(S.X);if(S.ns){const at=new Map(S.X.map((x,i)=>[x,i]));for(const g of G)g.list.sort((a,b)=>at.get(a)-at.get(b));G.sort((a,b)=>at.get(a.list[0])-at.get(b.list[0]))}const one=new Set(G.map(g=>g.br)).size===1;return G.map(g=>{const has=new Set(g.list),O=S.open.filter(q=>has.has(q.x));return {label:g.label,s:one&&g.grp||g.label,L:g.list,all:g.list.length,done:g.list.filter(x=>!S.todo.includes(x)).length,bad:new Set(O.map(q=>q.x)).size,n:ISS.many(O),memo:g.list.filter(x=>notes(x).length).length}})}
+  return {norm,flat,mine,notes,says,unno,drop,priv,unit,cab,cables,wireName,wireNo,words,items,kinds,brief,units}})();
 /*@@PURE-END*/
 
 /* ================= 畫面：彙整頁的「統計」「備註」「講稿」 =================
  * 統計的每一列點開都是哪些地點，再點一下到那個地點的那一格；只有一處的直接寫地點，少點一下 */
 /* 「這些數字怎麼算的」。算法改了，這裡和 docs/features.md 要一起改 */
-const PSHOW=['一臺設備算一處。同一個安檢所裝兩臺，是一個地點、兩處。','會勘清單有寫任何一項，或有寫會勘備註，就算已經會勘。','問題有三個來源：會勘清單、備註裡寫到「重拉」「延長線」「損壞」「鏽蝕」這類的會自動抓出來，還有自己按「＋」記的。寫「已更換」「不用換」的不會算。','同一個地點的同一種問題算一件。已解決、不列入的不算在裡面，放在「問題」最下面。','每一項的寫法照你寫的字分。只差空白、標點的算同一種；意思一樣、字不一樣的會分開列。點項目名稱進去，按「統一寫法」就可以改成一樣。','每一項只統計已經會勘的，還沒會勘的列在最下面。','平面圖、照片、設備資料（序號、電瓶日期這些）沒有算進來。'];
+const PSHOW=['一臺設備算一處。同一個安檢所裝兩臺，是一個地點、兩處。','會勘清單有寫任何一項，或有寫會勘備註，就算已經會勘。','問題有三個來源：會勘清單、備註裡寫到「重拉」「延長線」「損壞」「鏽蝕」這類的會自動抓出來，還有自己按「＋」記的。寫「已更換」「不用換」的不會算。','同一個地點的同一種問題算一件。已解決、不列入的不算在裡面，放在「問題」最下面。','備註跟清單、或兩種備註寫的是同一件事，報告和講稿只講一次。整句都找得到才算重複，多寫了別的就照樣放。','每一項的寫法照你寫的字分。只差空白、標點的算同一種；意思一樣、字不一樣的會分開列。點項目名稱進去，按「統一寫法」就可以改成一樣。','每一項只統計已經會勘的，還沒會勘的列在最下面。','平面圖、照片、設備資料（序號、電瓶日期這些）沒有算進來。'];
 const psTo=(x,k)=>`data-act="pbAt" data-s="${x.id}" data-k="${k}"`;
 /* 一列。id＝記住開合用的、t 內容、s 小字、n 右邊的數字、w 橫條多長（0～1，不給就沒有橫條）、C 哪些地點 [[按鈕屬性, 名稱]…]。t、s 傳進來之前要先 esc */
 function psRow({id,t,s='',n,w,C,c=''}){const one=C.length===1,h=`<span>${t}${one?`<small>${esc(C[0][1])}</small>`:''}${s?`<small>${s}</small>`:''}</span><b>${n}</b>${w==null?'':`<i style="width:${Math.max(1.5,Math.round(w*1000)/10)}%"></i>`}`;
@@ -66,15 +78,29 @@ function psStat({S}){const G=STAT.kinds(S.done),U=STAT.units(S),top=S.groups.len
     ${U.length>1?`<h2>各單位</h2>${psUnits(S,U)}`:''}
     ${G.map(g=>`<h2>${G.length>1?RADIO.KIND[g.kind].n+'：':''}每一項怎麼寫（${g.X.length} 處）</h2>${g.I.map(q=>psItem(S,g.kind,q)).join('')}`).join('')||'<p class="empty">還沒有會勘內容可以統計。<br>到各地點的「會勘」填清單，這裡會自動整理。</p>'}
     ${pbMore('todo',`還沒會勘（${S.todo.length}）`,S.todo.map(x=>`<button class="pbr" data-act="pbSv" data-s="${x.id}"><span>${esc(S.nm.get(x.id))}</span><i aria-hidden="true">›</i></button>`).join(''))}`}
+/* 這一臺的備註有哪幾句跟清單重複 */
+/* 重複的是哪幾句。設備備註在另一個分頁，要講，不然按了拿掉看不出動到哪裡 */
+const psSaid=D=>[['sv.note',''],['note','設備備註的']].map(([p,w])=>{const L=D.filter(d=>d.p===p);return L.length?w+L.map(d=>`「${d.s}」`).join(''):''}).filter(Boolean).join('、'),psTwice=(D=[])=>D.length?`<p class="psf">已經寫過了，只講一次：${esc(psSaid(D))}</p>`:'';
 /* 一個地點一張卡，備註整段看得到。從備註看出來的問題寫在下面：沒抓到、抓錯了，使用者才知道要自己記或拿掉 */
-function psNotes(S){const no=S.X.filter(x=>!S.memo.includes(x)),app=x=>x.note.trim()&&STAT.mine(x.note)!==x.note.trim();
+function psNotes(S){const no=S.X.filter(x=>!S.memo.includes(x)),app=x=>x.note.trim()&&STAT.mine(x.note)!==x.note.trim(),n=[...S.dup.values()].reduce((a,D)=>a+D.length,0);
   return `<p class="note">${S.memo.length?'備註會放進報告和講稿。寫到「損壞」「重拉」「漏水」這類的會自動算成問題，沒抓到的按「＋ 記一個問題」。':'還沒有寫備註。'}</p>
-    ${S.memo.map(x=>{const T=[...new Set([...S.open,...S.ok].filter(q=>q.x===x&&ISS.noted(q)).map(q=>q.t))];return `<div class="panel pbp"><button class="pbh pbu" data-act="pbSv" data-s="${x.id}"><b>${esc(S.nm.get(x.id))}</b><span><i aria-hidden="true">›</i></span></button>${pbNote(x)}${T.length?`<p class="psf">算成問題：${esc(T.join('、'))}</p>`:''}${app(x)?'<p class="psf">整理資料時 App 自己記下來的字不列在這裡，也不會放進報告。</p>':''}<div class="pbf">${pbPlus(x)}</div></div>`}).join('')}
+    ${n?`<div class="panel pad stack" style="margin-bottom:10px"><b>備註有 ${n} 句重複</b><p class="note" style="margin:0">清單或另一則備註已經寫過了。報告和講稿只會講一次，不改也沒關係；想讓備註乾淨一點，可以一次拿掉。</p><button class="b" data-act="psDup">從備註拿掉這 ${n} 句</button></div>`:''}
+    ${S.memo.map(x=>{const T=[...new Set([...S.open,...S.ok].filter(q=>q.x===x&&ISS.noted(q)).map(q=>q.t))];return `<div class="panel pbp"><button class="pbh pbu" data-act="pbSv" data-s="${x.id}"><b>${esc(S.nm.get(x.id))}</b><span><i aria-hidden="true">›</i></span></button>${pbNote(x)}${T.length?`<p class="psf">算成問題：${esc(T.join('、'))}</p>`:''}${psTwice(S.dup.get(x.id))}${app(x)?'<p class="psf">整理資料時 App 自己記下來的字不列在這裡，也不會放進報告。</p>':''}<div class="pbf">${pbPlus(x)}</div></div>`}).join('')}
     ${pbMore('memo',`沒有寫備註的（${no.length}）`,no.map(x=>`<button class="pbr" ${psTo(x,'sv.note')}><span>${esc(S.nm.get(x.id))}</span><i aria-hidden="true">›</i></button>`).join(''))}`}
 /* 一分鐘唸 200 個字：唸給長官聽、看著稿子講的速度，標點不算 */
 function psTalk(S){const P=ISS.talk(S,{brief:PB.brief}),n=P.reduce((a,p)=>a+(p.b+p.s).replace(/[\s，。、；：「」（）]/g,'').length,0),pv=PB.brief?'':pbPriv(S,'all');
   return `<select data-pbs="brief" aria-label="講多少" style="margin-bottom:10px">${kOpt([['','完整：問題、每一項的作法、備註'],['1','只講重點：問題、要上級協助的']],PB.brief)}</select>
     <p class="note">共 ${n} 個字，照一分鐘 200 個字唸，大約 ${Math.max(1,Math.round(n/200))} 分鐘。</p>${pv?`<p class="warn">⚠ ${esc(pv)}</p>`:''}
     <div class="panel pad pbt">${P.map(p=>`<p><b>${esc(p.b)}</b>${esc(p.s)}</p>`).join('')}</div><p class="note">照現在的內容自動寫的。想改字，先按「複製講稿」，貼到備忘錄再改。</p>`}
+/* 會勘頁，備註那一格的下面：哪幾句清單或另一則備註已經寫過了。剛拿掉的可以在這裡復原 */
+function psMemo(x){const D=ISS.dups(x,pbList(x)),c=tdLast(),un=c&&c.st.length===1&&c.st[0][1]&&c.st[0][1].id===x.id;
+  return D.length?`<p class="note">已經寫過了，報告和講稿只講一次：${esc(psSaid(D))}</p><button class="chip" data-act="psCut" data-s="${x.id}">從備註拿掉</button>`:un?`<p class="note">剛剛：${esc(c.msg)}</p>${tdUn()}`:''}
+const PSNO='存不進去，備註都還在：請關閉 App 重開後再試';
 /* 項目名稱：一次看每一處的寫法和照片，也在那裡改 */
-Object.assign(ACT,{psLook(b){LK.kind=b.dataset.kind;LK.k=b.dataset.k;go('look')}});
+Object.assign(ACT,{psLook(b){LK.kind=b.dataset.kind;LK.k=b.dataset.k;go('look')},
+  /* 從備註拿掉重複的。一臺的：字就在按鈕上面，按了直接拿掉，同一個地方可以復原 */
+  async psCut(b){const x=radio.st.find(q=>q.id===b.dataset.s),D=x?ISS.dups(x,pbList(x)):[];if(!D.length)return soRender();if(await tdDo({st:[[x,ISS.undup(x,D,rNow())]]},`從備註拿掉 ${D.length} 句`))soRender();else toast(PSNO)},
+  /* 全部的：先列出是哪幾句，拿掉以後也可以復原 */
+  async psDup(){const {S}=pbScope(),L=S.X.filter(x=>S.dup.has(x.id)),n=L.reduce((a,x)=>a+S.dup.get(x.id).length,0);if(!n)return;
+    if(!await choose(`從備註拿掉這 ${n} 句？`,`${L.slice(0,8).map(x=>`${S.nm.get(x.id)}：${psSaid(S.dup.get(x.id))}`).join('\n')}${L.length>8?`\n…一共 ${L.length} 處`:''}\n清單上寫的、其他句都不會動。`,[['1','拿掉','primary']]))return;
+    if(!await tdDo({st:L.map(x=>[x,ISS.undup(x,S.dup.get(x.id),rNow())])},`從 ${L.length} 處的備註拿掉 ${n} 句`))return toast(PSNO);soRender();toast(`已拿掉 ${n} 句。要放回來按「復原」`)}});

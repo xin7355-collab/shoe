@@ -149,7 +149,7 @@ const BOAT=(()=>{
   const M=MOB.make({k:'boat',nm:{it:'船',type:'船型',idk:'no',id:'船名或編號',on:'船上',pl:'船圖'},T,DEV,HOW,MUST,io:['艙內','艙外'],out:new Set(['roof','mast','arch','rail','open']),list,seq,route,rules,steps,bom,rep,far:20000,over:()=>300,
     pick:[{f:'volt',n:'船上電壓',v:()=>''},{f:'pwr',n:'電怎麼接',v:x=>(M.plan(x).P.bat.how==='batt'?PWR[1]:PWR[0])},{f:'feed',n:'饋線進艙',v:()=>FEED[0]},{f:'gnd',n:'接地系統',v:x=>metal(x)?'':GND[0]}],
     lead,tail:(x,f)=>f==='bat'?[volTip(x),gndTip(x)].filter(Boolean):[],
-    /* was＝從固定臺移過來的（post：船名本來寫在安檢所那一格）。畫面上不顯示，移回去時才知道怎麼放 */kind:{n:'船臺',pre:'APX6500-B',F:{no:['s',30],port:['s',30],hull:['s',20],L:['n',2000,150000],W:['n',800,25000],was:['s',10]},words:x=>[x.boat.no,x.boat.port,x.boat.type?T[x.boat.type].n:''],
+    /* was＝從固定臺移過來的（post：船名本來寫在安檢所那一格）。畫面上不顯示，移回去時才知道怎麼放 */kind:{n:'船臺',pre:'APX6500-B',F:{no:['s',30],port:['s',30],hull:['s',20],L:['n',2000,150000],W:['n',800,25000],was:['s',10]},
       /* 複製到下一艘：同型船的裝法通常一樣，位置、電壓都留著；船名是那一艘自己的 */
       renew(x){x.boat.no=x.boat.was=''}}});
   return Object.assign(M,{shape,profile,cut,HULL,VOLT,PWR,FEED,GND,BEAM,FAR,hullOf,metal,volts,conv,volTip,gndTip,inBeam});

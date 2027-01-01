@@ -52,13 +52,15 @@
 .pbu{appearance:none;border:0;background:none;text-align:left}.pbh.pbu{width:100%;min-height:50px}.pbu i{font-style:normal}.tdy .pbu{flex:1;min-width:0;min-height:44px;padding:4px 0;font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 /* 首頁上看起來像搜尋框的按鈕 */
 .fdb{appearance:none;display:block;width:100%;min-height:50px;margin:14px 0 0;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--muted);text-align:left;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 由北到南：座標、地址要整行看得到，不可以切掉 */
+.card small.gps{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 /* 找關鍵字：上面哪個單位，下面寫在哪一格 */
-.fdc .pbh small{display:block;margin-top:2px;color:var(--muted);font-size:14px;font-weight:500}.fdc .pbh>span{align-self:center}.fdc summary{padding:12px 14px;border-top:1px solid var(--line);font-weight:600;cursor:pointer}.fdc .pbr{overflow-wrap:anywhere}#fdl .chip{padding:10px 14px;border-style:solid;border-color:var(--line)}
+.fdc .pbh small,.pbp>.pbh small{display:block;margin-top:2px;color:var(--muted);font-size:14px;font-weight:500}.fdc .pbh>span{align-self:center}.fdc summary{padding:12px 14px;border-top:1px solid var(--line);font-weight:600;cursor:pointer}.fdc .pbr{overflow-wrap:anywhere}#fdl .chip{padding:10px 14px;border-style:solid;border-color:var(--line)}
 .pbn{margin:0;padding:0 14px 12px}.pbf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .pbq{display:grid;gap:4px}.pbq small{color:var(--muted);font-size:14px}.pbq b{font-size:20px;line-height:1.35}
 .pbt p{margin:0 0 18px;font-size:19px;line-height:1.75}.pbt p:last-child{margin:0}
 /* 備註整段照原來的分行；一個地點的會勘內容一項一行 */
-.psn{white-space:pre-line;overflow-wrap:anywhere}.pbr .psn{color:var(--ink);font-size:16px;line-height:1.5}
+.psmemo{display:grid;gap:8px;justify-items:start}.psmemo[hidden]{display:none}.psmemo .note{margin:0}.psn{white-space:pre-line;overflow-wrap:anywhere}.pbr .psn{color:var(--ink);font-size:16px;line-height:1.5}
 .psc{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;padding:10px 14px;border-top:1px solid var(--line);font-size:15px;line-height:1.45;overflow-wrap:anywhere}.psc p{display:contents}.psc b{color:var(--muted);font-weight:600}
 /* 統計：一列一種寫法，下面的橫條是佔幾處；點開是哪些地點 */
 .psl{margin-bottom:10px}.psh{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size:15px;line-height:1.5}

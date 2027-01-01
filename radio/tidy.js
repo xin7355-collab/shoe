@@ -156,7 +156,7 @@ async function tdDo(c,msg){c={...tdNo(),...c};if(!await tdSave(c))return false;c
 /* 之後又改過的不可以復原：會把後來打的字、後來加的照片蓋掉 */
 const tdSame=c=>c.st.every(([a,b],i)=>b?radio.st.includes(b)&&b.updated===c.at[i]:!radio.st.some(x=>x.id===a.id))&&c.pj.every(([a,b])=>b?projects.includes(b):!projects.some(p=>p.id===a.id))&&c.is.every(([,b])=>!b||pbGet(b.sid,b.id)===b)&&Object.entries(c.cfg).every(([k,q])=>radio.cfg[k]===q[1]);
 async function tdUndo(){const c=TD.un.pop();if(!c)return;if(!tdSame(c)){soRender();return toast('這之後又改過了，沒辦法復原')}if(!await tdSave(tdFlip(c))){TD.un.push(c);return}
-  for(const [a] of c.st)if(a)delete stTab[a.id];if(TD.ids&&!TD.ids.every(id=>radio.st.some(x=>x.id===id)))TD.ids=null;view.ks=null;soRender();toast('已復原：'+c.msg)}
+  /* 換過種類的，分頁不一樣才要重來；其他的留在原來那一頁 */for(const [a,b] of c.st)if(a&&(!b||a.kind!==b.kind))delete stTab[a.id];if(TD.ids&&!TD.ids.every(id=>radio.st.some(x=>x.id===id)))TD.ids=null;view.ks=null;soRender();toast('已復原：'+c.msg)}
 /* 「復原」只放在當初改的那一頁：在別頁按，看不出來會變回什麼 */
 const tdIn=()=>view.name==='tidy'?TD.tab:view.name,tdLast=()=>{const c=TD.un[TD.un.length-1];return c&&c.in===tdIn()?c:null},tdUn=()=>tdLast()?'<button class="chip" data-act="tdUndo">↶ 復原</button>':'';
 

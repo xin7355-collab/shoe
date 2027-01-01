@@ -261,7 +261,6 @@ const SITE=(()=>{
       s.md={};for(const k of Object.keys(md).slice(0,99))if(mdOk(k)){const v=str(md[k],40);if(v)s.md[k]=v}
       s.an=(Array.isArray(q.an)?q.an:[]).slice(0,30).filter(a=>a&&typeof a==='object').map(a=>{const c=own(AN,a.k)||AN.own,d=num(a.dir,-3600,3600);
         return {id:key(a.id,'a'),k:c.k,n:str(a.n,30,c.n),h:r1(num(a.h,0,300)??0),dir:d==null||!c.dir?null:(Math.round(d)%360+360)%360,len:r1(num(a.len,.1,30)??c.len),far:str(a.far,40,''),fid:typeof a.fid==='string'&&ID.test(a.fid)?a.fid:''}})},
-    words:x=>[x.site.name],
     /* 複製到另一個地點：設計留著；站名、方向、對方站臺是那個地點自己的 */
     renew(x){x.site.name='';for(const a of x.site.an){a.dir=null;a.far=a.fid=''}}});
   return {U,RW,IN,UMIN,UMAX,MODEL,CH,CAT,LIB,BY,TW,ANT,AN,BK,STEPS,RUN,SEP,TXW,IDLE,FRONT,REAR,nameOf,find,starter,step,other,add,resize,tall,total,care,sorted,uText,sizeOf,load,power,tower,span,antennas,order,retower,turn,put,dirText,aim,line,warns,bom,clear,gapText,tight,dims,hits,fit,room,brief,bare,mdKey,mdMove,list,listText,inherit,fillSame,missing,report,m1};

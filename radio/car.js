@@ -134,7 +134,7 @@ const CAR=(()=>{
   const M=MOB.make({k:'car',nm:{it:'車',type:'車種',idk:'plate',id:'車牌',on:'車上',pl:'平面圖'},T,DEV,HOW,MUST,hot:['hot'],io:['車內','車外'],out:new Set(['roof','lid','bonnet','bed','mir']),list,seq,route,steps,bom,rep,
     pick:[{f:'pwr',n:'電從哪裡拉',v:()=>PWR[0]}],
     lead:(x,f)=>f==='host'&&T[x.car.type].eng?[ENG]:[],tail:(x,f)=>f==='bat'?[PTIP]:[],
-    kind:{n:'車裝臺',pre:'APX6500-V',F:{plate:['s',20],make:['s',40],L:['n',2000,15000],W:['n',1000,3500]},words:x=>[x.car.plate,x.car.make,x.car.type?T[x.car.type].n:''],
+    kind:{n:'車裝臺',pre:'APX6500-V',F:{plate:['s',20],make:['s',40],L:['n',2000,15000],W:['n',1000,3500]},
       /* 複製到下一臺：同款車的裝法通常一樣，位置留著；車牌是那一臺車自己的 */
       renew(x){x.car.plate=''}}});
   return Object.assign(M,{shape,PWR,ENG});
