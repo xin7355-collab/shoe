@@ -83,9 +83,9 @@ const TIDY=(()=>{
   const planOf=p=>p&&p.items.find(i=>i.type==='floor')||null;
   function joinPj(P,id,plan,uid){let q=null,top=null;P.forEach((p,j)=>{if(!p)return;const own=p.items.map(i=>q&&q.items.some(k=>k.id===i.id)?{...i,id:uid()}:i),f=own.find(i=>i.type==='floor');if(j===plan&&f)top=f.id;q=q?RIN.join(q,{...p,items:own}):{...p,radio:id}});
     if(q&&top)q.items=[...q.items.filter(i=>i.id===top),...q.items.filter(i=>i.id!==top)];return q}
-  /* 問題紀錄合成一份。R＝每一臺的紀錄，第一個是留下的那一臺。同一個問題兩邊都改過：選項照比較晚改的，寫過的現場狀況、挑過的照片兩邊都留 */
+  /* 問題紀錄合成一份。R＝每一臺的紀錄，第一個是留下的那一臺。同一個問題兩邊都改過：選項照比較晚改的，寫過的現場狀況、負責的人、挑過的照片兩邊都留 */
   function joinRec(R,sid){const m=new Map();for(const r of R.flat()){const a=m.get(r.id);if(!a){m.set(r.id,{...r,sid});continue}
-      const [n,o]=(r.updated||'')>(a.updated||'')?[r,a]:[a,r],mine=(q,f)=>q.own.includes(f)&&q[f].trim(),A=mine(a,'d'),B=mine(r,'d'),q={...n,sid,man:a.man||r.man?1:0,off:a.off&&r.off?1:0,own:['d','do'].filter(f=>a.own.includes(f)||r.own.includes(f)),lv:n.lv||o.lv,ask:n.ask||o.ask,cost:n.cost??o.cost,ph:a.ph&&r.ph?[...new Set([...a.ph,...r.ph])]:a.ph||r.ph,created:[a.created,r.created].filter(Boolean).sort()[0]||''};
+      const [n,o]=(r.updated||'')>(a.updated||'')?[r,a]:[a,r],mine=(q,f)=>q.own.includes(f)&&q[f].trim(),A=mine(a,'d'),B=mine(r,'d'),q={...n,sid,man:a.man||r.man?1:0,off:a.off&&r.off?1:0,own:['d','do'].filter(f=>a.own.includes(f)||r.own.includes(f)),lv:n.lv||o.lv,ask:n.ask||o.ask,cost:n.cost??o.cost,v:Math.max(n.v,o.v),who:[...new Set([n.who,o.who].flatMap(s=>s.split('、')).filter(Boolean))].join('、'),due:n.due||o.due,ph:a.ph&&r.ph?[...new Set([...a.ph,...r.ph])]:a.ph||r.ph,created:[a.created,r.created].filter(Boolean).sort()[0]||''};
       q.d=A&&B&&!A.includes(B)?B.includes(A)?B:`${A}；${B}`:A||B||n.d;q.do=mine(n,'do')||mine(o,'do')||n.do;m.set(r.id,q)}
     return [...m.values()].map(r=>ISS.clean(r,sid,r.id)).filter(Boolean)}
 
@@ -158,7 +158,7 @@ const tdSame=c=>c.st.every(([a,b],i)=>b?radio.st.includes(b)&&b.updated===c.at[i
 async function tdUndo(){const c=TD.un.pop();if(!c)return;if(!tdSame(c)){soRender();return toast('這之後又改過了，沒辦法復原')}if(!await tdSave(tdFlip(c))){TD.un.push(c);return}
   /* 換過種類的，分頁不一樣才要重來；其他的留在原來那一頁 */for(const [a,b] of c.st)if(a&&(!b||a.kind!==b.kind))delete stTab[a.id];if(TD.ids&&!TD.ids.every(id=>radio.st.some(x=>x.id===id)))TD.ids=null;view.ks=null;soRender();toast('已復原：'+c.msg)}
 /* 「復原」只放在當初改的那一頁：在別頁按，看不出來會變回什麼 */
-const tdIn=()=>view.name==='tidy'?TD.tab:view.name,tdLast=()=>{const c=TD.un[TD.un.length-1];return c&&c.in===tdIn()?c:null},tdUn=()=>tdLast()?'<button class="chip" data-act="tdUndo">↶ 復原</button>':'';
+const tdIn=()=>view.name==='tidy'?TD.tab:view.name==='pb'?'pb'+PB.seg:view.name,tdLast=()=>{const c=TD.un[TD.un.length-1];return c&&c.in===tdIn()?c:null},tdUn=()=>tdLast()?'<button class="chip" data-act="tdUndo">↶ 復原</button>':'';
 
 /* ---------- 勾起來改成同一個（用詞、問題名稱共用） ----------
  * 頁面給 PG[…].ks＝{rows(哪一張卡)→[{k, t 名稱, s 小字, n 幾處, fix}], opts(哪一張卡)→[選單上的], best(哪一張卡)＝還沒有人用、但最像的那個選項, btn 按鈕的字, pre 選單前面的字, ok(勾了哪些, 改成什麼) 可以按了沒, run(勾了哪些, 改成什麼)}。
@@ -347,7 +347,7 @@ PG.pbf={n:'修改問題',dock:()=>tdLast()?tdMsg():'',show(){const {pg}=radio.cf
   const sel=(f,O,lab)=>{const v=ISS.same(L,f);return `<label class="fld"><span>${lab}</span><select data-pbg2="${f}">${kOpt([...(v===null?[['__','各地點不一樣']]:[]),...O],v===null?'__':v)}</select></label>`};
   app.innerHTML=bar(`${backBtn()}<div class="title">修改問題</div>`)
   +`<main>${name?`<p class="note">只有：${esc(name)}。要改全部地點，先回上一頁選「全部」。</p>`:''}
-    <div class="panel form"><label class="fld full"><span>問題的名稱</span><input data-pbn value="${esc(L[0].t)}" maxlength="${ISS.LEN.t}" autocomplete="off"></label>${sel('lv',ISS.LV,'急迫程度')}${sel('ask',ISS.ASK,'要上級協助什麼')}</div>
+    <div class="panel form"><label class="fld full"><span>問題的名稱</span><input data-pbn value="${esc(L[0].t)}" maxlength="${ISS.LEN.t}" autocomplete="off"></label>${sel('lv',ISS.LV,'急迫程度')}${sel('ask',ISS.ASK,'要上級協助什麼')}${pbPlanSel('who',ISS.same(L,'who'),'data-pbg2')}${pbPlanSel('due',ISS.same(L,'due'),'data-pbg2')}</div>
     <h2>建議作法${W.length>1?`（${W.length} 種寫法）`:''}</h2><div class="panel">${(W.length?W:[{s:'',k:L.map(pbfK),at:[]}]).map((w,i)=>`<div class="tdy">${W.length>1?`<div class="pbh"><small>${esc(w.at.join('、'))}</small>${w.s?`<button class="chip" data-act="pbWay" data-i="${i}">全部用這個</button>`:''}</div>`:''}<textarea data-pbw="${i}" rows="${pbRows(w.s)}" maxlength="${ISS.LEN.do}" aria-label="建議作法" placeholder="例：更換接地箱">${esc(w.s)}</textarea></div>`).join('')}</div>
     <h2>各地點的現場狀況（${ISS.many(L)}）</h2><div class="panel">${L.map(q=>`<div class="tdy" data-k="${esc(pbfK(q))}"><div class="pbh"><button class="pbu" ${pbTo(q)}>${esc(q.at)} ›</button>${q.sub?`<small>原本：${esc(q.sub)}</small>`:''}<button class="chip" data-act="pbEdit" ${pbIds(q)}>照片、其他 ›</button></div><textarea data-pbd rows="${pbRows(q.d)}" maxlength="${ISS.LEN.d}" aria-label="${esc(q.at)}的現場狀況" placeholder="例：箱蓋鏽穿，打不開">${esc(q.d)}</textarea><select data-pbt aria-label="${esc(q.at)}的處理進度">${kOpt(ISS.ST,q.st)}</select></div>`).join('')}</div>
     ${U.length?`<h2>合併在這裡的</h2><div class="panel">${U.map(([k,t])=>`<div class="pbh tdw"><b>${esc(raw.get(k)||t)}</b><button class="chip" data-act="pbSplit" data-k="${esc(k)}">拆開</button></div>`).join('')}</div>`:''}
@@ -389,6 +389,7 @@ FLD.push((e,t)=>{const d=t.dataset,fin=e.type==='change',v=t.value;
   if(d.tdj!==undefined){if(fin){if(d.tdj==='*plan')TD.join.plan=+v;else TD.join.pick[d.tdj]=+v}return true}
   if(d.ks!==undefined){if(!fin)return true;const S=ksOf(d.ks),old=S.to;if(v!=='new'){S.to=v;ksSet(d.ks)}else kAsk(ksP().pre==='叫做：'?'問題的名稱':'改成什麼？',S.own||(ksTo(d.ks)||{}).t||'',{max:60}).then(s=>{if(s){S.own=s;S.to='own'}else S.to=old;ksSet(d.ks)});return true}
   if(d.pbn!==undefined){if(fin&&pbOk())pbfName(t);return true}
+  if(d.pbg2==='who'||d.pbg2==='due'){if(fin&&v!=='__')pbPlanAll(pbfL().L,d.pbg2,v).then(()=>soRender());return true}
   if(d.pbg2!==undefined){if(fin&&v!=='__'){pbfSet(pbfL().L.map(pbfK),{[d.pbg2]:v});const o=t.querySelector('option[value="__"]');if(o)o.remove()}return true}
   if(d.pbw!==undefined){pbfSet(view.w[+d.pbw]?view.w[+d.pbw].k:pbfL().L.map(pbfK),{do:v});return true}
   if(d.pbd!==undefined){pbfSet([t.closest('[data-k]').dataset.k],{d:v});return true}

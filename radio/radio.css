@@ -56,6 +56,7 @@
 .card small.gps{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 /* 找關鍵字：上面哪個單位，下面寫在哪一格 */
 .fdc .pbh small,.pbp>.pbh small{display:block;margin-top:2px;color:var(--muted);font-size:14px;font-weight:500}.fdc .pbh>span{align-self:center}.fdc summary{padding:12px 14px;border-top:1px solid var(--line);font-weight:600;cursor:pointer}.fdc .pbr{overflow-wrap:anywhere}#fdl .chip{padding:10px 14px;border-style:solid;border-color:var(--line)}
+.pblate{display:block;color:var(--danger);font-size:13px;line-height:1.3}
 .pbn{margin:0;padding:0 14px 12px}.pbf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .pbq{display:grid;gap:4px}.pbq small{color:var(--muted);font-size:14px}.pbq b{font-size:20px;line-height:1.35}
 .pbt p{margin:0 0 18px;font-size:19px;line-height:1.75}.pbt p:last-child{margin:0}
@@ -69,9 +70,9 @@ button.psr,.psr>summary{appearance:none;display:grid;grid-template-columns:minma
 button.psr{border-color:var(--line)}.psl>button.psr:first-child{border-color:transparent}.psr>summary::-webkit-details-marker{display:none}
 .psr small{display:block;color:var(--muted);font-size:14px;font-weight:500}.psr b{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .psr b::after{content:" ▾"}.psr[open]>summary b::after{content:" ▴"}button.psr b::after{content:" ›"}
-.psr i{grid-column:1/-1;height:5px;border-radius:0 3px 3px 0;background:var(--dim)}
+.psr>summary>i,button.psr>i{grid-column:1/-1;height:5px;border-radius:0 3px 3px 0;background:var(--dim)}
 .psr .chips{margin:0;padding:2px 14px 12px}.psr .chip{padding:8px 12px;border-style:solid;border-color:var(--line)}
-.psr.no span,.psm>summary span{color:var(--muted)}.psf{margin:0;padding:10px 14px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;line-height:1.45}.psf+.psr,.psf+button.psr{border-top-color:transparent}
+.psr.no>span,.psr.no>summary>span,.psm>summary span{color:var(--muted)}.psf{margin:0;padding:10px 14px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;line-height:1.45}.psf+.psr,.psf+button.psr{border-top-color:transparent}
 /* 各單位：四欄對齊 */
 .psu p,.psu .psr>summary{display:grid;grid-template-columns:minmax(0,1fr) 58px 46px 58px;gap:6px;margin:0;padding:9px 14px;align-items:center}.psu p b,.psu summary b{text-align:right;color:inherit;font-weight:inherit;font-variant-numeric:tabular-nums}
 .psu p{color:var(--muted);font-size:14px;font-weight:600}.psu p:last-child{border-top:1px solid var(--line);color:var(--ink);font-size:inherit}.psu .psr>summary b:not(:last-child)::after{content:none}.psu p b:last-child{padding-right:1em}

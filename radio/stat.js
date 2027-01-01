@@ -60,7 +60,7 @@ const STAT=(()=>{
 /* ================= 畫面：彙整頁的「統計」「備註」「講稿」 =================
  * 統計的每一列點開都是哪些地點，再點一下到那個地點的那一格；只有一處的直接寫地點，少點一下 */
 /* 「這些數字怎麼算的」。算法改了，這裡和 docs/features.md 要一起改 */
-const PSHOW=['一臺設備算一處。同一個安檢所裝兩臺，是一個地點、兩處。','會勘清單有寫任何一項，或有寫會勘備註，就算已經會勘。','問題有三個來源：會勘清單、備註裡寫到「重拉」「延長線」「損壞」「鏽蝕」這類的會自動抓出來，還有自己按「＋」記的。寫「已更換」「不用換」的不會算。','同一個地點的同一種問題算一件。已解決、不列入的不算在裡面，放在「問題」最下面。','備註跟清單、或兩種備註寫的是同一件事，報告和講稿只講一次。整句都找得到才算重複，多寫了別的就照樣放。','每一項的寫法照你寫的字分。只差空白、標點的算同一種；意思一樣、字不一樣的會分開列。點項目名稱進去，按「統一寫法」就可以改成一樣。','每一項只統計已經會勘的，還沒會勘的列在最下面。','平面圖、照片、設備資料（序號、電瓶日期這些）沒有算進來。'];
+const PSHOW=['一臺設備算一處。同一個安檢所裝兩臺，是一個地點、兩處。','會勘清單有寫任何一項，或有寫會勘備註，就算已經會勘。','問題有三個來源：會勘清單、備註裡寫到「重拉」「延長線」「損壞」「鏽蝕」這類的會自動抓出來，還有自己按「＋」記的。寫「已更換」「不用換」的不會算。','同一個地點的同一種問題算一件。已解決、不列入的不算在裡面，放在「問題」最下面。','逾期＝過了預計完成的日期，還沒標成「已解決」。同一件事合在一起的，照先到的那一天算。','備註跟清單、或兩種備註寫的是同一件事，報告和講稿只講一次。整句都找得到才算重複，多寫了別的就照樣放。','每一項的寫法照你寫的字分。只差空白、標點的算同一種；意思一樣、字不一樣的會分開列。點項目名稱進去，按「統一寫法」就可以改成一樣。','每一項只統計已經會勘的，還沒會勘的列在最下面。','平面圖、照片、設備資料（序號、電瓶日期這些）沒有算進來。'];
 const psTo=(x,k)=>`data-act="pbAt" data-s="${x.id}" data-k="${k}"`;
 /* 一列。id＝記住開合用的、t 內容、s 小字、n 右邊的數字、w 橫條多長（0～1，不給就沒有橫條）、C 哪些地點 [[按鈕屬性, 名稱]…]。t、s 傳進來之前要先 esc */
 function psRow({id,t,s='',n,w,C,c=''}){const one=C.length===1,h=`<span>${t}${one?`<small>${esc(C[0][1])}</small>`:''}${s?`<small>${s}</small>`:''}</span><b>${n}</b>${w==null?'':`<i style="width:${Math.max(1.5,Math.round(w*1000)/10)}%"></i>`}`;
@@ -72,10 +72,13 @@ function psItem(S,kind,q){const box=q.F.map(({f,W,no})=>{const id=`ps${kind}.${f
 /* 每個單位一列，欄位對齊；點開是那個單位的地點，寫著各有幾件 */
 function psUnits(S,U){const has=x=>{const n=ISS.many(S.open.filter(q=>q.x===x));return S.todo.includes(x)?'（還沒會勘）':n?`（${n} 件）`:''},row=(a,b,c,d)=>`<span>${a}</span><b>${b}</b><b>${c}</b><b>${d}</b>`;
   return `<div class="panel psl psu"><p>${row('單位','已會勘','問題','備註')}</p>${U.map(u=>{const id='psu.'+u.label;return `<details class="psr" data-sec="${esc(id)}"${isOpen(id,false)?' open':''}><summary>${row(esc(u.s),`${u.done}／${u.all}`,u.n||'—',u.memo||'—')}</summary><div class="chips">${u.L.map(x=>`<button class="chip" data-act="pbSv" data-s="${x.id}">${esc(S.nm.get(x.id)+has(x))} ›</button>`).join('')}</div></details>`}).join('')}<p>${row('合計',`${S.done.length}／${S.X.length}`,S.n||'—',S.memo.length||'—')}</p></div>`}
+/* 誰負責什麼：逾期的放最上面；再來一個人（單位）一列，加上還沒決定的，就是全部的件數。點開是哪幾件，先到期的在前，右邊的 ✏️ 改進度 */
+function psPlan(S){const P=ISS.plan(S,today());if(!P)return '';const top=P.J.length,row=(id,t,L,c='',x='')=>{const d=L.map(j=>j.due).filter(Boolean).sort()[0];return `<details class="psr ${c}" data-sec="psw.${esc(id)}"${isOpen('psw.'+id,false)?' open':''}><summary><span>${t}${d?`<small>最早 ${esc(ISS.day(d,today()))}到期</small>`:''}</span><b>${L.length} 件</b><i style="width:${Math.max(1.5,Math.round(L.length/top*1000)/10)}%"></i></summary>${L.map(j=>pbAtRow(j.q,`${j.at}　${j.t}`)).join('')}${x}</details>`};
+  return `<h2>誰負責、哪天完成</h2><div class="panel psl">${P.late.length?row('!','<span class="st hi">逾期</span>過了預計完成的日期',P.late):''}${P.who.map(({w,L})=>row('='+w,esc(w),L,'',/* 兩筆合成一件、各有人負責的那一列，沒有這個名稱可以改 */L.some(j=>j.L.some(q=>q.who===w))?`<div class="pbf"><button class="chip" data-act="pbWhoRe" data-w="${esc(w)}">✏️ 改名稱</button></div>`:'')).join('')}${P.none.length?row('?','還沒決定誰負責',P.none,'no'):''}</div>`}
 function psStat({S}){const G=STAT.kinds(S.done),U=STAT.units(S),top=S.groups.length?Math.max(...S.groups.map(g=>g.n)):0;
   return `<details class="panel" data-sec="pshow"${isOpen('pshow',false)?' open':''}><summary>這些數字怎麼算的</summary><ul class="psh">${PSHOW.map(t=>`<li>${t}</li>`).join('')}</ul></details>
     ${S.groups.length?`<h2>問題（${S.groups.length} 種、${S.n} 件）</h2><div class="panel psl">${S.groups.map(g=>psRow({id:'psq.'+g.key,t:`${g.hi?'<span class="st hi">急</span>':''}${esc(g.t)}`,n:`${g.n} 件`,w:g.n/top,C:g.L.map(q=>[pbTo(q),q.at])})).join('')}</div>`:''}
-    ${U.length>1?`<h2>各單位</h2>${psUnits(S,U)}`:''}
+    ${psPlan(S)}${U.length>1?`<h2>各單位</h2>${psUnits(S,U)}`:''}
     ${G.map(g=>`<h2>${G.length>1?RADIO.KIND[g.kind].n+'：':''}每一項怎麼寫（${g.X.length} 處）</h2>${g.I.map(q=>psItem(S,g.kind,q)).join('')}`).join('')||'<p class="empty">還沒有會勘內容可以統計。<br>到各地點的「會勘」填清單，這裡會自動整理。</p>'}
     ${pbMore('todo',`還沒會勘（${S.todo.length}）`,S.todo.map(x=>`<button class="pbr" data-act="pbSv" data-s="${x.id}"><span>${esc(S.nm.get(x.id))}</span><i aria-hidden="true">›</i></button>`).join(''))}`}
 /* 這一臺的備註有哪幾句跟清單重複 */
@@ -88,7 +91,7 @@ function psNotes(S){const no=S.X.filter(x=>!S.memo.includes(x)),app=x=>x.note.tr
     ${S.memo.map(x=>{const T=[...new Set([...S.open,...S.ok].filter(q=>q.x===x&&ISS.noted(q)).map(q=>q.t))];return `<div class="panel pbp"><button class="pbh pbu" data-act="pbSv" data-s="${x.id}"><b>${esc(S.nm.get(x.id))}</b><span><i aria-hidden="true">›</i></span></button>${pbNote(x)}${T.length?`<p class="psf">算成問題：${esc(T.join('、'))}</p>`:''}${psTwice(S.dup.get(x.id))}${app(x)?'<p class="psf">整理資料時 App 自己記下來的字不列在這裡，也不會放進報告。</p>':''}<div class="pbf">${pbPlus(x)}</div></div>`}).join('')}
     ${pbMore('memo',`沒有寫備註的（${no.length}）`,no.map(x=>`<button class="pbr" ${psTo(x,'sv.note')}><span>${esc(S.nm.get(x.id))}</span><i aria-hidden="true">›</i></button>`).join(''))}`}
 /* 一分鐘唸 200 個字：唸給長官聽、看著稿子講的速度，標點不算 */
-function psTalk(S){const P=ISS.talk(S,{brief:PB.brief}),n=P.reduce((a,p)=>a+(p.b+p.s).replace(/[\s，。、；：「」（）]/g,'').length,0),pv=PB.brief?'':pbPriv(S,'all');
+function psTalk(S){const P=ISS.talk(S,{brief:PB.brief,date:today()}),n=P.reduce((a,p)=>a+(p.b+p.s).replace(/[\s，。、；：「」（）]/g,'').length,0),pv=PB.brief?'':pbPriv(S,'all');
   return `<select data-pbs="brief" aria-label="講多少" style="margin-bottom:10px">${kOpt([['','完整：問題、每一項的作法、備註'],['1','只講重點：問題、要上級協助的']],PB.brief)}</select>
     <p class="note">共 ${n} 個字，照一分鐘 200 個字唸，大約 ${Math.max(1,Math.round(n/200))} 分鐘。</p>${pv?`<p class="warn">⚠ ${esc(pv)}</p>`:''}
     <div class="panel pad pbt">${P.map(p=>`<p><b>${esc(p.b)}</b>${esc(p.s)}</p>`).join('')}</div><p class="note">照現在的內容自動寫的。想改字，先按「複製講稿」，貼到備忘錄再改。</p>`}
@@ -97,7 +100,12 @@ function psMemo(x){const D=ISS.dups(x,pbList(x)),c=tdLast(),un=c&&c.st.length===
   return D.length?`<p class="note">已經寫過了，報告和講稿只講一次：${esc(psSaid(D))}</p><button class="chip" data-act="psCut" data-s="${x.id}">從備註拿掉</button>`:un?`<p class="note">剛剛：${esc(c.msg)}</p>${tdUn()}`:''}
 const PSNO='存不進去，備註都還在：請關閉 App 重開後再試';
 /* 項目名稱：一次看每一處的寫法和照片，也在那裡改 */
-Object.assign(ACT,{psLook(b){LK.kind=b.dataset.kind;LK.k=b.dataset.k;go('look')},
+Object.assign(ACT,{
+  /* 負責的名稱寫得不一樣的改成同一個：這個名稱的每一件一起改，跟別的一樣就合在一起 */
+  async pbWhoRe(b){if(!pbOk())return;const w=b.dataset.w,t=await kAsk('改成什麼名稱？',w,{max:ISS.LEN.who,note:`「${w}」負責的每一件都會一起改。`});if(!t||t===w)return;
+    const now=rNow(),is=pbAll().flatMap(x=>pbList(x).filter(q=>q.who===w).map(q=>[pbGet(x.id,q.id)||null,ISS.edit(x,q,{who:t},now)]));if(!is.length)return soRender();
+    if(await tdDo({is},`「${w}」改成「${t}」`)){soRender();toast(`${is.length} 件改成「${t}」`)}else toast('存不進去，都還是原來的名稱：請關閉 App 重開後再試')},
+  psLook(b){LK.kind=b.dataset.kind;LK.k=b.dataset.k;go('look')},
   /* 從備註拿掉重複的。一臺的：字就在按鈕上面，按了直接拿掉，同一個地方可以復原 */
   async psCut(b){const x=radio.st.find(q=>q.id===b.dataset.s),D=x?ISS.dups(x,pbList(x)):[];if(!D.length)return soRender();if(await tdDo({st:[[x,ISS.undup(x,D,rNow())]]},`從備註拿掉 ${D.length} 句`))soRender();else toast(PSNO)},
   /* 全部的：先列出是哪幾句，拿掉以後也可以復原 */
