@@ -891,6 +891,8 @@ const COST=(()=>{
    * 好幾處時照位置找：先找和位置同名的那一處，再找同一個位置的項目放在哪裡 */
   function own(c,items){const M=new Map();for(const s of c.S)for(const id of s.its)M.set(id,s.id);
     for(const it of items)if(!M.has(it.id)){const s=c.S.length===1?c.S[0]:it.loc&&(c.S.find(s=>s.n===it.loc)||c.S.find(s=>items.some(q=>q.loc===it.loc&&s.its.includes(q.id))));M.set(it.id,c.out.includes(it.id)?'':s?s.id:null)}return M}
+  /* 這一處叫什麼：沒有自己取名，量到的又都在同一個位置，就用那個位置。現算、不存：之後多了別的位置，才不會還掛著原本那個名字 */
+  const at=(s,items,M)=>{if(s.n)return s.n;const L=new Set(items.filter(it=>M.get(it.id)===s.id).map(it=>it.loc));return L.size===1&&[...L][0]||''};
   /* 這一處有哪些洞：算在這裡的門窗（寬、高、數量），加上自己打的尺寸 */
   const holes=(s,items,M)=>[...items.filter(it=>WIN.has(it.type)&&M.get(it.id)===s.id&&it.p.W>0&&it.p.H>0).map(it=>({it:it.id,w:Math.round(it.p.W),h:Math.round(it.p.H),q:Math.max(1,it.qty|0)})),...s.O.filter(o=>o.w>0&&o.h>0)];
 
@@ -911,10 +913,12 @@ const COST=(()=>{
         for(const m of M.length>1?[M,...M.map(o=>[o])]:M.length?[M]:[]){const a=G[i].filter(o=>!m.includes(o)),b=[...G[j],...m],x=cnt(a,i),y=cnt(b,j),s=(n[i]-x)*A[i]+(n[j]-y)*A[j];if(s>0&&(!best||s>best.s))best={s,i,j,a,b,x,y}}}
       if(!best)break;const {i,j}=best;G[i]=best.a;G[j]=best.b;n[i]=best.x;n[j]=best.y}
     return {N:new Map(S.map((l,i)=>[l,n[i]])),left}}
-  /* 照量到的洞挑要買哪幾種大小：每個洞各挑最小的一片，或全部用同一種；蓋得住的優先，再比總才數，一樣就選種類少的 */
+  /* 照量到的洞挑要買哪幾種大小：每個洞各挑最小的一片、全部用同一種、兩種搭著用都算一次，再看多一種會不會更省。
+   * 蓋得住的優先，再比總才數，一樣就選種類少的。只比前兩種會多買：三個差不多的洞，一大一小比兩片大的省。用不到的大小要拿掉重算，畫面上只會照留下來的那幾種分 */
   function pick(O,Z){const A=l=>cai(l.w,l.h,'c'),Y=Z.map(([w,h])=>({w,h})).sort((a,b)=>A(a)-A(b)||a.w-b.w),mine=new Set(O.map(o=>Y.find(z=>!sheet([o],z.w,z.h).no.length)));mine.delete(undefined);
-    const T=[[...mine],...Y.map(z=>[z])].map(L=>{const r=share(O,L),on=L.filter(l=>r.N.get(l));return {on,c:[r.left.length,on.reduce((a,l)=>a+A(l)*r.N.get(l),0),on.length]}});
-    T.sort((a,b)=>a.c[0]-b.c[0]||a.c[1]-b.c[1]||a.c[2]-b.c[2]);return T.length?T[0].on.map(l=>[l.w,l.h]):[]}
+    const by=L=>{const r=share(O,L),on=L.filter(l=>r.N.get(l));return on.length<L.length?by(on):{on,c:[r.left.length,on.reduce((a,l)=>a+A(l)*r.N.get(l),0),on.length]}},
+      cmp=(a,b)=>a.c[0]-b.c[0]||a.c[1]-b.c[1]||a.c[2]-b.c[2],top=T=>T.map(by).sort(cmp)[0];let b=top([[...mine],...Y.map(z=>[z]),...Y.flatMap((x,i)=>Y.slice(i+1).map(y=>[x,y]))]);
+    if(b.on.length<3){const t=top(Y.filter(z=>!b.on.includes(z)).map(z=>[...b.on,z]));if(t&&cmp(t,b)<0)b=t}return Y.filter(y=>b.on.includes(y)).map(l=>[l.w,l.h])}
 
   /* ---------- 一筆一筆的成本 ---------- */
   const line=(id,n,o)=>({id,k:'a',n,t:'',a:0,w:0,h:0,r:'c',u:0,q:null,un:'',...o});
@@ -945,8 +949,8 @@ const COST=(()=>{
   /* 自工與報價。was＝原本想賺多少（報價湊成整數以後和實際拿到的不一樣，手寫時會劃掉重寫）；都還沒填回 null，成本不可以當成報價 */
   const price=(v,C)=>v.pr!=null?{pr:v.pr,me:v.pr-C,was:v.me!=null&&v.me!==v.pr-C?v.me:null,fix:'pr'}:v.me!=null?{pr:C+v.me,me:v.me,was:null,fix:'me'}:null;
   /* 整場：C、me、pr 是每一處加起來；todo＝有成本但還沒定價的、loose＝還沒放到哪一處的項目 */
-  function sum(c,items){const M=own(c,items),S=c.S.map((s,i)=>{const O=holes(s,items,M),V=s.V.map((v,j)=>{const r=calc(v,O);return {v,n:v.n||`做法 ${j+1}`,...r,P:price(v,r.C)}}),on=V.find(x=>x.v.id===s.on)||V[0];
-      return {s,n:s.n||(c.S.length>1?`第 ${i+1} 處`:'整場'),O,V,on,P:on.P,used:!!on.P||on.v.L.length>0}}),U=S.filter(x=>x.used),add=f=>U.reduce((a,x)=>a+f(x),0);
+  function sum(c,items){const M=own(c,items),S=c.S.map((s,i)=>{const O=holes(s,items,M),nm=at(s,items,M),V=s.V.map((v,j)=>{const r=calc(v,O);return {v,n:v.n||`做法 ${j+1}`,...r,P:price(v,r.C)}}),on=V.find(x=>x.v.id===s.on)||V[0];
+      return {s,at:nm,n:nm||(c.S.length>1?`第 ${i+1} 處`:'整場'),O,V,on,P:on.P,used:!!on.P||on.v.L.length>0}}),U=S.filter(x=>x.used),add=f=>U.reduce((a,x)=>a+f(x),0);
     return {S,M,C:add(x=>x.on.C),me:add(x=>x.P?x.P.me:0),pr:add(x=>x.P?x.P.pr:0),todo:U.filter(x=>!x.P),used:U.length>0,cut:c.cut,loose:items.filter(it=>M.get(it.id)===null)}}
   /* 湊成整數可以選哪些：往下、往上各找一個 100、500、1000、5000、1 萬的倍數（本來就是整數也給前後一個），差太多的不列；有零頭的多給 10 的倍數 */
   const near=T=>{const s=new Set();for(const k of [10,100,500,1000,5000,10000])if(k>10||T%10)for(const v of [Math.ceil(T/k)*k-k,Math.floor(T/k)*k+k])if(v>0&&Math.abs(v-T)<=T*.12)s.add(v);return [...s].sort((a,b)=>a-b)};
@@ -955,7 +959,7 @@ const COST=(()=>{
   const SP={f:'規格和尺寸都寫（玻璃、顏色…）',s:'只寫種類和尺寸',n:'都不寫'},spOf=(s,v)=>has(SP,s.sp)?s.sp:!v.L.length||v.L.some(l=>/[窗玻]/.test(l.n)&&!/紗窗|回收|拆/.test(l.n))&&!v.L.some(l=>l.k==='c'&&l.w&&l.h)?'f':'s';
   /* 給客人看的：每一處一行，只有名稱、說明、尺寸、報價（pr＝null＝還沒定價）。rest＝沒有算在裡面的項目，照原來的單價算 */
   function rows(c,items){const T=sum(c,items),U=T.S.filter(x=>x.used),on=new Set(U.map(x=>x.s.id));
-    return {cut:T.cut,S:U.map(x=>({id:x.s.id,n:x.s.n||(c.S.length>1?x.n:'門窗工程'),t:x.s.t,sp:spOf(x.s,x.on.v),its:items.filter(it=>T.M.get(it.id)===x.s.id),O:x.s.O.filter(o=>o.w>0&&o.h>0),pr:x.P?x.P.pr:null,...(c.alt&&x.V.length>1?{v:x.on.n,alt:x.V.filter(y=>y!==x.on&&y.P).map(y=>({n:y.n,pr:y.P.pr}))}:{v:'',alt:[]})})),rest:items.filter(it=>!on.has(T.M.get(it.id)))}}
+    return {cut:T.cut,S:U.map(x=>({id:x.s.id,n:x.at||(c.S.length>1?x.n:'門窗工程'),t:x.s.t,sp:spOf(x.s,x.on.v),its:items.filter(it=>T.M.get(it.id)===x.s.id),O:x.s.O.filter(o=>o.w>0&&o.h>0),pr:x.P?x.P.pr:null,...(c.alt&&x.V.length>1?{v:x.on.n,alt:x.V.filter(y=>y!==x.on&&y.P).map(y=>({n:y.n,pr:y.P.pr}))}:{v:'',alt:[]})})),rest:items.filter(it=>!on.has(T.M.get(it.id)))}}
 
   /* ---------- 新增、複製、清洗 ---------- */
   const way=(uid,o)=>({id:uid(),n:'',L:[],me:null,pr:null,d:0,...o}),place=(uid,n='',its=[])=>{const v=way(uid);return {id:uid(),n,t:'',its,O:[],on:v.id,V:[v]}};
@@ -983,7 +987,7 @@ const COST=(()=>{
   function memos(o){const out={};if(o&&typeof o==='object')for(const [n,m] of Object.entries(o).slice(-80))if(n&&n.length<=30&&!(n in out)&&m&&typeof m==='object')
       out[n]={k:has(K,m.k)?m.k:'a',a:num(m.a,0,1e8),u:num(m.u,0,1e7,2),r:has(R,m.r)?m.r:'c',un:str(m.un,6),o:m.o?1:0,s:uniq((Array.isArray(m.s)?m.s:[]).filter(z=>Array.isArray(z)&&z[0]>=10&&z[1]>=10).map(z=>[num(z[0],10,20000),num(z[1],10,20000)])).slice(0,8)};
     return out}
-  return {K,R,UN,PRE,SET,STD,SP,spOf,cai,own,holes,sheet,share,pick,line,memo,sizes,add,like,calc,price,sum,near,rows,way,place,start,keep,put,drop,again,mates,remap,clean,memos};
+  return {K,R,UN,PRE,SET,STD,SP,spOf,cai,own,at,holes,sheet,share,pick,line,memo,sizes,add,like,calc,price,sum,near,rows,way,place,start,keep,put,drop,again,mates,remap,clean,memos};
 })();
 
 /* ---------- AI 渲染提示詞（純字串組合，給 ChatGPT／Gemini／Midjourney／Stable Diffusion） ---------- */
@@ -4547,7 +4551,7 @@ function coMemo(l){if(!l.n.trim()||l.n==='__proto__'||!((l.k==='a'?l.a:l.u)>0))r
 /* 「加成本」的選單：一次加一組、照抄別處、自己加過的、常用的；有上次的價錢就寫在旁邊 */
 function coAddOpts(X){const cp=settings.cp||{},pre=new Set(COST.PRE.flatMap(g=>g[1].map(q=>q[0]))),last=n=>{const m=cpOf(n);return !m?'':m.k==='a'?m.a?`（上次 ${fmtQ(m.a)}）`:'':m.u?`（上次一${m.k==='c'?'才':m.un||'個'} ${fmtQ(m.u)}）`:''};
   const op=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`,og=(l,L)=>L.length?`<optgroup label="${l}">${L.join('')}</optgroup>`:'',like=[];
-  for(const p of [X.p,...visProj().filter(q=>q!==X.p&&q.cost)])p.cost.S.forEach((s,i)=>{const v=s.V.find(q=>q.id===s.on);if(s===X.s||!v.L.length||like.length>7)return;const nm=[p===X.p?'':p.name||'未命名案場',s.n||(p.cost.S.length>1?`第 ${i+1} 處`:'')].filter(Boolean).join(' ');like.push(op(`l:${p.id}.${s.id}`,`跟「${nm}」一樣（${v.L.slice(0,3).map(l=>l.n).join('、')}${v.L.length>3?`…共 ${v.L.length} 筆`:''}）`))});
+  for(const p of [X.p,...visProj().filter(q=>q!==X.p&&q.cost)])p.cost.S.forEach((s,i)=>{const v=s.V.find(q=>q.id===s.on);if(s===X.s||!v.L.length||like.length>7)return;const nm=[p===X.p?'':p.name||'未命名案場',COST.at(s,p.items,COST.own(p.cost,p.items))||(p.cost.S.length>1?`第 ${i+1} 處`:'')].filter(Boolean).join(' ');like.push(op(`l:${p.id}.${s.id}`,`跟「${nm}」一樣（${v.L.slice(0,3).map(l=>l.n).join('、')}${v.L.length>3?`…共 ${v.L.length} 筆`:''}）`))});
   return `<option value="">加成本</option>`+og('一次加好幾筆',COST.SET.map(([n,L],i)=>op('g:'+i,`${n}（${L.join('、')}）`)))+og('照抄別處的',like)+og('我自己加過的',Object.keys(cp).filter(n=>!pre.has(n)).reverse().slice(0,12).map(n=>op('n:'+n,n+last(n))))
     +COST.PRE.map(([g,L])=>og(g,L.map(([n])=>op('n:'+n,n+last(n))))).join('')+op('+','自己打名稱…')}
 /* 一筆成本打開來改 */
@@ -4577,7 +4581,7 @@ function coShow(){const p=cur();if(!p)return back();const head=bar(`${backBtn()}
   if(U)L.splice(U.i,0,`<div class="co-r co-c"><span class="note">已刪掉「${esc(U.l.n||'沒有名稱的')}」</span><button class="chip" data-act="coUndo">復原</button></div>`);
   app.innerHTML=head+`<main>${T.loose.length?`<div class="panel pad" style="margin-bottom:10px"><p class="note" style="margin:0 0 10px">⚠ 有 ${T.loose.length} 項還沒決定算在哪一處：${T.loose.slice(0,4).map(it=>`#${p.items.indexOf(it)+1}　${esc(it.loc||(it.type==='work'&&it.p.name)||TYPES[it.type].n)}`).join('、')}${T.loose.length>4?'…':''}</p><button class="b" data-act="coLoose">都算在「${esc(x.n)}」</button></div>`:''}
   ${T.S.length>1?`<div class="chips co-s">${T.S.map(q=>`<button class="chip${q===x?' on':''}" data-act="coAt" data-id="${q.s.id}">${ct('c:'+q.s.id)}　${ct('s:'+q.s.id,'b')}</button>`).join('')}</div>`:''}
-  <div class="panel co"><div class="co-h"><input data-co="n" value="${esc(s.n)}" maxlength="20" placeholder="這是哪裡（例：2 樓後陽台）" aria-label="這一處叫什麼" autocomplete="off"><label class="co-m">⋯<select data-co="more" aria-label="更多">${[['','更多'],['way','再算一種做法（先照抄這一份）'],...(x.V.length>1?[['noway',`刪掉「${x.on.n}」這種做法`]]:[]),['new','再加一處'],...(T.S.length>1?[['del',`刪掉「${x.n}」這一處`]]:[]),['all','全部清掉重算']].map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select></label></div>
+  <div class="panel co"><div class="co-h"><input data-co="n" value="${esc(x.at)}" maxlength="20" placeholder="這是哪裡（例：2 樓後陽台）" aria-label="這一處叫什麼" autocomplete="off"><label class="co-m">⋯<select data-co="more" aria-label="更多">${[['','更多'],['way','再算一種做法（先照抄這一份）'],...(x.V.length>1?[['noway',`刪掉「${x.on.n}」這種做法`]]:[]),['new','再加一處'],...(T.S.length>1?[['del',`刪掉「${x.n}」這一處`]]:[]),['all','全部清掉重算']].map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select></label></div>
     <details class="co-o" data-sec="co:${s.id}"${isOpen('co:'+s.id,false)?' open':''}><summary>${ct('O')}</summary><div>${coHoles(X)}</div></details>
     ${x.V.length>1?`<div class="tabs co-x">${x.V.map(q=>`<button data-act="coWay" data-id="${q.v.id}" class="${q===x.on?'on':''}">${ct('w:'+q.v.id)}${ct('v:'+q.v.id,'small')}</button>`).join('')}</div><div class="form co-k"><label class="fld full"><span>這種做法叫什麼</span><input data-co="vn" value="${esc(v.n)}" maxlength="20" placeholder="${esc(x.on.n)}" autocomplete="off"></label><label class="fld full tog"><span>報價單也列出別種做法</span><input type="checkbox" data-co="alt" ${c.alt?'checked':''}></label></div>`:''}
     ${L.join('')}<div class="co-a"><label class="b">＋ 加成本<select data-co="add" aria-label="加成本">${coAddOpts(X)}</select></label></div>
