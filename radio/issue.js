@@ -442,11 +442,11 @@ const pbMore=(k,t,h)=>h?`<details class="panel" data-sec="pb${k}"${isOpen('pb'+k
 /* 用過的名稱，多的在前。直接看存檔的那一筆，不用把每一臺的問題重算一次 */
 function pbWhos(){const on=new Set(kindsOn()),m=new Map();for(const x of radio.st)if(on.has(x.kind))for(const r of pbRecs(x))if(r.who)m.set(r.who,(m.get(r.who)||0)+1);return [...m].sort((a,b)=>b[1]-a[1]).map(q=>q[0])}
 /* f＝who／due、v＝現在的（null＝各地點不一樣） */
-function pbPlanOpt(f,v){const d=today(),U=f==='who'?pbWhos():[],late=f==='due'&&v&&v<d,
-    O=f==='who'?[...(U.length?[{g:'用過的',o:U.map(w=>[w,w])}]:[]),{g:U.length?'常用的':'選一個',o:ISS.WHO.filter(w=>!U.includes(w)).map(w=>[w,w])}].filter(g=>g.o.length):[...(v?[[v,ISS.day(v,d)+(late?'（逾期）':'')]]:[]),...ISS.days(d).filter(q=>q[0]!==v)];
+function pbPlanOpt(f,v){const d=today(),U=f==='who'?pbWhos():[],
+    O=f==='who'?[...(U.length?[{g:'用過的',o:U.map(w=>[w,w])}]:[]),{g:U.length?'常用的':'選一個',o:ISS.WHO.filter(w=>!U.includes(w)).map(w=>[w,w])}].filter(g=>g.o.length):[...(v?[[v,ISS.day(v,d)]]:[]),...ISS.days(d).filter(q=>q[0]!==v)];
   return kOpt([...(v===null?[['__','各地點不一樣']]:[]),['','還沒決定'],...O,['__own',f==='who'?'✏️ 自己打…':'📅 自己選日期…']],v===null?'__':v)}
-/* attr＝這個選單的欄位屬性 */
-const pbPlanSel=(f,v,attr)=>`<label class="fld"><span>${f==='who'?'負責':'預計完成'}</span><select ${attr}="${f}">${pbPlanOpt(f,v)}</select></label>`;
+/* attr＝這個選單的欄位屬性、ok＝已經解決（不算逾期）。逾期寫在欄位名稱：選單只有半個畫面寬，寫在日期後面 iPhone 會切掉 */
+const pbPlanSel=(f,v,attr,ok)=>`<label class="fld">${f==='who'?'<span>負責</span>':!ok&&v&&v<today()?'<span class="late">預計完成（逾期）</span>':'<span>預計完成</span>'}<select ${attr}="${f}">${pbPlanOpt(f,v)}</select></label>`;
 /* 選了「自己打」「自己選日期」就問；取消是 null */
 const pbAskPlan=(f,v,old)=>v!=='__own'?Promise.resolve(v):f==='who'?kAsk('誰負責？',old||'',{max:ISS.LEN.who,note:'單位或姓名都可以，例：通信班。'}):kAsk('預計哪一天完成？',old||'',{type:'date'});
 /* 一組問題一起填。本來就不一樣的先問：別處已經填好的，不可以跟著默默換掉 */
@@ -500,7 +500,7 @@ PG.pbe={n:'問題',dock:camDock,show(){const c=pbNow();if(!c)return back();const
   +`<main>${q.off?'<div class="panel pad stack" style="margin-bottom:10px"><b>這個問題沒有列入彙整</b><button class="b primary" data-act="pbOff" data-v="0">放回彙整</button></div>':''}${q.gone?'<p class="warn">會勘清單或備註改過了，現在看不出這個問題。還要報告就留著，不用就按最下面的「刪除」。</p>':''}
     ${pbUnit(x,q)}<div class="panel form"><div class="full pbq"><small>${[x.code,st&&st.s,q.auto?ISS.noted(q)?`從${pbFrom(x,q)}看出來的`:'從會勘清單帶進來的':q.man?'自己加的':''].filter(Boolean).map(esc).join('・')}</small>${ISS.isCode(q.id)?`<b>${esc(q.t)}</b>`:`<input data-pbf="t" value="${esc(q.t0)}" maxlength="${ISS.LEN.t}" aria-label="問題" autocomplete="off">`}${q.t===q.t0?'':`<small>${ISS.isCode(q.id)?`原本的名稱：${esc(q.t0)}`:`彙整時算在「${esc(q.t)}」`}</small>`}</div>
       ${txt('d','現場狀況','例：箱蓋鏽穿，打不開')}${txt('do','建議作法','例：更換接地箱')}
-      ${sel('lv',ISS.LV,'急迫程度')}${sel('st',ISS.ST,'處理進度')}${pbPlanSel('who',q.who,'data-pbf')}${pbPlanSel('due',q.due,'data-pbf')}${sel('ask',ISS.ASK,'要上級協助什麼',1)}
+      ${sel('lv',ISS.LV,'急迫程度')}${sel('st',ISS.ST,'處理進度')}${pbPlanSel('who',q.who,'data-pbf')}${pbPlanSel('due',q.due,'data-pbf',q.st==='ok')}${sel('ask',ISS.ASK,'要上級協助什麼',1)}
       ${q.ask==='fund'?`<label class="fld full"><span>這一處概估多少錢（還沒估就空著）</span><div class="suf"><input data-pbf="cost" inputmode="decimal" value="${q.cost??''}" autocomplete="off"><i>元</i></div></label>`:''}</div>
     ${same.length?`<button class="b" data-act="pbSame" style="margin-top:10px">套用到另外 ${same.length} 處（同樣的問題）</button>`:''}
     <h2>放進報告的照片</h2><div class="photos tick">${A.map(th).join('')}${addPh(q.k,`data-stph="${q.k}"`,'加照片')}</div>
@@ -575,4 +575,4 @@ FLD.push((e,t)=>{const d=t.dataset,fin=e.type==='change';
   if(f==='t'){if(fin){if(t.value.trim())pbSet({t:t.value});else{t.value=c.q.t0;toast('問題的名稱不能空白')}}return true}
   if(f==='cost'){if(fin){const n=ISS.money(t.value);if(Number.isNaN(n)){t.value=c.q.cost??'';toast('金額請填數字，例：12000')}else{pbSet({cost:n});t.value=n??''}}return true}
   if(f==='who'||f==='due'){if(fin)pbAskPlan(f,t.value,c.q[f]).then(v=>{if(v!==null&&v!==c.q[f])pbSet({[f]:v});soRender()});return true}
-  if(t.value!==c.q[f]){pbSet({[f]:t.value});if(f==='ask')soRender()}return true});
+  if(t.value!==c.q[f]){pbSet({[f]:t.value});/* 這兩個會改變畫面上有哪些欄位、是不是逾期 */if(f==='ask'||f==='st')soRender()}return true});
