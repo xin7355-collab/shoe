@@ -136,7 +136,7 @@ async function outMail(L,no,sum,rest){const N=L.flatMap(q=>q[2].n),z=FIT.note(su
   for(;;){const r=await choose(`第 ${no} 封做好了${rest?`，後面還有 ${rest} 處`:'，這是最後一封'}`,`${N.slice(0,6).join('、')}${N.length>6?` 等 ${N.length} 處`:''}\n附件 ${MB(sum)} MB，寄出去大約 ${MB(FIT.mail(sum))} MB。${z&&z+'。'}${cp?'\n✓ 主旨複製好了，寫信時按住「主旨」那一格再選「貼上」。':no===1?'\n按下面的按鈕，再選「郵件」。'+(rest?'寄出後會回到這裡，接著做下一封。':''):''}`,[['1','📧 寄這一封','primary'],['2','📋 複製主旨',''],['0','先停在這裡','ghost']],{no:''});
     if(r==='0')return false;if(r==='2')cp=await copyText(sub);else if(r&&await outShare(L))return true}}
 /* 打開分享視窗。關掉了、瀏覽器說要再點一次，都回傳 false */
-async function outShare(L){try{await navigator.share({files:L.map(([n,b])=>new File([b],n,{type:b.type}))});return true}
+async function outShare(L){try{await share(L.map(([n,b])=>new File([b],n,{type:b.type})));return true}
   catch(e){if(e&&/^(Abort|NotAllowed)Error$/.test(e.name))return false;throw e&&e.name==='InvalidStateError'?new Error('上一次的分享視窗沒有正常關閉，請把 App 完全關掉再打開'):e}}
 /* 一次存好幾個檔案。不能分享檔案的瀏覽器改成一個 ZIP。回傳 true＝存了 */
 async function saveFiles(L,note){if(L.length===1)return saveFile(...L[0]);

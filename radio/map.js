@@ -222,7 +222,7 @@ function rlDock(){if(ROS.err)return '';const n=MP.on.size,u=mpTop(),has=ROSTER.l
   return `<div class="dock"><div><div class="dock-s"><span id="rln">${n?`已勾 ${n} 個`:u?`剛剛：${esc(u.msg)}`:!has?'先匯入名單':c.miss?'把還沒建立的勾起來，一次建立':c.maybe?`還有 ${c.maybe} 個要你確認`:'沒有漏掉的單位'}</span>${u&&!n?'<button class="chip" data-act="mpUndo">↶ 復原</button>':''}</div>
     <div class="two">${n?'<button class="b" data-act="rlSkip">不用建立</button><button class="b primary" data-act="rlMake">建立固定臺</button>':`${rlPickBtn(has?'':'primary')}<button class="b${has?' primary':''}" data-act="rlOut">匯出名單</button>`}</div></div></div>`}
 const MPT=[['m','地圖'],['c','涵蓋'],['r','名單']];
-PG.map={n:'地圖與名單',dock:()=>MP.tab==='r'?rlDock():'',
+PG.map={n:'地圖與名單',dock:()=>MP.tab==='r'?rlDock():'',/* 導航完切回來，還要看自己在哪裡：不要因為有新版就把 ◎ 洗掉 */half:()=>!!MP.me,
   /* 按過 ◎ 之後，地圖的中心差不多就是手機的位置：那一次打開就不記地圖看到哪裡（手機的位置不可以存） */
   st(v){if(!v)return {tab:MP.tab,v:MP.me||MP.v===MP.fv?null:MP.v};if(MPT.some(q=>q[0]===v.tab))MP.tab=v.tab;const q=v.v;if(q&&q.c&&[q.z,q.c.lat,q.c.lng].every(Number.isFinite))MP.v=MAP.keep({z:q.z,c:{lat:q.c.lat,lng:q.c.lng}})},
   show(){if(radio.err)return go('list');const T=rlM(),c=ROSTER.tally(T.M),todo=c.miss+c.maybe;

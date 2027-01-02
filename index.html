@@ -156,6 +156,8 @@ details.panel>summary::-webkit-details-marker{display:none}
 details.panel>summary::after{content:"＋";color:var(--muted)}
 details.panel[open]>summary::after{content:"－"}
 details.panel+details.panel,details.panel+.panel{margin-top:10px}
+/* 更新後「改了什麼」 */
+.news{margin-bottom:12px;border-color:var(--dim)}.news ul{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.5}.news .chip{margin:6px 0 0;display:block}
 .clist{display:grid;gap:6px;max-height:340px;overflow:auto}
 .citem{appearance:none;display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 12px;min-height:46px}
 .citem small{color:var(--muted);font-size:12px}
@@ -438,7 +440,7 @@ html.pe-open .toast{bottom:calc(186px + env(safe-area-inset-bottom,0px))}
 .b.kill{background:#B42318;border-color:#B42318;color:#fff}
 .toast{position:fixed;left:50%;width:max-content;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;
   background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;max-width:min(520px,88vw);opacity:0;pointer-events:none;transition:opacity .2s}
-.toast.on{opacity:1}
+.toast.on{opacity:1}.toast:has(button){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px}.toast button{appearance:none;border:0;border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;padding:0 14px;min-height:40px;cursor:pointer}.toast.on button{pointer-events:auto}
 .busy{position:fixed;inset:0;z-index:50;background:rgba(19,24,30,.7);display:none;flex-direction:column;gap:18px;padding:20px;text-align:center;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:17px;white-space:pre-line;line-height:1.6}
 /* 等照片：有東西在轉，才看得出不是當掉 */
 .busy.wait{background:rgba(19,24,30,.97)}.busy.wait::before{content:"";width:44px;height:44px;border:4px solid rgba(255,255,255,.28);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
@@ -2748,6 +2750,14 @@ const SWP={GO:80,
   /* 放開的時候：拉得夠遠，或很快甩一下。又往回拉、歪掉太多的是後悔了 */
   ok:(dx,dy,ms)=>Math.abs(dy)<=dx*.7&&(dx>=SWP.GO||dx>=36&&dx/Math.max(1,ms)>=.5)};
 
+/* ================= 版本 =================
+ * 號碼是 v 加數字，比較大的才算新：剛上線的幾分鐘，有的伺服器還會給舊的，用「不一樣就換」會換來換去停不下來 */
+const VN={num:s=>{const m=/^v(\d{1,6})$/.exec(s);return m?+m[1]:0},
+  /* 從 sw.js、從下載好的整頁裡找出是哪一版；找不到（斷線、給的是別的網頁）是空字串 */
+  sw:t=>(/const VERSION = '(v\d+)'/.exec(t)||[])[1]||'',page:t=>(/const VER='(v\d+)'/.exec(t)||[])[1]||'',
+  /* L＝每一版改了什麼 [{v, t, …}]：看過 from 那一版的人，換到 to 之後還沒看過的，新的在前面 */
+  news:(L,from,to)=>L.filter(q=>VN.num(q.v)>VN.num(from)&&VN.num(q.v)<=VN.num(to)).sort((a,b)=>VN.num(b.v)-VN.num(a.v))};
+
 /*@@PURE-END*/
 
 
@@ -2755,17 +2765,26 @@ const SWP={GO:80,
  * tools/build-radio.js 會用這份檔案產生「無線電大師」（<html data-app="radio">、網址多一段 radio/）。
  * 資料庫和備份檔各自一份：兩個 App 裝在同一支手機、或開在同一個瀏覽器，都不會互相蓋掉 */
 const RAPP=document.documentElement.dataset.app==='radio',APPN=RAPP?'無線電大師':'丈量大師',DBN=RAPP?'mw-radio':'mw-measure';
+/* 這一份是哪一版：和 sw.js 的 VERSION 一起 +1（selftest 會對，不一樣就不會發佈） */
+const VER='v48';
+/* 改了什麼，更新後寫在首頁上面（upNews）。每次改版寫一句使用者看得懂的，留最近幾版就好；b、go＝後面的按鈕和要去哪裡，if＝什麼情況才列。
+ * 這裡是兩個 App 都看得到的，不可以提到無線電；只有無線電大師的寫在 radio/news.js */
+const NEWS=[
+  {v:'v48',t:'以後有新版，打開 App 就會自己換上，不用再關掉重開。現在是哪一版，寫在首頁和「設定」的最下面。',if:()=>canPWA},
+  {v:'v47',t:'以前留下、用不到的舊資料，可以在「設定」清掉。',b:'去看',go:()=>go('settings',null,null,{see:'[data-act="oldClear"]'}),if:()=>!!oldBox()}];
 if(RAPP)Object.assign(DEF_SETTINGS,{terms:'',home:'fixed'});
 /* 無線電大師的模組（radio/*.js）把自己的按鈕、欄位掛在這裡：ACT[data-act 的名稱](按鈕, 事件)、FLD＝[欄位處理函式，處理了就回傳 true]、
  * PG[view.name]＝{n 這一頁叫什麼（寫在別頁的返回鈕上）, show() 畫整頁, dock() 底下的操作列（沒有就回空字串）, wake() 要不要讓螢幕保持亮著（可以不給）,
- * st(v) 停在哪一頁、看哪一種：不帶 v 就回傳現在的，帶 v 就改成那樣（可以不給；App 重開時才接得回去，v 要自己檢查）, tmp 做到一半的，App 重開不接著開, lock 往右滑不返回，只能按返回鍵} */
+ * st(v) 停在哪一頁、看哪一種：不帶 v 就回傳現在的，帶 v 就改成那樣（可以不給；App 重開時才接得回去，v 要自己檢查）, tmp 做到一半的，App 重開不接著開,
+ * half() 有沒有只放在記憶體裡、重新載入就不見的（可以不給；有新版時先問，不自己換）, lock 往右滑不返回，只能按返回鍵} */
 const ACT={},FLD=[],PG={};
 /* 「會勘彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
  * load 開 App 時讀、val(key) 只有無線電大師才有的那一筆現在的內容（null＝刪掉、undefined＝不用管）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home 首頁的按鈕（一個一個放在陣列裡，兩個排一排），brief／survey／memo 卡片、會勘頁、會勘備註那一格下面的字，redo 會勘改了就更新；slim(x) 印每一臺自己的報告之前先整理過的那一臺（備註裡重複的拿掉）；
  * groups 清單怎麼分組、怎麼排（回傳 [{label, list}]），card(x, g) 清單卡片上多寫的一行（g＝那一組），tools 清單上面的工具列，bak 設定頁備份那一區多的按鈕；manage 設備資料最下面多的按鈕；
  * seek 首頁上「找關鍵字」的按鈕；ask(say) 有沒有要問使用者的（編號重複）：清單畫好以後會來問一次；say＝剛做完什麼，跟問題一起寫，已經跳出來就回傳 true；sent(ids) 這幾臺的報告剛交出去；joined(留下來的 id, [不見的 id…]) 好幾臺剛合成一臺；keep(手機自己的設定, 備份裡的設定) 匯入備份時哪些不可以整個換成備份裡的；
+ * news 每一版改了什麼（只有無線電大師的，寫法同 NEWS）；
  * so 整理照片還可以移到哪裡：{選單的值: {t 選單和按鈕上的字, say 還沒打勾時的說明, pick(這一臺, 幾張) → {x 哪一臺, k 放在哪一項, undo(那一臺) 復原時多做的} 或 null}}；從那個按鈕打開的（view.to＝選單的值）會直接放在底下 */
-const RX={load(){},groups:(k,list)=>RADIO.group(list),card:()=>'',tools:()=>'',bak:()=>'',val:()=>undefined,pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop(){},home:()=>[],brief:()=>'',survey:()=>'',memo:()=>'',slim:x=>x,redo(){},manage:()=>'',so:()=>({}),seek:()=>'',ask:()=>false,sent(){},joined(){},keep:()=>({})};
+const RX={load(){},groups:(k,list)=>RADIO.group(list),card:()=>'',tools:()=>'',bak:()=>'',val:()=>undefined,pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop(){},home:()=>[],brief:()=>'',survey:()=>'',memo:()=>'',slim:x=>x,redo(){},manage:()=>'',so:()=>({}),seek:()=>'',ask:()=>false,sent(){},joined(){},keep:()=>({}),news:()=>[]};
 
 /* ================= 工具 ================= */
 const $=s=>document.querySelector(s);
@@ -2781,7 +2800,9 @@ function fmtLen(mm){const v=Number(mm)||0;if(unit==='mm')return String(Math.roun
 function parseLen(s){const n=parseFloat(String(s).replace(',','.'));if(!Number.isFinite(n))return null;return unit==='cm'?Math.round(n*10):Math.round(n)}
 function withUnit(u,fn){const o=unit;unit=u;try{return fn()}finally{unit=o}}
 function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
-function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('on'),Math.max(2600,String(msg).length*110))}
+/* act＝[按鈕上的字, 按了做什麼]：要看完再決定按不按，留久一點 */
+function toast(msg,act){const t=$('#toast'),off=()=>t.classList.remove('on');t.textContent=msg;if(act){const b=document.createElement('button');b.textContent=act[0];b.onclick=()=>{off();act[1]()};t.append(b)}
+  t.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(off,act?9000:Math.max(2600,String(msg).length*110))}
 /* stop＝中途可以取消的長工作：按了「取消」，下一次更新進度時丟出 stop 錯誤，由最外面那一層接住 */
 function busy(on,msg,stop){const b=$('#busyX'),E=$('#busy');$('#busyText').textContent=msg||'處理中…';E.classList.remove('wait');E.classList.toggle('on',!!on);b.textContent='取消';if(!on){b.hidden=true;busy.off=false}else if(stop)b.hidden=false;
   if(busy.off){busy.off=false;throw Object.assign(new Error('已取消'),{stop:true})}}
@@ -3999,12 +4020,14 @@ const NKEY=RAPP?'mr_at':'mw_at',PEK=NKEY+':pe',ST2=['sessionStorage','localStora
 const keepPut=(k,v)=>{if(store.db)for(const q of ST2)try{if(v)window[q].setItem(k,JSON.stringify(v));else window[q].removeItem(k)}catch(e){}};
 const keepTake=k=>{let o=null;for(const q of ST2)try{const s=window[q].getItem(k);window[q].removeItem(k);o=o||JSON.parse(s)}catch(e){}return o&&typeof o==='object'?o:null};
 function navKeep(){if(navOn>1)keepPut(NKEY,{v:[...NAV,navNow()],last:navLast})}
+/* 畫圖、貼文字這種做到一半的：重開不接著開（navLoad），有新版也不自己換（upFree） */
+const navTmp=n=>n==='item'||n==='notes'||!!PG[n]&&!!PG[n].tmp;
 /* 有記位置＝以前在這支手機存過東西 */
 const navHad=()=>{try{return !!localStorage.getItem(NKEY)}catch(e){return false}};
 function navLoad(){const o=keepTake(NKEY);navOn=1;setTimeout(()=>{navOn=2;navKeep()},3000);if(!o)return 0;
   const L=PATH.clean(o.v).filter(navOk),tab=e=>{const x=radio.st.find(q=>q.id===e.pid);return x&&stUI[x.kind].tabs.some(q=>q[0]===e.t)?e.t:''},l=o.last;for(const e of L){if(e.name==='station')e.t=tab(e);if(e.s&&PG[e.name].st)PG[e.name].st(e.s)}
   if(l&&radio.st.some(x=>x.id===l.id))navLast={id:l.id,t:tab({pid:l.id,t:l.t}),y:Number.isFinite(l.y)?Math.max(0,l.y):0};
-  /* 畫圖、貼文字這種做到一半的不接著開，回到它的上一頁 */const tmp=n=>n==='item'||n==='notes'||PG[n]&&PG[n].tmp;while(L.length&&tmp(L[L.length-1].name))L.pop();
+  /* 做到一半的不接著開，回到它的上一頁 */while(L.length&&navTmp(L[L.length-1].name))L.pop();
   const e=L.pop();if(!e)return 0;NAV=L;if(e.name==='station')stTab[e.pid]=e.t;view={name:e.name,pid:e.pid,iid:e.iid,tab:'plan',f:e.f,to:e.to};return e.y}
 
 /* ---------- 往右滑回上一頁 ----------
@@ -4050,13 +4073,13 @@ function cardsHTML(){
 }
 function renderList(){
   app.innerHTML=bar(`<div class="title">${APPN}</div><button class="barbtn" data-act="settings">設定</button>`)
-  +`<main><button class="b primary" data-act="newProject">新增案場</button>
+  +`<main>${newsHTML()}<button class="b primary" data-act="newProject">新增案場</button>
   ${store.db?'':'<p class="note" style="color:var(--danger)">這個瀏覽器無法儲存資料，關閉頁面後內容會消失。</p>'}
   ${visProj().length>3?`<input class="search" id="q" type="search" placeholder="搜尋業主、地址、電話" value="${esc(query)}" autocomplete="off">`:''}
   <div class="list" id="plist">${cardsHTML()}</div>
   ${backupDue()?`<div class="panel pad" style="margin-top:14px;border-color:var(--warn)"><b>⏰ ${settings.lastBackup?`已經 ${daysSince(settings.lastBackup)} 天沒備份`:'還沒備份過'}</b><p class="note" style="margin:6px 0 10px">資料只存在這支手機，換機、清除 Safari 或手機故障就會消失。</p><button class="b primary" data-act="backupAll">立即備份全部資料</button></div>`:''}
   ${settings.co.name?'':'<p class="note">先到「設定」填公司名稱與電話，PDF 和 CAD 圖框會自動帶入。</p>'}
-  <p class="note">資料存在這支手機的瀏覽器裡。記得定期到「設定」備份。</p></main>`;
+  <p class="note">資料存在這支手機的瀏覽器裡。記得定期到「設定」備份。版本 ${VER}</p></main>`;
 }
 
 /* ---------- 用不到的舊資料（只有丈量大師） ----------
@@ -4096,7 +4119,7 @@ const moveInHTML=()=>`<div class="panel pad stack" style="margin-bottom:12px;bor
     <p class="note" style="margin:0">沒有舊資料就不用做這一步。</p></div>`;
 function renderRadio(){const K=homeKind(),{n:nm,q:qw}=RADIO.KIND[K],all=stOf(K);
   app.innerHTML=bar(`${logoTitle()}<button class="barbtn" data-act="settings">設定</button>`)
-  +`<main>${homeTabs()}
+  +`<main>${newsHTML()}${homeTabs()}
   ${canPWA&&!standalone()?`<div class="panel pad" style="margin-bottom:12px;border-color:var(--danger)"><b>⚠ 請從主畫面開啟</b><p class="note" style="margin:6px 0 0">現在是用瀏覽器分頁開的。iPhone 的 Safari 可能清掉一段時間沒開的網站資料，而且分頁和主畫面 App 的資料是分開的兩份。請用 Safari「分享 → 加入主畫面」，之後都從主畫面的圖示開啟。</p></div>`:''}
   ${radio.st.length?'':moveInHTML()}
   <div class="stack"><button class="b primary" data-act="newStation">新增${nm}</button>
@@ -4107,7 +4130,7 @@ function renderRadio(){const K=homeKind(),{n:nm,q:qw}=RADIO.KIND[K],all=stOf(K);
   <div id="rlist">${stCardsHTML()}</div>
   <button class="b" data-act="units" style="margin-top:14px">單位清單（分署 › 隊 › 安檢所）</button>
   ${backupDue()?`<div class="panel pad" style="margin-top:14px;border-color:var(--warn)"><b>⏰ ${settings.lastBackup?`已經 ${daysSince(settings.lastBackup)} 天沒備份`:'還沒備份過'}</b><p class="note" style="margin:6px 0 10px">資料只存在這支手機，換機、清除 Safari 或手機故障就會消失。</p><button class="b primary" data-act="backupAll">立即備份全部資料</button></div>`:''}
-  <p class="note">共 ${all.length} ${qw}。資料只存在這支手機，不會上傳；記得定期到「設定」備份。</p></main>`;RX.ask();
+  <p class="note">共 ${all.length} ${qw}。資料只存在這支手機，不會上傳；記得定期到「設定」備份。版本 ${VER}</p></main>`;RX.ask();
 }
 /* 會勘規劃重點：內容是使用者定的作法（電瓶那條除外），改字前先問；會勘清單的選項、饋線提示、避雷器數量、報告的注意事項都要跟這裡一致。
  * 最後那段提醒要保留 */
@@ -4360,7 +4383,7 @@ async function toAlbum(ids,raw,one){const L=[],used=new Set();let sum=0;
       sum+=b.size;const heic=/hei[cf]/.test(b.type);L.push([id,new File([b],ALB.name(fname(p,`照片${phNo(p,id)}`,heic?'heic':'jpg'),used),{type:heic?b.type:'image/jpeg'})])}
     if(!L.length){toast('讀不到照片，可能已經被刪除');return []}
     /* 只帶 files：多帶標題或文字，iPhone 的選單就不會有「儲存影像」 */
-    const go=()=>navigator.share({files:L.map(q=>q[1])}).then(()=>{const r=L.map(q=>q[0]);camDone(r);return r},e=>{if(e&&e.name==='AbortError')return [];throw e});
+    const go=()=>share(L.map(q=>q[1])).then(()=>{const r=L.map(q=>q[0]);camDone(r);return r},e=>{if(e&&e.name==='AbortError')return [];throw e});
     try{return await go()}
     /* 準備太久，瀏覽器不認剛才那一下，會拒絕打開分享視窗：請使用者再點一次 */
     catch(e){if(!e||e.name!=='NotAllowedError')throw e;return await choose(`${L.length} 張照片準備好了`,'按下面的按鈕，再選「儲存影像」。',[['1','存到相簿','primary']])==null?[]:await go()}}
@@ -5667,7 +5690,9 @@ function renderSettings(){
       <label class="b" for="importIn" style="cursor:pointer">匯入備份檔</label>
       <input type="file" id="importIn" class="vh" accept=".json,application/json">
     </div>
-    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} ${RADIO.KIND[k].q}${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場`}。${RAPP&&radio.unk.size?`<b style="color:var(--danger)">有 ${radio.unk.size} 臺是較新版本建立的，這個版本看不到、也備份不到，請關閉 App 重開更新。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
+    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} ${RADIO.KIND[k].q}${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場`}。${RAPP&&radio.unk.size?`<b style="color:var(--danger)">有 ${radio.unk.size} 臺是較新版本建立的，這個版本看不到、也備份不到，請按下面的「檢查有沒有新版」。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
+    <h2>版本</h2>
+    <div class="panel pad stack"><p class="note" style="margin:0">現在是 <b>${VER}</b>。${canPWA?'有新版會自己換上，不用關掉重開。':''}</p>${canPWA?'<button class="b" data-act="upNow">檢查有沒有新版</button>':''}</div>
   </main>`;
   storageInfo();
 }
@@ -6455,6 +6480,8 @@ async function setLogo(file){try{settings.logo=await compress(file,400,0.9);awai
 let dlP=null;
 function useCap(name){return (window.claude&&typeof window.claude.use==='function')?window.claude.use(name).catch(()=>null):Promise.resolve(null)}
 function getDL(){if(!dlP)dlP=useCap('downloads');return dlP}
+/* 打開分享視窗。sharing＝還開著幾個：這時候 App 不可以自己重新載入（upQuiet），不然存到一半就斷了。不帶 title：iOS 同時帶 title 時只會分享文字、檔案被丟掉 */
+let sharing=0;async function share(files){sharing++;try{return await navigator.share({files})}finally{sharing--}}
 /* 回傳 true＝存了；取消、失敗就不是 true（備份日期、搬家檔要真的存出去才算數） */
 async function saveFile(name,blob){
   const dl=await getDL();
@@ -6462,11 +6489,10 @@ async function saveFile(name,blob){
     catch(err){const c=err&&err.code;if(c==='declined')return toast('已取消匯出');if(c==='rate_limited')return toast('請稍候再試一次');
       if(c==='too_large')return toast('檔案太大，請減少照片後再試')}}
   try{const file=new File([blob],name,{type:blob.type});
-    /* 不帶 title：iOS 同時帶 title 時只會分享文字、檔案被丟掉 */
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file]});return true}
+      try{await share([file]);return true}
       /* 照片多、產生太久時，瀏覽器不再認剛才那一下點擊，會拒絕打開分享視窗：請使用者再點一次，不要讓檔案白做 */
-      catch(err){if(!err||err.name!=='NotAllowedError')throw err;if(await choose('檔案做好了',name,[['1','儲存或分享','primary']])==null)return;await navigator.share({files:[file]});return true}}}
+      catch(err){if(!err||err.name!=='NotAllowedError')throw err;if(await choose('檔案做好了',name,[['1','儲存或分享','primary']])==null)return;await share([file]);return true}}}
   catch(err){if(err&&err.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return true;
@@ -7087,9 +7113,56 @@ async function storageInfo(){const el=$('#stInfo');if(!el)return;
 async function persistStorage(){try{const st=navigator.storage;if(st&&st.persist&&!(await st.persisted()))await st.persist()}catch(e){}}
 function setupPWA(){if(!canPWA)return;
   for(const [rel,href] of [['manifest','manifest.webmanifest'],['apple-touch-icon','icon-180.png']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
-  navigator.serviceWorker.register('sw.js').then(reg=>{reg.addEventListener('updatefound',()=>{const nw=reg.installing;if(!nw)return;
-    nw.addEventListener('statechange',()=>{if(nw.state==='installed'&&navigator.serviceWorker.controller)toast('新版本已下載，關閉 App 再開即可更新')})})}).catch(()=>{});
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
+/* ---------- 有新版就自己換 ----------
+ * iPhone 會把主畫面上的 App 一直留在記憶體裡，切回來不會重新載入。v47 以前只有重新載入時瀏覽器才會去看有沒有新版，
+ * 所以上線了手機還是舊的，使用者以為沒有更新（2027-01-02 反映過）。
+ * 打開、切回來、網路恢復時問一下伺服器是哪一版；比較新就先在背景把整頁下載好，看到裡面真的是新的才重新載入，回到同一頁、同一個位置。
+ * 已經開始用了、或手上有做到一半的，不可以打斷：跳一條有按鈕的訊息，按了才換；沒按的話，下次切回來就會換。
+ * at 上次問到的時間、run 現在這一次的號碼（n 發號碼；自己按的會蓋掉背景的）、v 下載好等著換的、no 換過一次卻還是舊的（不要一直重新載入）、hand 切回來以後碰過畫面了 */
+const UP={at:0,run:0,n:0,v:'',no:'',hand:false},UPK=DBN+':up',UPS=DBN+':ver';
+const upOn=()=>document.visibilityState!=='hidden';
+/* 拿不到、等太久都回空字串：切換網路時連線會卡住，不設時限就一直等下去，之後都不會再檢查 */
+async function upText(u,cache,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache,signal:c.signal});return r.ok?await r.text():''}catch(e){return ''}finally{clearTimeout(t)}}
+/* 下載整頁（離線程式看到 reload 就知道是來拿新版的，會存起來）。true＝裡面真的是新的、false＝伺服器給的還是舊的、null＝下載不下來 */
+async function upGet(v){const t=await upText(location.href.split('#')[0],'reload',6e4);return t?VN.num(VN.page(t))>=VN.num(v):null}
+/* 這時候連問都不要問：有視窗、正在忙、在拍照或畫標註、分享視窗還開著；正在播放簡報、唸講稿，或手機在客人手上；貼了一半的文字、挑到一半的清單，重新載入就沒了 */
+function upQuiet(){const P=PG[view.name];return !!cam||!!pe||!!PK||sharing>0||!!$('.sheet')||$('#busy').matches('.on')||!!noteDraft.trim()||!!P&&(!!P.tmp||!!P.lock||!!P.wake&&P.wake())}
+/* 現在重新載入，不會弄丟什麼。只放在記憶體裡的：打到一半的字、剛拍的原始檔、勾了一半的、還可以按的「復原」；改尺寸、畫平面圖那一頁整頁都算（navTmp） */
+function upFree(){const a=document.activeElement,T='textarea,input:not([type="file"]):not([type="checkbox"]):not([type="radio"])';return upOn()&&!UP.hand&&!upQuiet()&&!camF.size&&!navTmp(view.name)
+  &&!(a&&a.matches(T))&&![...app.querySelectorAll(T)].some(e=>e.value!==e.defaultValue)&&!app.querySelector('[data-act$="Undo"]:not([disabled])')
+  &&!(view.so&&view.so.ids.size)&&!(view.oi&&view.oi.size)&&!(view.ks instanceof Map&&[...view.ks.values()].some(q=>q.on.size))&&!(PG[view.name]&&PG[view.name].half&&PG[view.name].half())}
+/* 換上去。tap＝使用者自己按的。先讓正在打的欄位收尾（可能會跳出問題來問，那就先不換）、全部存好；存不進去也不換，不然剛打的會不見 */
+async function upGo(tap){blurNow();await sleep(60);if(!tap&&!upFree())return;
+  /* 自己按的，換不了就要說為什麼；跳出視窗來問的不用說，看得到 */if(upQuiet())return $('.sheet')?undefined:toast(noteDraft.trim()?'「貼文字」裡還有沒匯入的字，換了會不見。先去匯入或清掉，再換新版':'照片還沒收完，或分享視窗還開著，等一下再按一次');if(tap){/* 存不進去的提醒 15 秒內只說一次，自己按的每一次都要說 */saveWarned=0;busy(true,'正在換成新版…')}
+  if(!await flush())return busy(false);/* 不經過 flush 的也要等它寫完（同一個資料庫照順序做） */await store.get('rev');
+  /* 記不住「換過了」的瀏覽器就不要自己換：萬一換了還是舊的，會一直重新載入 */try{sessionStorage.setItem(UPK,UP.v)}catch(e){if(!tap)return}location.reload()}
+/* 下載好了：可以就直接換，不行就問 */
+function upPut(){if(upFree())return upGo();if(upOn()&&!upQuiet())toast(`有新版 ${UP.v}，已經下載好`,['現在換上',()=>upGo(true)])}
+/* say＝使用者自己按「檢查有沒有新版」：每一種結果都要說。剛問過的 10 秒內不再問：切回來時會連著來好幾個通知 */
+async function upCheck(say){if(!canPWA||store.old||!say&&(UP.run||!UP.v&&Date.now()-UP.at<1e4))return;
+  if(!UP.v){const me=UP.run=++UP.n,on=()=>UP.run===me&&upOn();let msg='現在連不上，等有網路再按一次';if(say)busy(true,'正在看有沒有新版…');
+    try{let v='';/* 剛切回來時 iPhone 的網路常常還沒接好，第一次會失敗，隔 1、3 秒再試 */for(const s of say?[0]:[0,1,3]){await sleep(s*1e3);if(!on())break;if(v=VN.sw(await upText('sw.js','no-store',8e3)))break}
+      if(v&&VN.num(v)<=VN.num(VER)){UP.at=Date.now();msg=`已經是最新的 ${VER}`}
+      /* 剛上線的幾分鐘，號碼是新的、網頁還是舊的：隔一陣子再拿。換過一次還是舊的就不要自己再換 */
+      else if(v&&(say||v!==UP.no)){if(say)busy(true,`正在下載新版 ${v}…`);for(const s of say?[0]:[0,5,20,60]){await sleep(s*1e3);if(!on())break;const g=await upGet(v);if(g){UP.v=v;break}
+        msg=g===false?`新版 ${v} 還在上線，過兩分鐘再按一次`:`新版 ${v} 下載不下來，等訊號好一點再按一次`}}}
+    finally{if(UP.run===me)UP.run=0;if(say)busy(false)}
+    if(!UP.v){if(say)toast(msg);return}}
+  return say?upGo(true):upPut()}
+/* 開始看有沒有新版。等 App 開好才掛上去：一開始還沒讀到資料，不可以在那時候換 */
+function upWatch(){for(const k of ['pointerdown','keydown','wheel'])document.addEventListener(k,()=>{UP.hand=true},{passive:true,capture:true});
+  for(const [t,e] of [[document,'visibilitychange'],[window,'pageshow'],[window,'online']])t.addEventListener(e,()=>{if(upOn())upCheck();else{UP.hand=false;/* 切走時還沒問完的不算：手機會把它暫停，回來要等它隔幾十秒再試，不如重新問 */UP.run=0}});upCheck()}
+/* 這支手機上次開的是哪一版（run）、「改了什麼」看到哪一版（seen）。第一次用的人不用看；v47 以前沒有記，當成看到 v46 */
+let upMem={run:VER,seen:VER};const upSave=()=>{try{localStorage.setItem(UPS,JSON.stringify(upMem))}catch(e){}};
+/* 開 App 時：had＝以前用過。回傳 true＝剛換成新版 */
+function upOpen(had){let o=null,t='';try{o=JSON.parse(localStorage.getItem(UPS));t=sessionStorage.getItem(UPK)||'';sessionStorage.removeItem(UPK)}catch(e){}
+  if(VN.num(t)>VN.num(VER))UP.no=t;if(!o||!VN.num(o.run))o=had?{run:'v46',seen:'v46'}:{run:VER,seen:VER};upMem={run:VER,seen:VN.num(o.seen)?o.seen:VER};upSave();return VN.num(o.run)<VN.num(VER)}
+const upNews=()=>VN.news([...NEWS,...RX.news()],upMem.seen,VER).filter(q=>!q.if||q.if());
+/* 首頁上面那一塊：訊息幾秒就不見，沒看到的人會以為沒有更新，所以留到按「知道了」。有新版等著換的先講那個 */
+function newsHTML(){if(UP.v)return `<div class="panel pad stack news"><b>✨ 有新版 ${UP.v}，已經下載好</b><button class="b" data-act="upNow">現在換上</button></div>`;const L=upNews();return L.length?`<div class="panel pad stack news"><b>✨ 已更新到 ${VER}</b><ul>${L.map((q,i)=>`<li>${esc(q.t)}${q.go?`<button class="chip" data-act="newsGo" data-i="${i}">${esc(q.b)}</button>`:''}</li>`).join('')}</ul><button class="b" data-act="newsOk">知道了</button></div>`:''}
+Object.assign(ACT,{upNow(){upCheck(true)},newsGo(b){const q=upNews()[+b.dataset.i];if(q)q.go()},newsOk(b){upMem.seen=VER;upSave();b.closest('.news').remove()}});
 addEventListener('offline',()=>toast(`已離線：${RAPP?'填寫':'丈量'}與存檔照常，${RAPP?'':'AI 與'}首次 3D 載入需要網路`));
 addEventListener('online',()=>toast('網路已恢復'));
 
@@ -7119,7 +7192,9 @@ async function loadRadio(){const [rs,rc]=await Promise.all([store.list(RADIO.K.s
   /* 捲到哪裡由 navLoad 決定，不要瀏覽器自己猜 */try{history.scrollRestoration='manual'}catch(e){}
   let old='';try{old=sessionStorage.getItem(OLDK);sessionStorage.removeItem(OLDK)}catch(e){}
   if(old)toast(`${APPN}在另一個分頁改過資料，這一頁已經重新讀取。${old==='2'?'剛才最後那一下（或還沒做完的）沒有存到，請再做一次。':''}`);
-  const y=navLoad(),at=view;phLost();const v=view;render();if(view===v)navAt(v===at?y:0);peBack();
+  const up=upOpen(navHad()),y=navLoad(),at=view;phLost();const v=view;render();if(view===v)navAt(v===at?y:0);peBack();
+  /* 剛換成新版：說一聲，改了什麼寫在首頁。有別的話要說就不搶 */if(up&&!$('#toast').matches('.on')&&!upQuiet())toast(`已更新到 ${VER}`,view.name!=='list'&&upNews().length?['改了什麼',()=>go('list')]:null);
+  upWatch();
   if(!AI)sp.then(async a=>{if(!a)return;AI=a;try{const lim=await a.limits();AIimg=lim&&lim.images||null}catch(e){}
     const ae=document.activeElement;if(!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render()});
 })();

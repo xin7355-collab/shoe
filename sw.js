@@ -1,8 +1,11 @@
 /* 丈量大師 Service Worker：讓工地沒訊號也能開啟 App。
  * - 自家檔案（index.html 等）：網路優先，失敗才用快取 → 有網路時永遠拿到最新版。
+ *   一律帶 cache:'no-cache'（先問伺服器有沒有換新的，沒換只回 304）：GitHub Pages 讓瀏覽器把檔案存 10 分鐘，
+ *   v47 以前沒有問就直接用存著的，剛上線時關掉重開好幾次都還是舊版，連新的離線快取裡放的也是舊網頁。
  * - CDN 函式庫（jsPDF、three.js、字型）：快取優先 → 下載一次後離線可用。
- * 改版時把 VERSION +1，舊快取會在 activate 時清掉。 */
-const VERSION = 'v47';
+ * 改版時把 VERSION +1（index.html 的 VER 要一起改，selftest 會對），舊快取會在 activate 時清掉；
+ * 開著的 App 切回來時會來看這個號碼，比較新就自己換上（index.html 的「有新版就自己換」）。 */
+const VERSION = 'v48';
 /* 無線電大師（./radio/）和這裡同一個網域，快取是共用的：各自用不同的字首，只清自己的（tools/build-radio.js 會換掉這一行） */
 const PRE = '';
 const CORE = `${PRE}core-${VERSION}`;
@@ -36,7 +39,7 @@ const warm = () => warming || (warming = warmCDN().catch(() => {}).finally(() =>
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    await (await caches.open(CORE)).addAll(CORE_FILES);
+    await (await caches.open(CORE)).addAll(CORE_FILES.map(u => new Request(u, { cache: 'no-cache' })));
     await self.skipWaiting();
   })());
 });
@@ -73,16 +76,21 @@ self.addEventListener('fetch', e => {
   if (!PRE && url.pathname.startsWith(new URL('./radio/', self.registration.scope).pathname)) return;
   /* 地形檔由 radio/cover.js 自己存（內容不會變、換版也不用重抓）：這裡再存一次就多佔一份空間，換版時還會丟掉 */
   if (url.pathname.includes('/geo/')) return;
+  /* 頁面來問現在是哪一版：直接問伺服器。存起來的話，斷線時會拿舊的號碼回答 */
+  if (url.pathname.endsWith('/sw.js')) return;
   if (req.mode === 'navigate') e.waitUntil(warm()); // 上次沒下載完的，每次打開 App 再補；不會拖慢畫面
+  /* 頁面在背景下載新版（upGet）：等多久都可以，拿不到就說拿不到，不可以拿舊的頂替。換頁（navigate）不算：按瀏覽器的「重新載入」也會帶 reload */
+  const own = req.mode !== 'navigate' && req.cache === 'reload';
   e.respondWith((async () => {
     try {
       const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), 4000); // 訊號差時 4 秒就改用快取，不讓畫面空白等待
-      const r = await fetch(req, { signal: ctl.signal });
+      const t = own ? 0 : setTimeout(() => ctl.abort(), 4000); // 訊號差時 4 秒就改用快取，不讓畫面空白等待
+      const r = await fetch(req, { signal: ctl.signal, cache: 'no-cache' });
       clearTimeout(t);
       if (r.ok) (await caches.open(CORE)).put(req, r.clone());
       return r;
     } catch (err) {
+      if (own) return Response.error();
       return (await caches.match(req)) || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error());
     }
   })());

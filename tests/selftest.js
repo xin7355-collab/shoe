@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,WM:WMK,CAM:CM,FIT:FT,PATH:PA,SWP:SW,COST:CT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,WM,CAM,FIT,PATH,SWP,COST};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,WM:WMK,CAM:CM,FIT:FT,PATH:PA,SWP:SW,COST:CT,VN}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,WM,CAM,FIT,PATH,SWP,COST,VN};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -876,6 +876,20 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   ok(J(q.take.map(p=>[p.radio,p.photos.join(),J(p.pt)]))===J([['b','b1,a1','{"a1":"ant"}'],['a','a2',undefined]]),'對方移到 b 再匯出 b：手機的 a 不再有那張：'+J(q.take));
   q=RN.plan([st('b','5')],[mk('b',['b1','a1'])],[st('a','7'),st('b','3')],[mk('a',['a1','a2']),mk('b',['b1'])]);ok(q.take.length===1&&q.take[0].photos.join()==='b1'&&!q.photos.has('a1'),'手機的 a 比較新：照片留在 a，也不拿檔案的蓋掉');
   q=RN.plan([st('a','9'),st('b','3')],[mk('a',['a1','a2']),mk('b',['b1'])],[st('a','5'),st('b','5')],[mk('a',['a2']),mk('b',['b1','a1'])]);ok(q.take.length===1&&q.take[0].photos.join()==='a2'&&!q.kept,'這支手機移到 b 之後，匯入對方還沒移的檔案：照片留在 b，不會跑回 a')}
+// 版本：手機靠這個號碼知道有沒有新版（v47 以前上線了手機還是舊的）
+{const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8'),V=VN.sw(sw),o=require('../tools/build-radio.js').build(),n=(t,re)=>(t.match(re)||[]).length;
+  ok(VN.num(V)>=48&&VN.page(html)===V,`index.html 的 VER 和 sw.js 的 VERSION 要一起改：${VN.page(html)}、${V}`);ok(VN.sw(String(o['sw.js']))===V&&VN.page(String(o['index.html']))===V,'無線電大師也是同一個號碼');
+  ok([html,String(o['index.html'])].every(t=>n(t,/const VER='v\d+'/g)===1)&&[sw,String(o['sw.js'])].every(t=>n(t,/const VERSION = 'v\d+'/g)===1),'號碼只寫一個地方，手機才不會看到別的');
+  {const all=[html,...fs.readdirSync(path.join(__dirname,'..','radio')).filter(f=>f.endsWith('.js')).map(f=>fs.readFileSync(path.join(__dirname,'..','radio',f),'utf8'))].join('\n');ok(n(all,/navigator\.share\(/g)===1,'分享檔案一律走 share()：直接叫 navigator.share 的話，存到一半會被「自己換新版」打斷')}
+  ok(VN.num('v48')===48&&VN.num('v100')>VN.num('v99')&&['','48','v','v1x',' v48','v48 ','v1234567',null,undefined].every(s=>VN.num(s)===0),'版本：照數字比，不是照字排；看不懂的當成沒有');
+  ok(VN.sw('<html>請先登入無線網路</html>')===''&&VN.page('')===''&&VN.sw("const VERSION = '48';")==='','拿到的不是自己的檔案（公共無線網路的登入頁）：當成連不上');
+  const L=[{v:'v9',t:'a'},{v:'v50',t:'b'},{v:'v48',t:'c'},{v:'v49',t:'d'},{v:'v49',t:'e'}],g=(a,b)=>VN.news(L,a,b).map(q=>q.t).join('');
+  ok(g('v48','v49')==='de'&&g('v47','v50')==='bdec'&&g('v49','v49')===''&&g('v50','v49')===''&&g('','v49')==='deca'&&L[0].t==='a','改了什麼：只列還沒看過的、新的在前面，退回舊版不列');
+  /* 每次改版都要寫一句，不然手機換好了使用者也看不出來 */
+  const A=new Function('canPWA','oldBox','go',`return ${html.match(/const NEWS=(\[[\s\S]*?\]);\nif\(RAPP\)/)[1]}`)(true,()=>'x',()=>{}),B=new Function('radio','PB','go',`const RX={};${fs.readFileSync(path.join(__dirname,'..','radio','news.js'),'utf8')};return RX.news()`)({st:[1]},{},()=>{}),all=[...A,...B];
+  ok(all.some(q=>q.v===V),`這一版（${V}）改了什麼還沒寫：兩個 App 都看得到的寫在 index.html 的 NEWS，只有無線電大師的寫在 radio/news.js`);
+  ok(all.every(q=>VN.num(q.v)&&VN.num(q.v)<=VN.num(V)&&q.t.length<=90&&!q.b===!q.go&&(!q.if||typeof q.if()==='boolean')),'改了什麼：號碼對、一句話寫得完、有按鈕就有地方去');
+  ok(A.every(q=>!/無線電|固定臺|車裝臺|船臺|站臺|會勘|安檢所|饋線|天線|機櫃|電臺|頻率/.test(q.t+(q.b||''))),'丈量大師看得到的不可以提到無線電');ok(B.every(q=>!/站臺|鐵塔/.test(q.t+(q.b||''))),'站臺平常是藏起來的，改了什麼也不可以說出來')}
 // 無線電大師的產生工具：同一份原始碼換名稱、圖示、快取代號
 {const {build}=require('../tools/build-radio.js'),o=build(),h=o['index.html'];
   ok(['index.html','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].every(f=>o[f]&&o[f].length>100),'六個檔案都有內容');
@@ -885,8 +899,8 @@ ok(FL.parseIdea('2房1衛 大門朝東',{}).entry==='E'&&FL.parseIdea('2房1衛'
   let e='';try{new Function(h.match(/<script>([\s\S]*)<\/script>/)[1])}catch(x){e=x.message}ok(!e,'接上去之後語法正確：'+e);
   ok(html.includes('<html lang="zh-Hant">')&&Object.keys(RA.KIND).join()==='fixed','丈量大師本身只有固定臺：'+Object.keys(RA.KIND))}
 // ===== 無線電大師自己的純邏輯（radio/*.js 的 @@PURE 區塊接在主程式後面執行；另外一份，不會動到上面的 RADIO） =====
-/* cover.js 只有畫面，計算都在 rf.js */
-const radPure=L=>{const files=L.filter(f=>f!=='cover.js');return new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSync(path.join(__dirname,'..','radio',f),'utf8'),q=t.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
+/* cover.js 只有畫面，計算都在 rf.js；news.js 只有「改了什麼」的字 */
+const radPure=L=>{const files=L.filter(f=>f!=='cover.js'&&f!=='news.js');return new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSync(path.join(__dirname,'..','radio',f),'utf8'),q=t.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
   ok(q&&!/\b(document|window|view)\b[.[]/.test(q[1]),f+'：有純邏輯區塊，而且不碰畫面');return q[1]}).join('\n')+`\nreturn {RIN,PHO,RADIO,REPORT,DOCX,KIT,FLOOR,ROOM,ROUTE,NOTES,${files.map(f=>({'issue.js':'ISS','list.js':'LST','rf.js':'RFCORE,RF,COV'})[f]||f.slice(0,-3).toUpperCase()).join()}}`)()};
 {const {RADIO:Q,REPORT:P,DOCX:D,KIT:K,CAR:C}=radPure(['kit.js','mob.js','car.js']),now='2026-12-23T00:00:00.000Z',car=(t,o={})=>{const x=Q.blank('c1',now,'car');Object.assign(x.car,{type:t},o);return x},TY=Object.keys(C.T);
   /* 圖旁邊的說明：放得下的時候，一定不重疊、不超出 */
