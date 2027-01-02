@@ -1,0 +1,40 @@
+這個資料夾的資料從哪裡來、怎麼授權（App 的說明、報告、匯出的圖也印一樣的字）
+
+地形、房子的高度：produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+  https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+
+房子、樹林在哪裡：© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).
+  https://worldcover2021.esa.int/download
+
+樹的高度：Meta and World Resources Institute (WRI) - 2024. High Resolution Canopy Height Maps (CHM). Source imagery for CHM © 2016 Maxar (CC BY 4.0).
+  https://registry.opendata.aws/dataforgood-fb-forests/
+
+縣市、鄉鎮界線：內政部國土測繪中心。以上資料都簡化、合併過。
+  https://data.gov.tw/dataset/7441
+
+改了什麼：扣掉樹和房子的高度估出地面，換成 Web 墨卡托的格子，樹和房子分成幾級高度，只留苗栗到嘉義附近。做法在 tools/terrain.py。
+CC BY 4.0 的內容：https://creativecommons.org/licenses/by/4.0/
+
+鄉鎮界線用的是套件 taiwan-atlas 2021.9.20 整理過的檔案，它的授權：
+
+MIT License
+
+Copyright (c) 2020 Daniel Kao
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
