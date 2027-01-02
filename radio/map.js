@@ -218,8 +218,8 @@ function rlPage(T){if(ROS.err)return `<p class="empty">${RLERR}</p>`;const M=T.M
   ${help}<details class="panel" data-sec="rlman"${isOpen('rlman',false)?' open':''}><summary>清空名單</summary><div class="pad stack"><p class="note" style="margin:0">放錯檔案、要整份重來時用。只清名單，已經建立的設備、照片都不會動。</p><button class="b danger" data-act="rlClear">清空名單</button></div></details>`}
 /* 底下那一排：有勾的時候是「建立／不用建立」，沒有勾是「匯入／匯出」。高度固定，勾了不會跳 */
 const mpTop=()=>{const u=MP.un[MP.un.length-1];return u&&(u.k==='ro'?ROS.R===u.b:TD.un[TD.un.length-1]===u.c)?u:null};
-function rlDock(){if(ROS.err)return '';const n=MP.on.size,u=mpTop(),has=ROSTER.live(ROS.R).length;
-  return `<div class="dock"><div><div class="dock-s"><span id="rln">${n?`已勾 ${n} 個`:u?`剛剛：${esc(u.msg)}`:has?'把還沒建立的勾起來，一次建立':'先匯入名單'}</span>${u&&!n?'<button class="chip" data-act="mpUndo">↶ 復原</button>':''}</div>
+function rlDock(){if(ROS.err)return '';const n=MP.on.size,u=mpTop(),has=ROSTER.live(ROS.R).length,c=ROSTER.tally(rlM().M);
+  return `<div class="dock"><div><div class="dock-s"><span id="rln">${n?`已勾 ${n} 個`:u?`剛剛：${esc(u.msg)}`:!has?'先匯入名單':c.miss?'把還沒建立的勾起來，一次建立':c.maybe?`還有 ${c.maybe} 個要你確認`:'沒有漏掉的單位'}</span>${u&&!n?'<button class="chip" data-act="mpUndo">↶ 復原</button>':''}</div>
     <div class="two">${n?'<button class="b" data-act="rlSkip">不用建立</button><button class="b primary" data-act="rlMake">建立固定臺</button>':`${rlPickBtn(has?'':'primary')}<button class="b${has?' primary':''}" data-act="rlOut">匯出名單</button>`}</div></div></div>`}
 const MPT=[['m','地圖'],['c','涵蓋'],['r','名單']];
 PG.map={n:'地圖與名單',dock:()=>MP.tab==='r'?rlDock():'',

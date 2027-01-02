@@ -213,11 +213,12 @@ function cvFill(){const el=$('#cvr'),p=$('#cvp'),h=cvRes();if(CV.ok){CV.sig=cvSi
 const cvSig=()=>{const o=cvOpt();return JSON.stringify([CV.w,o.r,o.a,CV.C.r,CV.T.map(t=>[t.key,t.c,t.n]),CV.lost])};
 function cvPage(){const o=cvOpt(),m=mpOpt();cvList();CV.ok=CV.hold=false;if(MP.sel&&!MP.sel.startsWith('v:'))MP.sel='';const P=CV.pick,st=kindsOn().includes('site')&&CV.pick.some(q=>{const x=radio.st.find(x=>x.id===q[0]);return x&&x.kind==='site'});
   const W=[['all',`全部（${CV.all}）`],...(CV.plan?[['plan',`含還沒建立（${CV.all+CV.plan}）`]]:[]),...(P.length>1?[{g:'只看一臺',o:P}]:[])];
+  /* 一臺都算不了就不畫地圖：空的地圖會佔滿手機一整頁，要做什麼寫在它下面，看不到（v44） */const on=CV.T.length;
   return `<div class="two"><label class="fld"><span>哪些${st?'固定臺、站臺':'固定臺'}</span><select data-cv="w">${kOpt(W,CV.w)}</select></label><label class="fld"><span>對方用什麼</span><select data-cv="r">${kOpt(COV.RX.map(q=>[q.k,q.n]),o.r)}</select></label></div>
-  ${mpFrame(m,'<canvas class="cvo" id="cvo" aria-hidden="true"></canvas><svg class="cvc" id="cvc" preserveAspectRatio="none" aria-hidden="true"></svg>','點一下設備看能打多遠，點空的地方看那裡收不收得到')}
+  ${!on?'':mpFrame(m,'<canvas class="cvo" id="cvo" aria-hidden="true"></canvas><svg class="cvc" id="cvc" preserveAspectRatio="none" aria-hidden="true"></svg>','點一下設備看能打多遠，點空的地方看那裡收不收得到')}
   <div class="cvs" id="cvs" role="status" hidden></div>
-  <div class="mpleg"><span><i class="cvq k2"></i>清楚</span><span><i class="cvq k1"></i>弱訊</span>${cvOne()?'<span>沒塗色的收不到</span>':'<span><i class="cvq k0"></i>收不到</span>'}<span><i class="mpin cv"></i>${st?'固定臺、站臺':'固定臺'}</span>${CV.w==='plan'?'<span><i class="mpin todo"></i>還沒建立</span>':''}</div>
-  <div id="cvr">${CV.sig===cvSig()?CV.html:cvRes()}</div>
+  ${!on?'':`<div class="mpleg"><span><i class="cvq k2"></i>清楚</span><span><i class="cvq k1"></i>弱訊</span>${cvOne()?'<span>沒塗色的收不到</span>':'<span><i class="cvq k0"></i>收不到</span>'}<span><i class="mpin cv"></i>${st?'固定臺、站臺':'固定臺'}</span>${CV.w==='plan'?'<span><i class="mpin todo"></i>還沒建立</span>':''}</div>`}
+  <div id="cvr"${on?'':' style="margin-top:12px"'}>${CV.sig===cvSig()?CV.html:cvRes()}</div>
   <details class="panel" id="cvp" data-sec="cvnum"${isOpen('cvnum',false)?' open':''}>${cvPanel()}</details>
   <details class="panel" data-sec="cvhelp"${isOpen('cvhelp',false)?' open':''}><summary>說明</summary><div class="pad cvhp">${['點設備看它能打多遠；點空的地方，看那裡收不收得到、中間被什麼擋住；點號碼看那一段為什麼不清楚、怎麼樣會好。離海 3 公里以內收不到的塗斜線；再往裡面沒有塗色的，也是收不到。',COV.SAY3,...COV.ABOUT].map(s=>`<p class="note">${s}</p>`).join('')}<p class="note cvcr">${COV.CREDIT.join('<br>')}</p></div></details>`}
 /* ---------- 畫成圖（報告、存成圖片） ----------
