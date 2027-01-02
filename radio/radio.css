@@ -147,3 +147,52 @@ button.psr{border-color:var(--line)}.psl>button.psr:first-child{border-color:tra
 .full:not(.rot) .shb{display:none}
 .shh{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);padding:10px 18px;border-radius:99px;background:rgba(0,0,0,.72);color:#fff;font-size:17px;white-space:nowrap;pointer-events:none;animation:shh 4s forwards}
 @keyframes shh{0%,80%{opacity:1}to{opacity:0}}
+/* ---------- 地圖與名單（v41） ----------
+ * 地圖那一塊自己處理手勢（touch-action:none）：一根手指拖、兩根手指捏。底下是內建的簡圖，線上的圖磚蓋在上面，點和名稱在最上面。
+ * 顏色不跟著深色模式換：圖磚是淺色的，點和字要在淺色的圖上看得清楚 */
+.mpw{position:relative;margin:10px 0;height:min(64vh,600px);min-height:320px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#CFE0EC}
+.mpg{position:absolute;inset:0;z-index:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;outline:0}
+.mpg:focus-visible{box-shadow:inset 0 0 0 3px var(--dim)}
+/* 每一層都要有自己的 z-index：圖磚自己有分前後（新的那一級在上面），沒隔開的話會蓋到點和按鈕上面 */
+.mpl,.mpt,.mpp{position:absolute;inset:0;z-index:0;width:100%;height:100%}.mpt,.mpp{overflow:hidden;pointer-events:none}.mpp{z-index:1}
+.mpl path{fill:#F3F0E6;stroke:#A9A592;stroke-width:1;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.mpt img{position:absolute;max-width:none;opacity:0;transition:opacity .15s}.mpt img.ok{opacity:1}
+/* 點：形狀也不一樣（打勾、半邊、空心、虛線加號），不是只靠顏色分 */
+.mpin{position:absolute;display:grid;place-items:center;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px rgba(27,36,48,.75),0 1px 4px rgba(0,0,0,.45);font-style:normal;font-size:13px;font-weight:800;line-height:1;color:#fff;background:#fff}
+.mpin.ok{background:#1E7B4F}.mpin.part{background:linear-gradient(90deg,#1E7B4F 50%,#fff 50%)}.mpin.no{background:#fff}
+.mpin.todo{background:rgba(255,255,255,.92);border:2px dashed #B42318;box-shadow:0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.45);color:#B42318;font-size:15px}
+.mpin.ab{border:2px dashed #1B2430;box-shadow:0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.45)}
+.mpin.cl{width:32px;height:32px;margin:-16px 0 0 -16px;background:#1B2430;font-size:14px;font-variant-numeric:tabular-nums}
+.mpin.cl.td{box-shadow:0 0 0 3px #B42318,0 1px 4px rgba(0,0,0,.45)}
+.mpin.on{outline:3px solid #0B7285;outline-offset:2px;z-index:2}
+.mpin b{position:absolute;right:-9px;top:-9px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#B42318;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
+.mpn,.mpk{position:absolute;white-space:nowrap;font-size:12px;line-height:16px;font-weight:700;color:#1B2430;text-shadow:0 0 2px #fff,1px 1px 0 #fff,-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff}
+.mpk{font-weight:500;color:#6B6758}
+.mpme{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border:3px solid #fff;border-radius:50%;background:#1C7ED6;box-shadow:0 0 0 2px rgba(28,126,214,.35),0 1px 4px rgba(0,0,0,.4)}
+.mpz{position:absolute;right:8px;top:8px;z-index:2;display:grid;gap:6px}
+.mpz button{appearance:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:20px;font-weight:700;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.mpz button[data-act="mpAll"]{font-size:13px}
+.mpa,.mps{position:absolute;left:8px;z-index:2;font-size:11px;line-height:16px;color:#1B2430;pointer-events:none}
+.mpa{top:6px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.78)}
+.mps{bottom:8px;border:2px solid #1B2430;border-top:0;padding:0 4px;text-align:center;white-space:nowrap;background:rgba(255,255,255,.7);box-sizing:content-box}
+.mpx{position:absolute;left:8px;right:60px;top:28px;z-index:2;margin:0;padding:6px 10px;border-radius:8px;background:rgba(27,36,48,.86);color:#fff;font-size:13px;line-height:1.45}
+/* 點了之後的卡片：蓋在地圖下面那一段，不用往下捲 */
+#mpc{position:absolute;left:8px;right:8px;bottom:8px;z-index:3}#mpc:empty{display:none}
+.mpc{display:grid;gap:8px;padding:12px 14px;box-shadow:0 2px 12px rgba(0,0,0,.3)}.mpc p{margin:0;padding-right:34px;overflow-wrap:anywhere}.mpc p small{display:block;color:var(--muted);font-size:14px}
+.mpc .note{padding-right:0;line-height:1.5}.mpc a.b{display:grid;place-items:center;text-decoration:none}.mpc .b{min-height:46px}
+.mpcx{appearance:none;position:absolute;right:4px;top:2px;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:18px}
+.mpcl{max-height:min(34vh,260px);overflow-y:auto;margin:0 -14px -12px;overscroll-behavior:contain}
+.mpleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 2px 12px;font-size:14px;color:var(--muted)}.mpleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mpleg .mpin{position:static;margin:0;width:18px;height:18px;font-size:11px;flex:none}.mpleg .mpin.todo{font-size:12px}
+/* 名單 */
+.rls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px}
+.rls span{display:grid;justify-items:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:14px;color:var(--muted)}
+.rls b{font-size:26px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}.rls .hi{border-color:var(--danger)}.rls .hi b{color:var(--danger)}
+.rlsec{margin-bottom:12px}.rlsec>summary{padding:13px 14px;font-weight:700;cursor:pointer}.rlsec[open]>summary{border-bottom:1px solid var(--line)}
+.rlsec .our:first-of-type{border-top:0}.rlh{margin:0;padding:8px 14px;border-bottom:1px solid var(--line)}.rlh b{font-weight:500;color:var(--muted);font-size:14px}
+.rlr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:50px;padding:9px 14px;border-top:1px solid var(--line);font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.rlr:first-child,summary+.rlr{border-top:0}.rlr small,.rlq small{display:block;color:var(--muted);font-size:14px;font-weight:500}
+.rlr .chip{padding:6px 14px;border-style:solid;border-color:var(--line)}
+.rlq{display:grid;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}summary+.rlq{border-top:0}
+.rlq p{margin:0;font-size:13px;color:var(--muted)}.rlq p b{display:block;font-size:17px;color:var(--ink);overflow-wrap:anywhere}
+.rln{margin:0;padding:8px 14px;border-bottom:1px solid var(--line)}.rln+.rlr{border-top:0}

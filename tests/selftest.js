@@ -1700,8 +1700,189 @@ const radPure=files=>new Function(m[1]+'\n'+files.map(f=>{const t=fs.readFileSyn
   /* ---------- 一封信 13 MB ---------- */
   {const n=FT.MAX,line=Math.ceil(n/3)*4;ok(Math.abs(FT.mail(n)-(line+Math.ceil(line/76)*2))<200&&FT.mail(n)<12.5e6,'報告夾在信裡是多大（一行 76 個字）：'+FT.mail(n));
     let bad=0;for(let t=0;t<400;t++){const Z=Array.from({length:1+r(30)},()=>r(5)?1e5+r(90)*1e5:n*1.3),V=[];let L=[],s=0;for(const z of Z){if(!S.room(L.length,s,z)){V.push(L);L=[];s=0}L.push(z);s+=z}V.push(L);if(V.flat().length!==Z.length||V.some(L=>!L.length||L.length>10||L.length>1&&L.reduce((a,b)=>a+b,0)>n))bad++}ok(!bad&&S.room(9,9e3,1e3)&&!S.room(10,1e4,1e3),'放在同一封的加起來也不可以超過，最多 10 個檔案');
-    const D='2026-12-28T09:00:00.000Z',s={out:{a:D,b:'壞掉',c:5,'<b>':D,d:'2026-99-99T00:00:00Z'},outo:{w:'x',f:'pdf',go:'mail',ph:0,nt:'x'}};ok(J(S.sent(s))===J({a:D})&&J(S.opt(s))==='{"w":"sv","f":"pdf","one":"1","ph":"1","go":"mail","nt":"all","pf":"pdf","ap":"1","tf":"xlsx"}'&&['abc',null,[1],7].every(v=>J(S.sent({out:v}))==='{}'&&S.opt({outo:v}).f==='docx')&&J(S.sent({}))==='{}'&&['all','full','sv','0'].every(v=>S.opt({outo:{nt:v}}).nt===v)&&S.opt({outo:{f:'pdf',pf:'pptx'}}).pf==='pptx'&&S.opt({}).pf==='docx','記住的設定：看不懂的不收；會勘彙整的檔案沒選過就照上次的報告');
+    const D='2026-12-28T09:00:00.000Z',s={out:{a:D,b:'壞掉',c:5,'<b>':D,d:'2026-99-99T00:00:00Z'},outo:{w:'x',f:'pdf',go:'mail',ph:0,nt:'x'}};ok(J(S.sent(s))===J({a:D})&&J(S.opt(s))==='{"w":"sv","f":"pdf","one":"1","ph":"1","go":"mail","nt":"all","pf":"pdf","ap":"1","tf":"xlsx","rf":"xlsx"}'&&['abc',null,[1],7].every(v=>J(S.sent({out:v}))==='{}'&&S.opt({outo:v}).f==='docx')&&J(S.sent({}))==='{}'&&['all','full','sv','0'].every(v=>S.opt({outo:{nt:v}}).nt===v)&&S.opt({outo:{f:'pdf',pf:'pptx'}}).pf==='pptx'&&S.opt({}).pf==='docx','記住的設定：看不懂的不收；會勘彙整的檔案沒選過就照上次的報告');
     ok(J(S.mark(s,['q','z'],now,['a','q']))===J({a:D,q:now})&&s.out.b==='壞掉','記下匯出過的；已經刪掉的設備拿掉')}
+}
+/* ================= 地圖與單位名單（v41） =================
+ * 單位、地址、座標都是虛構的（甲山、乙水…；地址用不相干的地方） */
+{const {RADIO:Q,ISS:I,NORTH:N,KIT:K,TRIP:T,LST:S,ROSTER:R,MAP:M}=radPure(['kit.js','mob.js','car.js','boat.js','site.js','stat.js','issue.js','north.js','roster.js','list.js','trip.js','map.js']),now='2027-01-02T00:00:00.000Z',J=JSON.stringify,rnd=RND(41),near=(a,b,e=1e-6)=>Math.abs(a-b)<e;
+  /* ---------- 地圖：經緯度和畫面上的點 ---------- */
+  {const W=390,H=600,edge=v=>[9,27.5].includes(v.c.lat)||[113,124.5].includes(v.c.lng);let bad=0,n=0;
+    for(let t=0;t<400;t++){const v={c:{lat:21.5+rnd(500)/100,lng:118+rnd(450)/100},z:6+rnd(130)/10},g={lat:21+rnd(600)/100,lng:117.5+rnd(550)/100},p=M.px(v,W,H,g),b=M.geo(v,W,H,p.x,p.y);if(!near(b.lat,g.lat,1e-7)||!near(b.lng,g.lng,1e-7))bad++;
+      const x=rnd(W),y=rnd(H),a=M.geo(v,W,H,x,y),v2=M.zoom(v,W,H,x,y,v.z+(rnd(60)-30)/10),q=M.px(v2,W,H,a);if(v2.z<M.ZMIN||v2.z>M.ZMAX)bad++;if(!edge(v2)){n++;if(!near(q.x,x,1e-6)||!near(q.y,y,1e-6))bad++}
+      const dx=rnd(300)-150,dy=rnd(300)-150,v3=M.pan(v,dx,dy),r=M.px(v3,W,H,g);if(!edge(v3)&&(!near(r.x,p.x+dx,1e-6)||!near(r.y,p.y+dy,1e-6)))bad++}
+    ok(!bad&&n>300,`亂數 400 輪：點 → 經緯度 → 點是同一個；縮放時手指捏的地方不動（${n} 次）；拖多少就動多少`);
+    const far=M.pan({c:{lat:24,lng:121},z:6},-99999,-99999),k=M.keep({c:{lat:80,lng:10},z:99});ok(far.c.lat===9&&far.c.lng===124.5&&k.z===M.ZMAX&&k.c.lat===27.5&&k.c.lng===113&&M.zoom({c:{lat:24,lng:121},z:7},W,H,9,9,-5).z===M.ZMIN,'滑過頭、放太大都會拉回來，不會整片空白找不回來');
+    /* 全部放得進去 */
+    bad=0;for(let t=0;t<300;t++){const P=Array.from({length:1+rnd(30)},()=>({lat:22+rnd(300)/100,lng:120+rnd(200)/100})),v=M.fit(P,W,H);if(v.z>15||P.some(g=>{const p=M.px(v,W,H,g);return p.x<39.9||p.y<39.9||p.x>W-39.9||p.y>H-39.9}))bad++}
+    /* 右邊那一排按鈕下面不可以有點（最北邊的點常常就在右上角）：四邊可以留不一樣多 */
+    {let in4=0;for(let t=0;t<300;t++){const P=Array.from({length:2+rnd(20)},()=>({lat:22+rnd(300)/100,lng:120+rnd(200)/100})),pd=[10+rnd(60),10+rnd(90),10+rnd(60),10+rnd(60)],v=M.fit(P,W,H,{pad:pd,max:13}),Q=P.map(g=>M.px(v,W,H,g)),e=[Math.min(...Q.map(q=>q.y)),W-Math.max(...Q.map(q=>q.x)),H-Math.max(...Q.map(q=>q.y)),Math.min(...Q.map(q=>q.x))];if(e.some((d,i)=>d<pd[i]-.1)||v.z>13||v.z<13&&!(Math.abs(e[0]-pd[0])<.2&&Math.abs(e[2]-pd[2])<.2||Math.abs(e[1]-pd[1])<.2&&Math.abs(e[3]-pd[3])<.2))in4++}
+      ok(!in4&&J(M.fit([{lat:24,lng:120.5},{lat:25,lng:121}],W,H,{pad:40}))===J(M.fit([{lat:24,lng:120.5},{lat:25,lng:121}],W,H,{pad:[40,40,40,40]})),'四邊留不一樣多：點都在留下來的那一塊裡，也沒有縮得太小')}
+    const one=M.fit([{lat:24.5,lng:120.7},null,{lat:NaN,lng:1},{lat:24.5,lng:120.7}],W,H),all=M.fit([],W,H),c=M.TW.map(g=>M.px(all,W,H,g));
+    ok(!bad&&one.z===15&&near(one.c.lat,24.5)&&near(one.c.lng,120.7)&&c.every(p=>p.x>=0&&p.y>=0&&p.x<=W&&p.y<=H)&&all.z>6.5&&all.z<8.5&&J(M.fit([{lat:'x'}],W,H))===J(all),'看全部：每個點都在畫面裡、四邊有留白；只有一個點不會放到最大；沒有點就看整個臺灣：'+J(all));
+    /* 圖磚 */
+    bad=0;let most=0;for(let t=0;t<300;t++){const v={c:{lat:21.5+rnd(500)/100,lng:118+rnd(450)/100},z:6+rnd(130)/10},L=M.tiles(v,W,H),Z=Math.round(v.z);most=Math.max(most,L.length);
+      if(new Set(L.map(q=>q.x+','+q.y)).size!==L.length||L.some(q=>q.z!==Z||q.x<0||q.y<0||q.x>=2**Z||q.y>=2**Z||!near(q.s,256*2**(v.z-Z),1e-9)||q.s<180||q.s>363))bad++;
+      for(let i=0;i<20;i++){const x=rnd(W*10)/10,y=rnd(H*10)/10;if(!L.some(q=>x>=q.l&&x<q.l+q.s&&y>=q.t&&y<q.t+q.s))bad++}}
+    ok(!bad&&most<=24,`圖磚：整個畫面都蓋得到、沒有重複、大小在 0.7 到 1.42 倍之間，最多 ${most} 張`);
+    ok(!M.tiles({c:{lat:10.4,lng:114.4},z:9},W,H,{box:M.NLSC}).length&&M.tiles({c:{lat:24,lng:121},z:9},W,H,{box:M.NLSC}).length>3&&M.tiles({c:{lat:24,lng:121},z:3},W,H).every(q=>q.z===6)&&M.tiles({c:{lat:24,lng:121},z:9.2},W,H,{max:8}).every(q=>q.z===8),'國土測繪中心沒有的地方（南沙）不去要圖；級數超過範圍就拿最近的那一級');
+    ok(M.url('e',{z:8,x:214,y:111})==='https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/8/111/214'&&M.url('p',{z:9,x:1,y:2})==='https://wmts.nlsc.gov.tw/wmts/PHOTO_MIX/default/GoogleMapsCompatible/9/2/1','圖磚的網址：先列再欄');
+    /* 擠在一起的合成一個 */
+    bad=0;for(let t=0;t<200;t++){const P=Array.from({length:rnd(40)},(_,i)=>({x:rnd(390),y:rnd(600),i})),s=J(P),G=M.bunch(P,27);if(J(P)!==s||G.flatMap(g=>g.L).length!==P.length||new Set(G.flatMap(g=>g.L.map(p=>p.i))).size!==P.length||J(M.bunch(P,27))!==J(G))bad++;
+      for(const g of G)if(!near(g.x,g.L.reduce((a,p)=>a+p.x,0)/g.L.length,1e-9)||!near(g.y,g.L.reduce((a,p)=>a+p.y,0)/g.L.length,1e-9))bad++}
+    const B=M.bunch([{x:10,y:10},{x:20,y:14},{x:200,y:200},{x:12,y:30}],27);ok(!bad&&B.length===2&&B[0].L.length===3&&B[1].L.length===1&&!M.bunch([],27).length,'擠在一起的合成一個：每個點剛好在一組，位置是那幾個的中間，傳進來的不動');
+    /* 名稱放哪一邊 */
+    bad=0;let wrote=0;for(let t=0;t<200;t++){const G=Array.from({length:1+rnd(25)},()=>({x:20+rnd(350),y:20+rnd(560),r:rnd(2)?13:16,w:rnd(5)?30+rnd(90):0})),NO=[[W-60,0,W,212],[0,0,150,26],[0,H-32,120,H]],T=M.labels(G,W,H,16,NO),hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],
+        box=(t,g)=>{const x=t.a==='start'?t.x:t.a==='end'?t.x-g.w:t.x-g.w/2;return [x,t.y-8,x+g.w,t.y+8]},R=T.map((t,i)=>t&&box(t,G[i]));if(T.length!==G.length)bad++;
+      R.forEach((b,i)=>{if(!b)return;wrote++;if(!G[i].w||b[0]<2||b[1]<2||b[2]>W-2||b[3]>H-2||NO.some(q=>hit(b,q))||G.some((g,j)=>j!==i&&hit(b,[g.x-g.r,g.y-g.r,g.x+g.r,g.y+g.r]))||R.some((q,j)=>q&&j!==i&&hit(b,q)))bad++})}
+    const L1=M.labels([{x:100,y:100,r:13,w:60}],W,H,16),L2=M.labels([{x:370,y:100,r:13,w:60}],W,H,16),L3=M.labels([{x:100,y:100,r:13,w:60},{x:150,y:100,r:13,w:0}],W,H,16);
+    ok(!bad&&wrote>800&&L1[0].a==='start'&&L1[0].x===116&&L2[0].a==='end'&&L2[0].x===354&&L3[0].a==='end'&&L3[1]===null,`名稱：先寫右邊，放不下換左邊、下面、上面；不出界、不蓋到點、按鈕和別的名稱（亂數寫了 ${wrote} 個）`);
+    /* 比例尺 */
+    bad=0;for(let t=0;t<200;t++){const b=M.bar({c:{lat:21+rnd(600)/100,lng:121},z:6+rnd(130)/10});if(!/^[125]0* (公里|公尺)$/.test(b.t)||b.w>90.001||b.w<35)bad++}ok(!bad&&M.bar({c:{lat:24,lng:121},z:10}).t==='10 公里','比例尺：1、2、5 開頭的整數，不超過 90 點寬');
+    {const v={c:{lat:24,lng:121},z:10},b=M.bar(v),d=N.km(M.geo(v,W,H,0,H/2),M.geo(v,W,H,b.w,H/2));ok(Math.abs(d-10)<.1,'比例尺寫 10 公里，那一段真的是 10 公里：'+d)}
+    /* 內建的簡圖 */
+    const D=M.land(),pts=D.flatMap(c=>c.P.flat()),d=M.path([[[120.5,24],[120.6,24],[120.6,24.1]]]),m=d.match(/^M([\d.]+) ([\d.]+)L/),v={c:{lat:24.03,lng:120.52},z:9.3},vb=M.box(v,W,H),p=M.px(v,W,H,{lat:24,lng:120.5});
+    ok(D.length===22&&new Set(D.map(c=>c.n)).size===22&&D.every(c=>/[縣市]$/.test(c.n)&&c.P.length&&c.P.every(R=>R.length>=3)&&c.c.lat>21.8&&c.c.lat<26.5&&c.c.lng>118&&c.c.lng<122.1)&&['連江縣','金門縣','澎湖縣','臺東縣'].every(n=>D.some(c=>c.n===n))&&pts.length>1500&&pts.length<9000&&pts.every(q=>q[0]>118.1&&q[0]<122.2&&q[1]>21.7&&q[1]<26.5)&&M.land()===D,`簡圖：22 個縣市、${pts.length} 個點，都在臺灣附近`);
+    ok(m&&/Z$/.test(d)&&!/NaN|undefined/.test(D.map(c=>M.path(c.P)).join(''))&&near((+m[1]-vb[0])/vb[2]*W,p.x,.2)&&near((+m[2]-vb[1])/vb[3]*H,p.y,.2)&&near(vb[2]/vb[3],W/H,1e-3),'簡圖和圖磚、點用同一套座標：疊在一起不會歪');
+    /* 狀態、代號 */
+    ok(M.st({done:0,X:[1,2]})==='no'&&M.st({done:1,X:[1,2],left:0})==='part'&&M.st({done:2,X:[1,2],left:3})==='part'&&M.st({done:2,X:[1,2],left:0})==='ok','地點的狀態：都會勘了、做到一半、還沒開始');
+    ok(J(M.BASE.map(q=>q[0]))==='["e","p",""]'&&J(M.SHOW.map(q=>q[0]))==='["","no","prob","todo"]'&&J(M.ST.map(q=>q[0]))==='["ok","part","no","todo"]'&&['xlsx','csv','kml','gale'].every(v=>S.opt({outo:{rf:v}}).rf===v)&&S.opt({outo:{rf:'zzz'}}).rf==='xlsx','存在設定裡的代號沒有改名（只能新增）');
+    ok(J(M.opt({}))==='{"b":"e","w":""}'&&J(M.opt({map:{b:'p',w:'todo'}}))==='{"b":"p","w":"todo"}'&&J(M.opt({map:{b:'',w:'prob'}}))==='{"b":"","w":"prob"}'&&[null,'x',5,[1],{b:'<b>',w:{}},{b:7}].every(v=>J(M.opt({map:v}))==='{"b":"e","w":""}'),'地圖的設定：壞掉的、別支手機來的不認得就用預設')}
+  /* ---------- 名單上的位置：排序、導航都認得 ---------- */
+  {const u=(post,grp='第八岸巡隊')=>({br:'甲分署',grp,post}),mk=(id,f)=>{const x=Q.blank(id,now,'fixed');x.code=id.toUpperCase();f&&f(x);return x},
+      X=[mk('a',x=>{x.unit=u('甲山安檢所');x.geo={lat:24.5,lng:120.6}}),mk('b',x=>{x.unit=u('乙水安檢所')}),mk('c',x=>{x.unit=u('丙港安檢所');x.addr='苗栗縣泰安鄉溪邊路 1 號'}),mk('d',x=>{x.unit=u('丁溪安檢所')}),mk('e',x=>{x.unit=u('戊灣安檢所')}),mk('f',x=>{x.unit=u('己嶺安檢所')})],
+      R0=R.add({v:1,L:[]},[{...u('甲山安檢所'),lat:24.9,lng:120.9},{...u('乙水安檢所'),lat:24.3,lng:120.5},{...u('丙港安檢所'),lat:23.9,lng:120.3},{...u('丁溪安檢所'),lat:27.9,lng:120.3},{...u('戊灣安檢所')},{...u('己嶺安檢所'),lat:24.7,lng:120.7}],now).R,
+      ext=R.ext(R.link(R.match(R0,R.places(X,N.where(X))))),at=N.where(X,x=>x.id==='f'?[{lat:24.71,lng:120.71}]:[],ext),by=id=>at.get(id)&&at.get(id).by,L=T.stops(X,at,{looked:I.looked,open:()=>0}),s=id=>L.find(q=>q.X.some(x=>x.id===id));
+    ok(by('a')==='geo'&&at.get('a').lat===24.5&&by('b')==='ro'&&at.get('b').lat===24.3&&by('c')==='ro'&&at.get('c').lat===23.9&&by('f')==='ph'&&!['geo','ph','ro','addr'].includes(by('d'))&&!['geo','ph','ro','addr'].includes(by('e')),'在哪裡：自己填的座標 → 照片 → 名單上的位置 → 地址；名單上位置可疑的、沒寫的不用：'+J(['a','b','c','d','e','f'].map(by)));
+    ok(s('a').tb==='geo'&&s('b').tb==='ro'&&s('b').to==='24.3,120.5'&&s('c').tb==='ad'&&/泰安/.test(s('c').to)&&s('d').tb===''&&s('d').to===''&&s('f').tb==='geo','導航：有座標用座標，地址寫得出鄉鎮的用地址，都沒有才用名單上的位置：'+J(L.map(q=>[q.tb,q.to])));
+    ok(R.doubt({lat:27.9,lng:120.3,ad:''})==='不在臺灣附近'&&R.doubt({lat:24.5,lng:112,ad:''})==='不在臺灣附近'&&R.doubt({lat:10.38,lng:114.37,ad:''})===''&&R.doubt({lat:24.4,lng:120.9,ad:'苗栗縣泰安鄉溪邊路 1 號'})===''&&/^離地址寫的.*泰安.*約 \d+ 公里$/.test(R.doubt({lat:22.6,lng:120.3,ad:'苗栗縣泰安鄉溪邊路 1 號'}))&&R.doubt({lat:22.6,lng:120.3,ad:'苗栗縣泰安鄉溪邊路 1 號',ck:true})===''&&R.doubt({lat:null,lng:null,ad:'x'})==='','位置可疑：不在臺灣附近、離地址寫的鄉鎮 40 公里以上；使用者說沒錯就不再提')}
+  /* ---------- 名單：清冊跟著隊部走，一個點一個點的不跟 ---------- */
+  {const u=(post,grp='第八岸巡隊')=>({br:'甲分署',grp,post}),TT=[['名稱','緯度','經度'],['第八岸巡隊',24.5,120.9],['甲山安檢所',24.4,120.8],['第九岸巡隊',24.1,120.6],['乙水安檢所',24,120.5]];
+    ok(R.table(TT).L.map(q=>q.grp).join()==='第八岸巡隊,第八岸巡隊,第九岸巡隊,第九岸巡隊'&&R.table(TT,1).L.map(q=>q.grp).join()==='第八岸巡隊,,第九岸巡隊,','清冊的安檢所跟著上面那一列隊部；地圖檔、站臺檔的順序沒有意義，不跟');
+    const R1=R.add({v:1,L:[]},[{...u(''),lat:24.5,lng:120.9},{...u('甲山安檢所'),lat:24.4,lng:120.8},{...u('','第九岸巡隊'),lat:24.1,lng:120.6},{...u('乙水安檢所','第九岸巡隊'),lat:24,lng:120.5},{...u('丙港安檢所'),lat:24.45,lng:120.85}],now).R,rows=R.rows(R.match(R1,[]),()=>'');
+    for(const [n,T1] of [['站臺檔',R.json(JSON.parse(R.toGale(rows))).T],['地圖檔',R.kml(R.toKml(rows))],['CSV',R.csv(R.toCsv(rows))]]){const a=R.add(R1,R.table(T1,n!=='CSV').L,'2027-02-01T00:00:00.000Z');ok(a.add===0&&a.upd===0&&a.same===5&&J(a.R)===J(R1),n+'匯出再匯入：不會多出同名的單位，也不會改到：'+J([a.add,a.upd,a.same]))}
+    /* 還不確定是不是同一個的：匯出那一列只寫名單自己的。對方的地址、座標寫進去的話，再匯入就變成它的了 */
+    {const x=Q.blank('m1',now,'fixed');x.unit=u('丙港安檢所');x.addr='苗栗縣泰安鄉溪邊路 9 號';x.geo={lat:24.31,lng:120.51};const Rm=R.add({v:1,L:[]},[{...u('丙巷安檢所'),lat:24.3,lng:120.5}],now).R,pl=()=>R.places([x],N.where([x],()=>[])),dv=D=>D.map(q=>q.id).join(),Mm=R.match(Rm,pl()),r=R.rows(Mm,dv);
+      ok(Mm.rows[0].st==='maybe'&&r.length===1&&r[0].st==='不確定'&&r[0].ad===''&&r[0].lat===24.3&&r[0].lng===120.5&&r[0].src==='名單'&&r[0].dev==='可能是「丙港安檢所」：m1','不確定是不是同一個：匯出時不帶對方的地址、座標：'+J(r));
+      const ry=R.rows(R.match(R.yes(Rm,0,Mm.rows[0].m[0].k,now),pl()),dv);ok(ry.length===1&&ry[0].st==='已建立'&&ry[0].ad==='苗栗縣泰安鄉溪邊路 9 號'&&ry[0].lat===24.31&&ry[0].src==='自己量的'&&ry[0].dev==='m1','說過是同一個之後才帶：'+J(ry))}
+    ok(R.toCsv(rows).replace(/^\uFEFF/,'').split('\r\n')[0]==='分署,隊,單位,地址,北緯,東經,座標來源,狀態,設備,備註'&&JSON.parse(R.toGale([...rows,{...rows[0],post:'沒有座標的',lat:'',lng:''}])).body.stations.length===5,'第一列一定是欄位名稱（前面加標題列，別的軟體匯入會認錯）；沒有座標的放不進站臺檔')}
+  /* ---------- 名單：亂數 ---------- */
+  {const NM=['甲山','乙水','丙港','丁溪','戊灣','己嶺','庚坪','辛崙'],KD=['安檢所','漁港安檢所','機動巡邏站'],GR=['第八岸巡隊','第九岸巡隊'],e=()=>({br:rnd(4)?'甲分署':'',grp:GR[rnd(2)],post:rnd(8)?NM[rnd(8)]+KD[rnd(3)]:'',ad:rnd(3)?'':'苗栗縣泰安鄉溪邊路 '+rnd(30)+' 號',lat:rnd(3)?24+rnd(100)/100:null,lng:120.5+rnd(50)/100,nt:rnd(5)?'':'備註'+rnd(9)}),tm=i=>`2027-01-${String(1+i%28).padStart(2,'0')}T00:00:00.000Z`;let bad=0,why='';
+    for(let t=0;t<200;t++){let A={v:1,L:[]},B={v:1,L:[]};for(let i=0;i<12;i++){const w=rnd(6),side=rnd(2),R0=side?A:B,s0=J(R0);let R1=R0;
+        if(w<3)R1=R.add(R0,Array.from({length:1+rnd(4)},e),tm(i)).R;else if(R0.L.length){const j=rnd(R0.L.length);R1=w===3?R.drop(R0,j,tm(i)):w===4?R.set(R0,j,{no:!rnd(2),.../* 「位置沒錯」只有有位置的才按得到 */(R0.L[j].lat!=null?{ck:!rnd(2)}:{})},tm(i)):R.nope(R0,j,'k'+rnd(3),tm(i))}
+        if(J(R0)!==s0){bad++;why='改到傳進來的'}if(side)A=R1;else B=R1}
+      const AB=R.merge(A,B),BA=R.merge(B,A),ids=Z=>Z.L.map(R.id).sort().join('|');
+      if(ids(AB)!==ids(BA)){bad++;why='誰先誰後不一樣'}if(J(R.merge(AB,B))!==J(AB)||J(R.merge(AB,A))!==J(AB)){bad++;why='再匯入一次變了'}if(J(R.clean(JSON.parse(J(AB))))!==J(AB)){bad++;why='存起來再讀不一樣'}
+      for(const Z of [A,B])for(const x of Z.L){const y=AB.L.find(q=>R.id(q)===R.id(x));if(!y||y.u<x.u){bad++;why='少了一筆，或變舊了'}}if(new Set(AB.L.map(R.id)).size!==AB.L.length){bad++;why='同一個單位兩筆'}}
+    ok(!bad,'亂數 200 輪：兩支手機各改各的再互相匯入，誰先誰後結果一樣、再匯入一次不會變、每一筆都還在、傳進來的不動：'+why);
+    bad=0;why='';for(let t=0;t<300;t++){const Rr=R.add({v:1,L:[]},Array.from({length:rnd(14)},e),now).R,X=Array.from({length:rnd(14)},(_,i)=>{const x=Q.blank('x'+i,now,['fixed','car','boat'][rnd(3)]),q=e();x.code='C'+i;x.unit=Q.cleanUnit({br:q.br,grp:q.grp,post:q.post});if(rnd(2))x.geo={lat:24+rnd(100)/100,lng:120.5+rnd(50)/100};return x}),P=R.places(X,N.where(X)),m=R.match(Rr,P),c=R.tally(m),used=[...m.rows.flatMap(r=>r.m),...m.extra].map(p=>p.k),n=R.live(Rr).length;
+      if(new Set(used).size!==used.length||used.length!==P.length){bad++;why='有地點算了兩次或沒算到'}if(P.flatMap(p=>p.X).length!==X.length||new Set(P.flatMap(p=>p.X.map(x=>x.id))).size!==X.length){bad++;why='有設備不在任何地點'}
+      if(m.rows.length!==n||c.all!==n||c.ok+c.like+c.maybe+c.miss+c.no!==n||c.extra!==m.extra.length){bad++;why='加起來不等於名單的筆數 '+J(c)+' '+n}
+      if(m.rows.some(r=>r.st==='miss'&&r.m.length||['ok','as','like','maybe'].includes(r.st)&&!r.m.length)){bad++;why='狀態和配到的地點對不起來'}}
+    ok(!bad,'亂數 300 輪：每個地點剛好算在名單的一筆（或「名單上沒有」）裡、每一臺剛好在一個地點；已建立、不確定、還沒建立、不用建立加起來等於名單的筆數：'+why)}
+  /* ---------- 名單：座標的寫法、名稱拆三格、比對 ---------- */
+  {
+    // 座標
+    const near=(a,b)=>Math.abs(a-b)<1e-6;
+    ok(near(R.deg('24.512345'),24.512345)&&near(R.deg('N24.512345°'),24.512345)&&near(R.deg('E120.5°'),120.5)&&near(R.deg(24.7),24.7),'小數');
+    ok(near(R.deg('24°30\'0.3"'),24+30/60+0.3/3600)&&near(R.deg('24度30分0.3秒'),24+30/60+0.3/3600)&&near(R.deg('北緯 24 度 30 分 0.3 秒'),24+30/60+0.3/3600)&&near(R.deg("24°30.005'"),24+30.005/60),'度分秒：'+R.deg('北緯 24 度 30 分 0.3 秒'));
+    ok(near(R.deg('N23.11.222°'),23+11.222/60)&&near(R.deg('E120.33.444°'),120+33.444/60)&&near(R.deg('24.30.30'),24+30/60+30/3600),'度.分.千分之一分：'+R.deg('N23.11.222°'));
+    ok(Number.isNaN(R.deg(''))&&Number.isNaN(R.deg('abc'))&&Number.isNaN(R.deg('24.70.1'))&&Number.isNaN(R.deg('24°61\'')),'看不懂');
+    ok(R.deg('S24.5')===-24.5&&R.deg('W120')===-120&&R.deg('-24.5')===-24.5,'南、西：'+R.deg('-24.5'));
+    ok(J(R.fix(120.5,24.5))===J({lat:24.5,lng:120.5})&&R.fix(2700000,200000)==='tm'&&R.fix(NaN,1)===null,'放反、TWD97');
+    ok(J(R.pair('N24.512345° E120.654321°'))===J({lat:24.512345,lng:120.654321}),'一格兩個：'+J(R.pair('N24.512345° E120.654321°')));
+    ok(J(R.pair('120.654321, 24.512345'))===J({lat:24.512345,lng:120.654321})&&J(R.pair('24.512345,120.654321'))===J({lat:24.512345,lng:120.654321}),'一格兩個（沒寫方向）：'+J(R.pair('120.654321, 24.512345')));
+    ok(J(R.pair('東經 120 度 30 分 0 秒　北緯 24 度 30 分 0 秒'))===J({lat:24.5,lng:120.5}),'GEO.text 的寫法：'+J(R.pair('東經 120 度 30 分 0 秒　北緯 24 度 30 分 0 秒')));
+    ok(J(R.pair('N23.11.222° E120.33.444°'))===J({lat:+(23+11.222/60).toFixed(6),lng:+(120+33.444/60).toFixed(6)}),'清冊的寫法：'+J(R.pair('N23.11.222° E120.33.444°')));
+    ok(R.pair('24.7')===null&&R.pair('')===null&&R.pair('1,2,3')===null,'不是兩個');
+    // 名稱
+    ok(J(R.name('甲分署第八岸巡隊甲山安檢所'))===J({br:'甲分署',grp:'第八岸巡隊',post:'甲山安檢所',nt:''}),'名稱拆三格：'+J(R.name('甲分署第八岸巡隊甲山安檢所')));
+    ok(J(R.name('甲分署 › 第八岸巡隊 › 甲山安檢所'))===J({br:'甲分署',grp:'第八岸巡隊',post:'甲山安檢所',nt:''}),'有箭頭的：'+J(R.name('甲分署 › 第八岸巡隊 › 甲山安檢所')));
+    ok(J(R.name('第八岸巡隊（第九巡防區）'))===J({br:'',grp:'第八岸巡隊',post:'',nt:'第九巡防區'}),'隊部：'+J(R.name('第八岸巡隊（第九巡防區）')));
+    ok(J(R.name('第九機動巡邏站(甲山)'))===J({br:'',grp:'',post:'第九機動巡邏站(甲山)',nt:''})&&J(R.name('甲山漁港安檢所'))===J({br:'',grp:'',post:'甲山漁港安檢所',nt:''}),'沒有隊的');
+    ok(J(R.name('第八一岸巡中隊'))===J({br:'',grp:'',post:'第八一岸巡中隊',nt:''}),'中隊不是隊：'+J(R.name('第八一岸巡中隊')));
+    // parts
+    const pt=s=>{const p=R.parts(s);return [p.t,p.c,p.q,p.h].join('|')};
+    ok(pt('甲山漁港安檢所')==='p|甲山|漁|'&&pt('甲山安檢所')==='p|甲山||'&&pt('甲山檢所')==='p|甲山||'&&pt('甲山商')==='|甲山|商|'&&pt('甲山')==='|甲山||'&&pt('')==='h|||','種類：'+['甲山漁港安檢所','甲山檢所','甲山商','甲山'].map(pt));
+    ok(pt('第九機動巡邏站(甲山)')==='m|第九||甲山'&&pt('甲山機動巡邏站')==='m|甲山||'&&pt('甲山巡邏站')==='m|甲山||'&&pt('第八一岸巡中隊')==='c|第八一岸巡||'&&pt('甲山執檢站')==='p|甲山||','巡邏站、中隊：'+['第九機動巡邏站(甲山)','第八一岸巡中隊','甲山執檢站'].map(pt));
+    ok(pt('甲山工業港安檢所')==='p|甲山|工|'&&pt('甲山港安檢所')==='p|甲山|港|'&&pt('漁港安檢所')==='p|漁港||','港：'+['甲山工業港安檢所','甲山港安檢所','漁港安檢所'].map(pt));
+    // 比對
+    const st=(id,u,o={})=>{const x=Q.blank(id,now,o.kind||'fixed');x.code=id;x.unit=Q.cleanUnit(u);delete o.kind;Object.assign(x,o);return x},B='甲分署',G='第八岸巡隊',G2='第九岸巡隊';
+    const ro=L=>R.add({v:1,L:[]},L,now).R;
+    const run=(L,X)=>{const r=ro(L),at=N.where(X,()=>[]),M=R.match(r,R.places(X,at));return {r,M,s:M.rows.map(q=>q.st+(q.m.length?':'+q.m.map(p=>p.X.map(x=>x.id).join('+')).join(','):'')).join(' '),x:M.extra.map(p=>p.X[0].id).join()}};
+    let q=run([{br:B,grp:G,post:'甲山安檢所'},{br:B,grp:G,post:'乙水漁港安檢所'},{br:B,grp:G,post:'丙港安檢所'},{br:B,grp:G,post:''}],[st('a',{br:B,grp:G,post:'甲山安檢所'}),st('b',{br:B,grp:G,post:'乙水安檢所'}),st('h',{br:B,grp:G,post:'值班臺'}),st('z',{br:B,grp:G,post:'丁溪安檢所'})]);
+    ok(q.s==='ok:a like:b miss ok:h'&&q.x==='z','基本：'+q.s+' / '+q.x);
+    q=run([{br:B,grp:G,post:'甲山漁港安檢所'},{br:B,grp:G,post:'甲山商港安檢所'}],[st('a',{br:B,grp:G,post:'甲山安檢所'})]);ok(q.s==='maybe:a miss'&&!q.x,'兩筆一樣像：不可以自己挑：'+q.s);
+    q=run([{br:B,grp:G,post:'甲山漁港安檢所'},{br:B,grp:G,post:'甲山商港安檢所'}],[st('a',{br:B,grp:G,post:'甲山商'})]);ok(q.s==='miss like:a'&&!q.x,'簡寫「甲山商」→ 商港：'+q.s);
+    q=run([{br:B,grp:G,post:'甲山漁港安檢所'},{br:B,grp:G,post:'甲山商港安檢所'}],[st('a',{br:B,grp:G,post:'甲山漁港安檢所'}),st('b',{br:B,grp:G,post:'甲山商港'})]);ok(q.s==='ok:a like:b'&&!q.x,'一個一樣、一個簡寫：'+q.s);
+    q=run([{br:B,grp:G,post:'第九機動巡邏站(甲山)'},{br:B,grp:G,post:'甲山安檢所'}],[st('a',{br:B,grp:G,post:'甲山機動巡邏站'}),st('b',{br:B,grp:G,post:'甲山檢所'})]);ok(q.s==='like:a like:b'&&!q.x,'巡邏站和安檢所同地名、不會配錯：'+q.s);
+    q=run([{br:B,grp:G,post:'甲山安檢所'}],[st('a',{br:B,grp:G,post:'甲三安檢所'})]);ok(q.s==='maybe:a','錯一個字：要問：'+q.s);
+    q=run([{br:B,grp:G,post:'甲山安檢所'}],[st('a',{br:B,grp:G2,post:'甲山安檢所'})]);ok(q.s==='maybe:a','隊不一樣：要問：'+q.s+' '+q.M.rows[0].s);
+    q=run([{br:'',grp:'',post:'甲山安檢所'}],[st('a',{br:B,grp:G,post:'甲山安檢所'})]);ok(q.s==='like:a'||q.s==='ok:a','名單沒寫隊：'+q.s);
+    q=run([{br:B,grp:G,post:'甲山安檢所'}],[st('a',{br:B,grp:G,post:'甲山安檢所'}),st('b',{br:B,grp:G,post:'甲山檢所'})]);ok(q.s==='ok:a,b'&&!q.x,'同一個單位打了兩種寫法：'+q.s+' / '+q.x);
+    q=run([{br:B,grp:G,post:'甲山安檢所'},{br:B,grp:G,post:'乙水安檢所',no:true}],[]);ok(q.s==='miss no','不用建立：'+q.s);
+    q=run([{br:B,grp:G,post:'甲山安檢所'}],[st('c',{br:B,grp:G,post:'甲山安檢所'},{kind:'car'})]);ok(q.s==='ok:c','只有車也算有這個單位：'+q.s);
+    q=run([{br:B,grp:'',post:''}],[st('a',{br:B,grp:'',post:''})]);ok(q.s==='ok:a','只寫到分署：'+q.s);
+    q=run([{br:B,grp:G,post:''}],[st('a',{br:B,grp:G,post:'甲山安檢所'})]);ok(q.s==='miss'&&q.x==='a','隊部和安檢所不是同一個：'+q.s);
+    q=run([{br:B,grp:G,post:'台丙漁港安檢所'}],[st('a',{br:B,grp:G,post:'臺丙安檢所'})]);ok(q.s==='like:a','台、臺一樣：'+q.s);
+    const fa=(post,lat)=>run([{br:B,grp:G,post:'甲山漁港安檢所',lat:24.5,lng:120.7}],[st('a',{br:B,grp:G,post},{geo:{lat,lng:120.7}})]).s;ok(fa('甲山安檢所',24.55)==='like:a'&&fa('甲山安檢所',24.7)==='maybe:a'&&fa('甲山漁港安檢所',24.7)==='ok:a'&&fa('甲二安檢所',24.7)==='miss'&&fa('辛崙安檢所',24.501)==='maybe:a','座標差 10 公里以上：名稱幾乎一樣的要問，其他的不算；就在旁邊但名稱不一樣的也要問：'+[fa('甲山安檢所',24.55),fa('甲山安檢所',24.7),fa('甲山漁港安檢所',24.7),fa('甲二安檢所',24.7),fa('辛崙安檢所',24.501)]);
+    // 使用者的決定
+    {const X=[st('a',{br:B,grp:G,post:'甲三安檢所'}),st('b',{br:B,grp:G,post:'勤務中心'})],r0=ro([{br:B,grp:G,post:'甲山安檢所'},{br:B,grp:G,post:''}]),P0=R.places(X,new Map()),ka=P0[0].k,kb=P0[1].k;
+      let r=R.yes(r0,0,ka,now),M=R.match(r,P0);ok(M.rows[0].st==='as'&&M.extra.length===1,'說過是同一個');
+      r=R.nope(r0,0,ka,now);M=R.match(r,P0);ok(M.rows[0].st==='miss'&&M.extra.length===2,'說過不是：不再問');
+      r=R.yes(r0,1,kb,now);M=R.match(r,P0);ok(M.rows[1].st==='as'&&M.rows[1].m[0].X[0].id==='b','名單上沒有的，指定給隊部');
+      r=R.yes(R.yes(r0,1,ka,now),0,ka,now);ok(J(r.L.map(e=>e.al))===J([[ka],[]]),'一個地方只算在一筆：'+J(r.L.map(e=>e.al)));
+      ok(J(r0.L.map(e=>e.al))===J([[],[]]),'不改傳進來的')}
+    // 位置
+    {const X=[st('a',{br:B,grp:G,post:'甲山安檢所'}),st('b',{br:B,grp:G,post:'乙水安檢所'},{geo:{lat:24.1,lng:120.6}}),st('c',{br:B,grp:G,post:'甲山安檢所'},{kind:'car'})],r=ro([{br:B,grp:G,post:'甲山安檢所',lat:24.5,lng:120.7},{br:B,grp:G,post:'乙水安檢所',lat:24.3,lng:120.5}]);
+      const at0=N.where(X,()=>[]),M=R.match(r,R.places(X,at0)),K=R.link(M),at=N.where(X,()=>[],R.ext(K));
+      ok(at.get('a').by==='ro'&&at.get('a').lat===24.5&&at.get('b').by==='geo'&&at.get('b').lat===24.1&&at.get('c').by==='ro','沒有座標的用名單上的；自己量到的優先：'+J([...at]));
+      ok(M.rows[1].far>20&&!M.rows[0].far,'差很多要說：'+M.rows[1].far)}
+    {const c=st('c',{br:B,grp:G,post:'丙港安檢所'},{kind:'car'}),f=st('f',{br:B,grp:G,post:'甲三安檢所'}),at=N.where([c,f],x=>x.id==='c'?[{lat:24.9,lng:120.9}]:[]),P=R.places([c,f],at),r=ro([{br:B,grp:G,post:'甲山安檢所',lat:24.5,lng:120.7}]),M=R.match(r,P);
+      ok(P.length===2&&P.every(p=>p.g===null),'車子拍的照片是在外面拍的，不當成單位的位置');ok(M.rows[0].st==='maybe'&&!N.where([f],()=>[],R.ext(R.link(M))).has('f'),'還不確定是不是同一個的，不拿名單上的位置來用')}
+    ok(R.doubt({lat:27.7,lng:120.8,ad:'',ck:false})==='不在臺灣附近'&&/公里/.test(R.doubt({lat:22.6,lng:120.3,ad:'苗栗縣泰安鄉溪邊路',ck:false}))&&R.doubt({lat:22.6,lng:120.3,ad:'苗栗縣泰安鄉溪邊路',ck:true})===''&&R.doubt({lat:24.5,lng:120.95,ad:'苗栗縣泰安鄉溪邊路'})==='','可疑的位置：'+R.doubt({lat:22.6,lng:120.3,ad:'苗栗縣泰安鄉溪邊路',ck:false}));
+    // 表格
+    {const T=[['名稱','地址','緯度','經度','備註'],['甲分署','臺中市石岡區豐勢路 1 號','24.27','120.78',''],['第八岸巡隊（第九巡防區）','36001苗栗縣泰安鄉溪邊路 2 號','24.5','120.9',''],['甲山漁港安檢所','','N24.51°','E120.71°','x'],['第九機動巡邏站(甲山)','','','',''],['第九岸巡隊','','24.0','120.4',''],['乙水安檢所','','120.5','24.1',''],['','','','',''],['丙港安檢所','','abc','','']],o=R.table(T);
+      ok(!o.err&&o.L.length===7&&J(o.L.map(e=>[e.br,e.grp,e.post].join('/')))===J(['甲分署//','甲分署/第八岸巡隊/','甲分署/第八岸巡隊/甲山漁港安檢所','甲分署/第八岸巡隊/第九機動巡邏站(甲山)','甲分署/第九岸巡隊/','甲分署/第九岸巡隊/乙水安檢所','甲分署/第九岸巡隊/丙港安檢所']),'隊往下帶：'+J(o.L&&o.L.map(e=>[e.br,e.grp,e.post].join('/'))));
+      ok(o.L[5].lat===24.1&&o.L[5].lng===120.5&&J(o.bad)===J(['丙港安檢所'])&&o.L[1].nt==='第九巡防區'&&o.L[2].nt==='x'&&o.L[2].lat===24.51&&o.L[1].ad==='苗栗縣泰安鄉溪邊路 2 號','前面的郵遞區號拿掉、放反的換回來、看不懂的列出來：'+J(o.bad)+J(o.L[5]));
+      ok(R.table([['a','b'],['1','2']]).err&&R.table([]).err&&R.table([['名稱'],['']]).err,'沒有名稱那一欄')}
+    {const o=R.table([['項次','地區','機關(單位)名稱','郵遞區號','地址','X座標','Y座標'],['1','甲分署','甲山安檢所','360','苗栗縣泰安鄉溪邊路','120.9','24.5']]);ok(!o.err&&J(o.L.map(e=>[e.br,e.grp,e.post,e.ad,e.lat,e.lng]))===J([['甲分署','','甲山安檢所','苗栗縣泰安鄉溪邊路',24.5,120.9]]),'政府開放資料的欄位：'+J(o))}
+    // CSV、Excel
+    ok(J(R.csv('\uFEFF名稱,地址\r\n"甲山,安檢所","a ""b""\nc"\r\n\r\n乙,丙\n'))===J([['名稱','地址'],['甲山,安檢所','a "b"\nc'],['乙','丙']]),'CSV：'+J(R.csv('\uFEFF名稱,地址\r\n"甲山,安檢所","a ""b""\nc"\r\n\r\n乙,丙\n')));
+    ok(J(R.csv('名稱\t地址\n甲\t乙'))===J([['名稱','地址'],['甲','乙']])&&J(R.csv('名稱;地址\n甲;乙'))===J([['名稱','地址'],['甲','乙']]),'TSV、分號');
+    ok(J(R.sheet('<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1"><v>24.5</v></c></row></sheetData>','<sst><si><r><t>甲</t></r><r><t xml:space="preserve">山 </t></r><rPh sb="0" eb="1"><t>ㄐㄧㄚ</t></rPh></si></sst>'))===J([['甲山 ','','24.5']]),'Excel：注音不是內容；中間空的格子要留著，不然後面的會往前移');
+  }
+  /* ---------- 名單：各種檔案來回、兩支手機合併 ---------- */
+  {
+    const st=(id,u,o={})=>{const x=Q.blank(id,now,o.kind||'fixed');x.code=id;x.unit=Q.cleanUnit(u);delete o.kind;Object.assign(x,o);return x},B='甲分署',G='第八岸巡隊',G2='第九岸巡隊';
+    const r0=R.add({v:1,L:[]},[{br:B,grp:G,post:'',ad:'苗栗縣泰安鄉溪邊路 1 號',lat:24.5,lng:120.9,nt:'第九巡防區'},{br:B,grp:G,post:'甲山漁港安檢所',ad:'a & <b> "c"',lat:24.51,lng:120.71},{br:B,grp:G,post:'第九機動巡邏站(甲山)'},{br:B,grp:G2,post:'乙水安檢所',lat:24.1,lng:120.5,no:true},{br:B,grp:G2,post:'丙港安檢所',nt:'備,註\n第二行'}],now).R;
+    const X=[st('a',{br:B,grp:G,post:'甲山安檢所'},{geo:{lat:24.5111,lng:120.7111},addr:'茄萣區海邊路 3 號'}),st('z',{br:B,grp:G2,post:'丁溪安檢所'},{addr:'和平島路 9 號'})];
+    const M=R.match(r0,R.places(X,N.where(X,()=>[]))),L=R.rows(M,D=>D.map(x=>x.code).join('、'));
+    ok(L.length===6&&L[5].post==='丁溪安檢所'&&L[5].st==='名單上沒有'&&L[5].ad==='和平島路 9 號'&&L[5].dev==='z'&&J([L[1].lat,L[1].lng,L[1].src,L[1].st,L[1].dev])==='[24.5111,120.7111,"自己量的","已建立","a"]'&&J([L[3].st,L[3].src,L[2].src])==='["不用建立","名單",""]','匯出的每一列：名單上的全部，再加手機裡多出來的；座標先用自己量的');
+    ok(R.rows(R.match(R.add({v:1,L:[]},[{br:B,grp:G,post:'辛崙安檢所',ad:'苗栗縣泰安鄉溪邊路 3 號',lat:23.05,lng:120.21}],now).R,[]))[0].lat===''&&R.toKml(L).includes('<coordinates>120.7111,24.5111</coordinates>')&&R.toCsv(L)[0]==='\uFEFF','可疑的位置不匯出；KML 先寫經度再寫緯度；CSV 開頭有 BOM（沒有的話 Excel 打開是亂碼）');
+    // 匯出再匯入：名單要一樣（已建立的那一筆座標換成自己量的；名單上沒有的會變成新的一筆）
+    const back=(T,tag)=>{const o=R.table(T);if(o.err)return ok(false,tag+'：'+o.err);const a=o.L.map(e=>[e.br,e.grp,e.post,e.ad,e.lat,e.lng,e.nt,e.no]),b=L.map(r=>[r.br,r.grp,r.post,r.ad,r.lat===''?null:r.lat,r.lng===''?null:r.lng,r.nt,r.st==='不用建立']);ok(J(a)===J(b),tag+' 來回不一樣：\n'+J(a)+'\n'+J(b))};
+    const parts=R.xlsx(L),get=nm=>parts.find(p=>p.name===nm).data;back(R.sheet(get('xl/worksheets/sheet1.xml'),get('xl/sharedStrings.xml')),'Excel');
+    back(R.csv(R.toCsv(L)),'CSV');
+    {const T=R.kml(R.toKml(L)),o=R.table(T);const a=o.L.map(e=>[e.br,e.grp,e.post,e.lat,e.lng]),b=L.filter(r=>r.lat!=='').map(r=>[r.br,r.grp,r.post,r.lat,r.lng]);ok(J(a)===J(b),'KML 來回：\n'+J(a)+'\n'+J(b))}
+    {const o=R.json(JSON.parse(R.toGale(L)));const t=R.table(o.T);ok(!t.err&&t.L.length===L.filter(r=>r.lat!=='').length,'風哨檔來回：'+J(t))}
+    // 其他 JSON
+    {let o=R.json({type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:[120.9,24.5]},properties:{項次:1,地區:'甲分署','機關(單位)名稱':'甲山安檢所',地址:'苗栗縣泰安鄉溪邊路',X座標:120.9,Y座標:24.5}}]}),t=R.table(o.T);ok(!t.err&&J(t.L.map(e=>[e.br,e.post,e.lat,e.lng,e.ad]))===J([['甲分署','甲山安檢所',24.5,120.9,'苗栗縣泰安鄉溪邊路']]),'GeoJSON：'+J(t));
+      o=R.json({galepost:'full1',scope:{kind:'all'},db:{stations:[{name:'甲山安檢所',type:'t1',lat:24.5,lng:120.9},{name:'乙水瞭望哨',type:'t2',lat:'24.1',lng:'120.5'},{name:'沒座標',type:'t1',lat:null,lng:null}],types:[{id:'t1',label:'無線電'},{id:'t2',label:'瞭望哨'}]}});t=R.table(o.T);ok(!t.err&&t.L.length===3&&J(t.gs)===J([['無線電',2],['瞭望哨',1]])&&t.L[1].lat===24.1&&t.L[2].lat===null,'風哨備份：'+J(t));
+      o=R.json({tag:'argus-repeaters',v:1,ts:1,repeaters:[{name:'甲山中繼台',lat:24.5,lng:120.9,freqMHz:145,powerW:25}]});t=R.table(o.T);ok(!t.err&&t.L.length===1&&!J(t).includes('145'),'阿爾戈斯中繼台：只拿名稱和座標：'+J(t));
+      o=R.json({app:'阿爾戈斯',kind:'backup',version:1,data:{'argus.radio.v1':[{name:'甲山中繼台',lat:24.5,lng:120.9}],'argus.pin':'zzz','argus.lookouts.v1':[{name:'乙水瞭望哨',lat:24.1,lng:120.5}]}});t=R.table(o.T);ok(!t.err&&t.L.length===2&&!J(t).includes('zzz'),'阿爾戈斯整份備份：'+J(t));
+      ok(R.json({galepost:'enc1',salt:'a',iv:'b',data:'c'}).enc&&R.json({galepost:'enc1'}).err&&R.json({galepost:'team1'}).err&&/備份檔/.test(R.json({app:'mw-radio',stations:[{name:'甲'}]}).err)&&R.json(5).err&&R.json({}).err&&R.json([{name:'甲'}]).T,'其他：加密、隊伍、備份、不是資料');}
+    // add：更新、不變、做過的決定留著
+    {let a=R.add(r0,[{br:B,grp:G,post:'甲山漁港安檢所',lat:24.52,lng:120.72},{br:B,grp:G,post:'第九機動巡邏站(甲山)'},{br:'',grp:'',post:'丙港安檢所',ad:'新地址'},{br:B,grp:G,post:'戊灣安檢所'}],'2027-01-03T00:00:00.000Z');
+      ok(a.add===1&&a.upd===2&&a.same===1&&a.R.L.length===6&&a.R.L[1].lat===24.52&&a.R.L[1].ad==='a & <b> "c"'&&a.R.L[4].ad==='新地址'&&a.R.L[4].grp===G2&&a.R.L[4].nt==='備,註 第二行','新增、更新、一樣：'+J([a.add,a.upd,a.same])+J(a.R.L[4]));
+      const k='x\u0001y\u0001z';let r=R.yes(r0,1,k,now);a=R.add(r,[{br:B,grp:G,post:'甲山漁港安檢所',lat:24.6,lng:120.8}],now);ok(J(a.R.L[1].al)===J([k])&&a.R.L[1].lat===24.6,'做過的決定留著');
+      r=R.set(R.set(r0,1,{ck:true},now),4,{no:true},now);const a1=R.add(r,[{br:B,grp:G,post:'甲山漁港安檢所',lat:24.51,lng:120.71},{br:B,grp:G2,post:'丙港安檢所',ad:'換地址'}],now),a2=R.add(r,[{br:B,grp:G,post:'甲山漁港安檢所',lat:24.6,lng:120.8}],now);ok(a1.R.L[1].ck===true&&a1.R.L[4].no===true&&a1.R.L[4].ad==='換地址'&&a2.R.L[1].ck===false,'再匯入一次：說過不用建立的還是不用；座標換了的，「位置沒錯」要重新看');
+      r=R.drop(r0,1,now);ok(r.L[1].x===1&&R.live(r).length===4&&R.match(r,[]).rows.length===4,'刪掉的不比');a=R.add(r,[{br:B,grp:G,post:'甲山漁港安檢所'}],now);ok(a.add===1&&!a.R.L[1].x&&a.R.L.length===5,'刪掉的再匯入：回來');
+      const m=R.merge(r0,R.drop(r0,1,'2027-02-01T00:00:00.000Z'));ok(m.L[1].x===1&&m.L.length===5,'比較晚刪的贏');const m2=R.merge(R.drop(r0,1,'2026-01-01T00:00:00.000Z'),r0);ok(!m2.L[1].x,'比較晚改的贏');
+      ok(J(R.clean(JSON.parse(J(r0))))===J(r0)&&R.clean(null).L.length===0&&R.clean({L:[1,'a',{},{br:'x'.repeat(99),post:'甲',lat:999,lng:1,al:[1,'k'],u:'bad'}]}).L.length===1&&J(R.clean({L:[{post:'甲',lat:999,lng:1,ck:true}]}).L[0])===J({...R.BLANK,post:'甲'}),'清洗：'+J(R.clean({L:[1,'a',{},{br:'x'.repeat(99),post:'甲',lat:999,lng:1,al:[1,'k'],u:'bad'}]})))}
+    // unitFor
+    {const U=[{br:'甲分署',grp:'第八岸巡隊',post:'甲山安檢所'}];ok(J(R.unitFor({br:'海洋署甲分署',grp:'第八岸巡隊',post:'乙水安檢所'},U))===J({br:'甲分署',grp:'第八岸巡隊',post:'乙水安檢所'})&&J(R.unitFor({br:'海洋署甲分署',grp:'',post:'乙水安檢所'},U))===J({br:'甲分署',grp:'',post:'乙水安檢所'})&&J(R.unitFor({br:'乙分署',grp:'第十岸巡隊',post:'丙港安檢所'},U))===J({br:'乙分署',grp:'第十岸巡隊',post:'丙港安檢所'})&&R.unitFor({br:'海洋署甲分署',grp:'第八岸巡隊',post:'乙水安檢所'},[...U,{br:'海洋署甲分署',grp:'第十岸巡隊',post:'x'}]).br==='甲分署','建立時的單位：'+J(R.unitFor({br:'海洋署甲分署',grp:'',post:'乙水安檢所'},U)))}
+  }
 }
 /* 換頁的路線 */
 {const J=JSON.stringify,e=(name,pid=null,iid=null)=>({name,pid,iid,t:'',y:5}),li=PA.HOME,st=e('station','a'),so=e('sort','a'),td=e('tidy');

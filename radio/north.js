@@ -1,7 +1,7 @@
 /* 由北到南：每一臺在多北邊。清單、會勘彙整、報告都可以照這個排（排序在 list.js）。由 tools/build-radio.js 接進無線電大師 */
 /*@@PURE-START*/
 /* ================= 由北到南（純邏輯） =================
- * 座標最準；沒有座標的看照片的座標；再沒有，看地址寫的是哪一個鄉鎮市區；都沒有，看同一個地方的別臺。車、船沒有自己的座標：看單位，再看同一隊的都在哪裡。
+ * 座標最準；沒有座標的看照片的座標；再來是單位名單上的位置（v41）；再沒有，看地址寫的是哪一個鄉鎮市區；都沒有，看同一個地方的別臺。車、船沒有自己的座標：看單位，再看同一隊的都在哪裡。
  * 只用來排順序：不改資料，也不會放進報告 */
 const NORTH=(()=>{
   /* 每個鄉鎮市區在北緯、東經幾度：各村里中心的平均，從內政部公開的村里界圖算的。跟實際位置差幾公里，排順序夠用 */
@@ -42,11 +42,13 @@ const NORTH=(()=>{
   /* 同一個地方：同一個安檢所；沒有安檢所的（隊部、巡防區），同一隊、不在某個安檢所的都算 */
   const spot=u=>!u.grp&&!u.post?'':RADIO.unitKey(u.post&&!RADIO.spot(u.post)?u:{...u,post:''});
   const team=u=>u.grp?RADIO.unitKey({...u,post:''}):'',mv=x=>x.kind==='car'||x.kind==='boat',mid=A=>[...A].sort((a,b)=>a-b)[A.length>>1],/* 中間那一個：有一張在別的地方拍的，不會被它拉走 */cen=A=>({lat:mid(A.map(g=>g.lat)),lng:mid(A.map(g=>g.lng))});
-  /* X＝看得到的設備、ph(x)＝那一臺照片的座標。回傳 id → {lat, lng, by, n}，不知道的不在裡面。
-   * 經度也有（排路線用）。by＝從哪裡知道的：geo 座標、ph 照片的座標、addr 地址（n＝哪個鄉鎮市區）、unit 同一個地方的別臺、team 同一隊的中間（只有車、船：固定臺不知道在哪裡，要讓使用者看得出來是漏填） */
-  function where(X,ph=()=>[]){const m=new Map(),at=new Map(),by=new Map(),RANK=['geo','ph','addr'];
-    for(const x of X){const has=x.geo&&x.geo.lat!=null,P=has?[]:ph(x).filter(g=>Number.isFinite(g.lat)),t=town(x.addr),w=has?{lat:x.geo.lat,lng:x.geo.lng,by:'geo'}:P.length?{...cen(P),by:'ph'}:t?{lat:t.lat,lng:t.lng,by:'addr',n:t.n}:null;if(!w)continue;
+  /* X＝看得到的設備、ph(x)＝那一臺照片的座標、ro(x)＝單位名單上那個單位的位置（沒有是 null）。回傳 id → {lat, lng, by, n}，不知道的不在裡面。
+   * 經度也有（排路線用）。by＝從哪裡知道的：geo 座標、ph 照片的座標、ro 名單上的位置、addr 地址（n＝哪個鄉鎮市區）、unit 同一個地方的別臺、team 同一隊的中間（只有車、船：固定臺不知道在哪裡，要讓使用者看得出來是漏填） */
+  function where(X,ph=()=>[],ro=()=>null){const m=new Map(),at=new Map(),by=new Map(),RANK=['geo','ph','ro','addr'];
+    for(const x of X){const has=x.geo&&x.geo.lat!=null,P=has?[]:ph(x).filter(g=>Number.isFinite(g.lat)),r=has||P.length?null:ro(x),t=r?null:town(x.addr),w=has?{lat:x.geo.lat,lng:x.geo.lng,by:'geo'}:P.length?{...cen(P),by:'ph'}:r?{lat:r.lat,lng:r.lng,by:'ro'}:t?{lat:t.lat,lng:t.lng,by:'addr',n:t.n}:null;if(!w)continue;
       m.set(x.id,w);const k=spot(x.unit),o=at.get(k);if(k&&(!o||RANK.indexOf(w.by)<RANK.indexOf(o.by)))at.set(k,w);by.set(team(x.unit),[...(by.get(team(x.unit))||[]),w])}
     for(const x of X)if(!m.has(x.id)){const o=at.get(spot(x.unit)),G=mv(x)&&team(x.unit)&&by.get(team(x.unit));if(o)m.set(x.id,{lat:o.lat,lng:o.lng,by:'unit'});else if(G)m.set(x.id,{...cen(G),by:'team'})}return m}
-  return {TOWNS:L,town,spot,mv,where}})();
+  /* 兩點的直線距離（公里） */
+  const rad=v=>v*Math.PI/180,km=(a,b)=>12742*Math.asin(Math.min(1,Math.sqrt(Math.sin(rad(b.lat-a.lat)/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lng-a.lng)/2)**2)));
+  return {TOWNS:L,town,spot,mv,where,km}})();
 /*@@PURE-END*/

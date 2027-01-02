@@ -34,7 +34,7 @@ const LST=(()=>{
   const title=X=>{const K=[...new Set(X.map(x=>x.kind))];return K.length===1?`無線電${RADIO.KIND[K[0]].n}`:'無線電設備'};
   /* ---------- 匯出：上次選的、交出去過的 ----------
    * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部（重複的只寫一次）、整段照抄、只放會勘備註、不放；pf＝會勘彙整的檔案（沒選過就照 f）；ap＝簡報要不要附錄；tf＝地點清單的檔案 */
-  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','full','sv','0'],pf:['docx','pdf','pptx'],ap:['1','0'],tf:['xlsx','pdf','docx','kml']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k),f=at(s.outo,'f');return [k,V.includes(v)?v:k==='pf'&&OPT.f.includes(f)?f:V[0]]}));
+  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','full','sv','0'],pf:['docx','pdf','pptx'],ap:['1','0'],tf:['xlsx','pdf','docx','kml'],rf:['xlsx','csv','kml','gale']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k),f=at(s.outo,'f');return [k,V.includes(v)?v:k==='pf'&&OPT.f.includes(f)?f:V[0]]}));
   /* 哪一臺的報告什麼時候交出去過 */
   const sent=s=>Object.fromEntries(Object.entries(at(s,'out')||{}).filter(([k,v])=>ID.test(k)&&typeof v==='string'&&/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)&&Date.parse(v)));
   /* 記下這幾臺剛交出去。have＝現在有哪幾臺，已經刪掉的順便拿掉 */
@@ -45,14 +45,14 @@ const LST=(()=>{
 /*@@PURE-END*/
 /* ================= 排序 ================= */
 /* 在多北邊。藏起來的種類不算：不然看別臺排在哪裡，就猜得到有那一臺 */
-const lsAt=()=>NORTH.where(kindsOn().flatMap(stOf),x=>{const sp=svProjOf(x);return sp?Object.values(sp.pg||{}):[]});
+const lsAt=()=>NORTH.where(kindsOn().flatMap(stOf),rlPh,rlExt());
 const lsM=k=>LST.mode(settings,k),lsNs=k=>lsM(k)==='ns',lsO=k=>({ids:LST.own(settings,k),open:pbOpenN,at:lsNs(k)?lsAt():undefined});
 function lsSet(k,m){/* 第一次「自己排」：從現在看到的順序開始排 */if(m==='own'&&!LST.own(settings,k).length)odSave(k,stList(k).map(x=>x.id));settings.sort={...settings.sort,[k]:m};saveSettings()}
 /* 由北到南時，卡片上多一行座標和地址。沒有座標的要說是照什麼排的，排錯了使用者才知道要改哪裡。車、船沒有自己的座標，跟著單位 */
 function lsCard(x,g){if(!g.at)return '';const w=g.at.get(x.id),mv=!stUI[x.kind].geo,ad=x.addr.trim();
-  const t=mv?w?w.by==='team'?'照同一隊的位置排':'跟著單位排':'還不知道這個單位在哪裡':!w?ad?'地址看不出是哪個鄉鎮市區':'還沒有座標，也沒有地址':{geo:GEO.text(x.geo)||'座標還沒填完整',ph:'沒有座標，用照片的位置排',addr:`沒有座標，用地址排（${w.n}）`,unit:'沒有座標，跟同一個單位的排在一起'}[w.by];
+  const t=mv?w?w.by==='team'?'照同一隊的位置排':'跟著單位排':'還不知道這個單位在哪裡':!w?ad?'地址看不出是哪個鄉鎮市區':'還沒有座標，也沒有地址':{geo:GEO.text(x.geo)||'座標還沒填完整',ph:'沒有座標，用照片的位置排',ro:'沒有座標，用單位名單上的位置排',addr:`沒有座標，用地址排（${w.n}）`,unit:'沒有座標，跟同一個單位的排在一起'}[w.by];
   return `<small class="gps">📍 ${esc(t)}${ad&&!mv?`<br>${esc(ad)}`:''}</small>`}
-const lsNote=k=>{const W=lsAt(),n=stList(k).filter(x=>!W.has(x.id)).length,{q}=RADIO.KIND[k];return stUI[k].geo?`照座標由北往南排。沒有座標的，看地址寫的是哪個鄉鎮市區。${n?`還有 ${n} ${q}不知道在哪裡，放在最後面：點進去填座標或地址就會排好。`:''}`:`照所屬的單位由北往南排。${n?`還有 ${n} ${q}不知道單位在哪裡，放在最後面：幫那個單位的固定臺填座標或地址就會排好。`:''}`};
+const lsNote=k=>{const W=lsAt(),n=stList(k).filter(x=>!W.has(x.id)).length,{q}=RADIO.KIND[k];return stUI[k].geo?`照座標由北往南排。沒有座標的，看單位名單上的位置，再看地址寫的是哪個鄉鎮市區。${n?`還有 ${n} ${q}不知道在哪裡，放在最後面：點進去填座標或地址就會排好。`:''}`:`照所屬的單位由北往南排。${n?`還有 ${n} ${q}不知道單位在哪裡，放在最後面：幫那個單位的固定臺填座標或地址就會排好。`:''}`};
 Object.assign(RX,{groups:(k,list)=>LST.groups(list,lsM(k),lsO(k)),card:lsCard,
   tools(){const k=homeKind(),n=stOf(k).length,m=lsM(k);return n&&!radio.err?`<div class="${n>1?'two':'stack'}" style="margin-top:14px">${n>1?`<select data-ls="sort" aria-label="清單怎麼排">${kOpt(LST.MODE.map(([v,t])=>[v,'排序：'+t]),m)}</select>`:''}<button class="b" data-act="outGo">☑ 勾選匯出</button></div>${m==='own'&&n>1?'<button class="b" data-act="odGo" style="margin-top:10px">↕ 調整順序</button>':m==='ns'&&n>1?`<p class="note">${lsNote(k)}</p>`:''}`:''},
   bak:()=>radio.st.length?'<button class="b" data-act="outGo">只備份幾臺（勾選）</button>':'',

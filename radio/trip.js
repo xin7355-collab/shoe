@@ -11,12 +11,10 @@ const TRIP=(()=>{
   /* 設定可能是別支手機來的、壞的：讀的時候才檢查，看不懂就當成沒有 */
   const ID=/^[A-Za-z0-9_-]{1,40}$/,ids=v=>Array.isArray(v)?[...new Set(v.filter(s=>typeof s==='string'&&ID.test(s)))].slice(0,5000):[];
   const opt=s=>{const t=s.trip&&typeof s.trip==='object'?s.trip:{},k=(L,v)=>v!=='me'&&L.some(q=>q[0]===v)?v:L[0][0];return {w:k(WHICH,t.w),o:k(ORD,t.o),app:k(APP,t.app),ids:ids(t.ids),own:ids(t.own)}};
-  /* 兩點的直線距離（公里） */
-  const rad=v=>v*Math.PI/180,km=(a,b)=>12742*Math.asin(Math.min(1,Math.sqrt(Math.sin(rad(b.lat-a.lat)/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lng-a.lng)/2)**2)));
   /* 同一個單位、但座標差這麼多公里的，是兩個地方 */
-  const FAR=.5,mv=x=>NORTH.mv(x),flat=s=>s.normalize('NFKC').replace(/\s+/g,'').replace(/台/g,'臺');
+  const km=NORTH.km,FAR=.5,mv=x=>NORTH.mv(x),flat=s=>s.normalize('NFKC').replace(/\s+/g,'').replace(/台/g,'臺');
   /* X＝看得到的設備、at＝每一臺在哪裡（NORTH.where）、looked(x) 會勘過沒、open(x) 幾件待處理。一站：
-   * id 代表這一站的那一臺、X 這裡的設備、n 名稱、u 單位、tm 哪一隊、ad 地址、g 座標（沒有是 null）、by 座標從哪裡來的、p 大概在哪裡（排順序用）、to 導航要去哪裡（座標，沒有就用地址，都沒有是空字串）、
+   * id 代表這一站的那一臺、X 這裡的設備、n 名稱、u 單位、tm 哪一隊、ad 地址、g 座標（沒有是 null）、by 座標從哪裡來的、p 大概在哪裡（排順序、畫在地圖上用；pb＝從哪裡知道的）、to 導航要去哪裡（座標，沒有就用地址，再沒有用名單上的位置，都沒有是空字串；tb＝用的是哪一種：geo、ad、ro）、
    * done 會勘過幾臺、left 幾臺沒填完、open 幾件待處理、date 最近哪一天會勘。
    * 車、船沒有自己的位置，放在同一個單位那一站；那裡沒有固定臺的自己一站 */
   function stops(X,at,{looked=()=>false,open=()=>0}={}){const G=new Map(),L=[];
@@ -30,9 +28,9 @@ const TRIP=(()=>{
   function one(D,at,looked,open){const fx=D.filter(x=>!mv(x)),A=fx.length?fx:D,nm=[...new Set(A.map(RADIO.nameOf))],u0=A[0].unit;
     /* 同一隊的值班臺、機房放在同一站：名稱寫那一隊就好。只有車、船的寫單位，不寫「…的車」 */
     const team=nm.length>1||!fx.length,u=team&&RADIO.spot(u0.post)?{...u0,post:''}:u0,ad=[...new Map(A.map(x=>x.addr.trim()).filter(Boolean).map(s=>[flat(s),s])).values()];
-    const pos=(L,...by)=>{for(const b of by)for(const x of L){const q=at.get(x.id);if(q&&q.by===b)return q}return null},e=pos(A,'geo','ph'),p=e||pos(D,'addr','unit','team','ph','geo');
-    return {id:A[0].id,X:[...A,...D.filter(x=>!A.includes(x))],n:team&&RADIO.unitName(u)||nm[0],u:RADIO.unitLabel(u),tm:u.grp||u.br,ad:ad.join('；'),g:e&&{lat:e.lat,lng:e.lng},by:e?e.by:'',p:p&&{lat:p.lat,lng:p.lng},
-      to:e?`${e.lat},${e.lng}`:ad.find(s=>NORTH.town(s))||'',done:D.filter(looked).length,left:D.filter(x=>{const q=RADIO.progress(x);return q.n<q.all}).length,open:D.reduce((a,x)=>a+open(x),0),/* 只填了日期、什麼都還沒寫的，那是預定哪一天去，不是會勘過 */date:D.filter(looked).map(x=>x.sv.date).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort().pop()||''}}
+    const pos=(L,...by)=>{for(const b of by)for(const x of L){const q=at.get(x.id);if(q&&q.by===b)return q}return null},e=pos(A,'geo','ph'),ro=pos(D,'ro'),p=e||ro||pos(D,'addr','unit','team','ph','geo'),adT=ad.find(s=>NORTH.town(s));
+    return {id:A[0].id,X:[...A,...D.filter(x=>!A.includes(x))],n:team&&RADIO.unitName(u)||nm[0],u:RADIO.unitLabel(u),tm:u.grp||u.br,ad:ad.join('；'),g:e&&{lat:e.lat,lng:e.lng},by:e?e.by:'',p:p&&{lat:p.lat,lng:p.lng},pb:p?p.by:'',
+      to:e?`${e.lat},${e.lng}`:adT||(ro?`${ro.lat},${ro.lng}`:''),tb:e?'geo':adT?'ad':ro?'ro':'',done:D.filter(looked).length,left:D.filter(x=>{const q=RADIO.progress(x);return q.n<q.all}).length,open:D.reduce((a,x)=>a+open(x),0),/* 只填了日期、什麼都還沒寫的，那是預定哪一天去，不是會勘過 */date:D.filter(looked).map(x=>x.sv.date).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort().pop()||''}}
   /* 這一站要不要列。on＝自己選的（設備 id） */
   const has=(s,w,on=new Set())=>({no:s.done<s.X.length,part:s.left>0,prob:s.open>0,pick:s.X.some(x=>on.has(x.id))})[w]??true;
   /* 排順序，不改傳進來的。不知道在哪裡的放最後；own＝自己排的（設備 id），還沒排過的接在後面，由北到南 */
@@ -68,22 +66,10 @@ const TRIP=(()=>{
   const X=DOCX.X;
   function kml(L){return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>無線電設備地點清單</name>${L.map((s,i)=>{if(!s.g)return '';const D=[['設備編號',codes(s)],['地址',s.ad],['會勘',said(s)+(s.date?` ${s.date}`:'')],['待處理問題',`${s.open} 件`]].filter(q=>q[1]);
     return `<Placemark><name>${X(`${i+1} ${s.n}`)}</name><description>${X(D.map(q=>q.join('：')).join('\n'))}</description><ExtendedData>${D.map(([k,v])=>`<Data name="${X(k)}"><value>${X(v)}</value></Data>`).join('')}</ExtendedData><Point><coordinates>${s.g.lng},${s.g.lat}</coordinates></Point></Placemark>`}).join('')}</Document></kml>`}
-  /* Excel。第一列就是欄位名稱，上面不放標題：Google「我的地圖」匯入時也認得。欄：[名稱, 欄寬, 樣式, 內容]；樣式是 styles.xml 的 cellXfs：2 文字、3 座標、4 置中、5 連結、6 日期 */
+  /* Excel 的欄：[名稱, 欄寬, 樣式, 內容]（寫檔在 KIT.sheet） */
   const COLS=[['順序',6,4,(s,i)=>i+1],['地點',26,2,s=>s.n],['單位',34,2,s=>s.u],['設備編號',22,2,codes],['地址',38,2,s=>s.ad],['北緯',12,3,s=>s.g?s.g.lat:''],['東經',12,3,s=>s.g?s.g.lng:''],['座標（度分秒）',28,2,s=>s.g?GEO.text(s.g).replace('　','\n'):''],['座標來源',11,4,s=>SRC[s.by]||''],
     ['會勘',16,4,said],['會勘日期',13,6,s=>s.date?Date.parse(s.date+'T00:00:00Z')/864e5+25569:''],['待處理問題',12,4,s=>s.open],['地圖',12,5,s=>s.to?'打開地圖':'']];
-  function xlsx(L){const S=new Map(),str=t=>{if(!S.has(t))S.set(t,S.size);return S.get(t)},A=i=>String.fromCharCode(65+i),end=A(COLS.length-1),{HD,OR,rels,types}=KIT.opc,M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',T='application/vnd.openxmlformats-officedocument.spreadsheetml.',LK=[];let n=0;
-    const cell=(v,c,r,st)=>v===''?`<c r="${A(c)}${r}" s="${st}"/>`:typeof v==='number'?`<c r="${A(c)}${r}" s="${st}"><v>${v}</v></c>`:(n++,`<c r="${A(c)}${r}" s="${st}" t="s"><v>${str(v)}</v></c>`);
-    const row=(r,cs,h)=>`<row r="${r}"${h?` ht="${h}" customHeight="1"`:''}>${cs.join('')}</row>`;
-    const body=[row(1,COLS.map((c,i)=>cell(c[0],i,1,1)),24),...L.map((s,i)=>{const r=i+2,u=pin(s);if(u)LK.push([`${end}${r}`,`rId${LK.length+1}`,u]);return row(r,COLS.map((c,j)=>cell(c[3](s,i),j,r,c[2])))})].join(''),ref=`A1:${end}${L.length+1}`;
-    const xf=(num,font,fill,al)=>`<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="1" xfId="0"${num?' applyNumberFormat="1"':''} applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment ${al}/></xf>`,MID='horizontal="center" vertical="center" wrapText="1"',LEFT='vertical="center" wrapText="1"',FN='<name val="Microsoft JhengHei"/><family val="2"/>';
-    return [{name:'[Content_Types].xml',data:types([['xl/workbook.xml',T+'sheet.main+xml'],['xl/worksheets/sheet1.xml',T+'worksheet+xml'],['xl/styles.xml',T+'styles+xml'],['xl/sharedStrings.xml',T+'sharedStrings+xml']])},
-      {name:'_rels/.rels',data:rels([['rId1',OR+'/officeDocument','xl/workbook.xml']])},
-      {name:'xl/workbook.xml',data:`${HD}<workbook xmlns="${M}" xmlns:r="${OR}"><sheets><sheet name="地點清單" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">地點清單!$A$1:$${end}$${L.length+1}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">地點清單!$1:$1</definedName></definedNames></workbook>`},
-      {name:'xl/_rels/workbook.xml.rels',data:rels([['rId1',OR+'/worksheet','worksheets/sheet1.xml'],['rId2',OR+'/styles','styles.xml'],['rId3',OR+'/sharedStrings','sharedStrings.xml']])},
-      {name:'xl/styles.xml',data:`${HD}<styleSheet xmlns="${M}"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.000000"/><numFmt numFmtId="165" formatCode="yyyy\\-mm\\-dd"/></numFmts><fonts count="3"><font><sz val="12"/>${FN}</font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/>${FN}</font><font><u/><sz val="12"/><color rgb="FF1F5C99"/>${FN}</font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F3D4C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left','right','top','bottom'].map(k=>`<${k} style="thin"><color rgb="FFB8C0C8"/></${k}>`).join('')}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(0,1,2,MID)}${xf(0,0,0,LEFT)}${xf(164,0,0,MID)}${xf(0,0,0,MID)}${xf(0,2,0,MID)}${xf(165,0,0,MID)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
-      {name:'xl/worksheets/sheet1.xml',data:`${HD}<worksheet xmlns="${M}" xmlns:r="${OR}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="${ref}"/><sheetViews><sheetView workbookViewId="0" tabSelected="1"><pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${COLS.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c[1]}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><autoFilter ref="${ref}"/>${LK.length?`<hyperlinks>${LK.map(q=>`<hyperlink ref="${q[0]}" r:id="${q[1]}"/>`).join('')}</hyperlinks>`:''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`},
-      ...(LK.length?[{name:'xl/worksheets/_rels/sheet1.xml.rels',data:rels(LK.map(q=>[q[1],OR+'/hyperlink',q[2],1]))}]:[]),
-      {name:'xl/sharedStrings.xml',data:`${HD}<sst xmlns="${M}" count="${n}" uniqueCount="${S.size}">${[...S.keys()].map(t=>`<si><t xml:space="preserve">${X(t)}</t></si>`).join('')}</sst>`}]}
+  const xlsx=L=>KIT.sheet('地點清單',COLS,L,pin);
   return {WHICH,ORD,APP,LEG,COLS,opt,km,stops,has,sort,route,link,pin,legs,nos,far,dist,said,codes,title,blocks,kml,xlsx,XLSX:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',KML:'application/vnd.google-earth.kml+xml'}})();
 /*@@PURE-END*/
 
@@ -96,7 +82,7 @@ const trFix=s=>s.X.find(x=>stUI[x.kind].geo);/* 可以填座標的那一臺 */
 /* 下面的小字：會勘到哪裡了、在哪裡、離上一站多遠 */
 function trSub(s,prev){const n=s.X.length>1?Object.entries(s.X.reduce((o,x)=>({...o,[x.kind]:(o[x.kind]||0)+1}),{})).map(([k,c])=>`${RADIO.KIND[k].n} ${c} ${RADIO.KIND[k].q}`).join('、'):'';
   return [[n,(s.date?`${s.date.slice(5).replace('-','/').replace(/\b0/g,'')} `:'')+TRIP.said(s),s.open&&`${s.open} 件待處理`].filter(Boolean).join('・'),
-    `📍 ${esc(s.ad||(s.g?GEO.text(s.g):trFix(s)?'還沒有座標，也沒有地址':'車、船跟著單位走，那裡還沒有固定臺'))}${!s.g&&s.to?'（沒有座標，用地址導航）':''}`,prev&&prev.g&&s.g?`離上一站${TRIP.dist(TRIP.km(prev.g,s.g))}`:''].filter(Boolean).join('<br>')}
+    `📍 ${esc(s.ad||(s.g?GEO.text(s.g):trFix(s)?'還沒有座標，也沒有地址':'車、船跟著單位走，那裡還沒有固定臺'))}${!s.g&&s.to?s.tb==='ro'?'（沒有座標，用單位名單上的位置導航）':'（沒有座標，用地址導航）':''}`,prev&&prev.g&&s.g?`離上一站${TRIP.dist(TRIP.km(prev.g,s.g))}`:''].filter(Boolean).join('<br>')}
 const trRow=(s,i,L,app)=>`<div class="trr"><button data-act="trSee" data-id="${s.id}"><i class="idx">${i+1}</i><span>${esc(s.n)}<small>${trSub(s,L[i-1])}</small></span></button>${s.to?`<a class="chip" href="${esc(TRIP.link(s,app))}" target="_blank" rel="noopener" aria-label="導航到${esc(s.n)}">導航</a>`:trFix(s)?`<button class="chip" data-act="trGeo" data-id="${s.id}">填座標</button>`:''}</div>`;
 /* 一次導航好幾站：太多站時一段一段列出來也用不到，請使用者先選這一趟要去的 */
 function trNav(L,app){const G=TRIP.legs(L,app),n=G.reduce((a,g)=>a+g.L.length,0);if(n<2)return '';
