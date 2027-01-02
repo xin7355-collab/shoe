@@ -16,6 +16,7 @@ const ISS=(()=>{
     ['host-hot','主機放的地方太熱、不通風','換到通風、曬不到太陽的位置，四周留散熱空間',ON('host')],
     ['host-wet','主機會碰到水','換到乾燥的位置',ON('host')],
     ['host-room','沒有地方放主機','請單位騰出約 40 × 30 公分的位置',ON('host'),{car:'換別的位置，或先把那裡的東西移開',boat:'換別的位置，或先把那裡的東西移開'}],
+    ['host-shelf','機櫃要新增層板','加裝機櫃層板，要放得下主機（約 40 × 30 公分）',{...ON('host'),site:'srack'}],
     ['panel-bad','操作面板故障','送修或更換面板',ON('panel')],
     ['panel-far','面板離主機超過 5 公尺','主機或面板移近一點，面板線最長 5 公尺',ON('panel')],
     ['ant-bad','天線損壞或老舊','更換天線',ON('ant')],
@@ -68,7 +69,7 @@ const ISS=(()=>{
   const {norm,cab,wireName,wireNo}=STAT;
   const SKIP=/已經?(?:完成|修|換|更換|更新|重拉|改善|改好|處理|拆|移除|新增|加裝|加長|裝好)|剛剛?才?(?:換|更換|更新|修|重拉|裝|做)|(?:換|修|重拉|處理)(?:過|好了|完了)|(?:不用|不必|不需要?|不須|免|無須|無需|毋須|不要|暫不)(?:再|另外?|額外|多)*(?:新增|增設|增加|加裝|加做|新設|更換|換|重拉|重新|加長|拉|修|裝|做|申請)/;
   /* 「接地箱損壞，已更換」：後面那一段只說處理好了，指的是前一段；「都換好了」是前面全部。它自己有講別的東西（天線已更換）就不算，「還沒修好」也不算 */
-  const DONE=/已經?(?:完成|修|換|更換|更新|重拉|改善|改好|處理|拆|移除|加長|裝)|(?:換|修|重拉|處理)(?:過|好|完)/,NOTYET=/沒有?|未|待|等|要|請|需|再|無法|不能/,THING=/接地|銅排|天線|桿|支架|夾具|饋線|接頭|避雷|線槽|插座|電源|延長線|迴路|電瓶|電池|面板|螢幕|主機|機器|箱|gps|wi-?fi|冷氣|發電機/;
+  const DONE=/已經?(?:完成|修|換|更換|更新|重拉|改善|改好|處理|拆|移除|加長|裝)|(?:換|修|重拉|處理)(?:過|好|完)/,NOTYET=/沒有?|未|待|等|要|請|需|再|無法|不能/,THING=/接地|銅排|天線|桿|支架|夾具|饋線|接頭|避雷|線槽|插座|電源|延長線|迴路|電瓶|電池|面板|螢幕|主機|機器|箱|gps|wi-?fi|冷氣|發電機|層[板版]|櫃/;
   function cut(s){const L=norm(s).split(/[,、;。!?\n()]+/).filter(Boolean),no=new Set();
     L.forEach((c,i)=>{if(SKIP.test(c))no.add(i);if(!i||!DONE.test(c)||NOTYET.test(c))return;const t=(c.match(THING)||[])[0];if(!t&&/都|均|皆|全部/.test(c))for(let j=0;j<i;j++)no.add(j);else if(!t||L[i-1].includes(t))no.add(i-1)});
     return L.filter((c,i)=>!no.has(i))}
@@ -80,7 +81,7 @@ const ISS=(()=>{
   const some=(s,f)=>cut(s).some(f),hit=(...L)=>L.filter(q=>q[1]).map(q=>q[0]);
   function host(s){const wet=c=>/漏水|滲水|淋到|淋雨|潮濕|淹水|積水|潑到/.test(c)&&!/(?:不|沒有?|無|未)(?:會|再|被)*(?:漏|滲|淋|潮|淹|積|潑)/.test(c);
     return hit(['host-hot',some(s,c=>/太熱|很熱|悶熱|過熱|高溫|不通風|日曬|西曬|曬到|曬得到|會曬/.test(c)&&!/不會|避開|不被/.test(c))],['host-wet',some(s,wet)],
-      ['host-room',some(s,c=>/(?:沒有?|無|缺)(?:適合|足夠|多餘|其他|的)*(?:地方|位置|空間)|空間不[夠足]|放不下/.test(c))],['host-bad',some(s,c=>!wet(c)&&(bad(c)||DEAD.test(c))&&(c.length<5||/主機|無線電(?!天線|饋線)|機器|設備|電源供應/.test(c)))])}
+      ['host-room',some(s,c=>!/層[板版]/.test(c)&&/(?:沒有?|無|缺)(?:適合|足夠|多餘|其他|的)*(?:地方|位置|空間)|空間不[夠足]|放不下/.test(c))],['host-bad',some(s,c=>!wet(c)&&(bad(c)||DEAD.test(c))&&(c.length<5||/主機|無線電(?!天線|饋線)|機器|設備|電源供應/.test(c)))])}
   const panel=s=>hit(['panel-far',some(s,c=>/太遠|超過5/.test(c))],['panel-bad',some(s,c=>(bad(c)||DEAD.test(c))&&(c.length<5||/面板|螢幕|按鍵|旋鈕|麥克風|手麥/.test(c)))]);
   const mast=s=>hit(['ant-mast',some(s,c=>bad(c)||SWAP.test(c))]);
   const ant=s=>hit(['ant-roof',some(s,c=>/申請|上不去|進不去|管制|鎖住|上鎖|沒有?鑰匙/.test(c))],['ant-near',some(s,c=>/太近|不到1(?:m|米|公尺)/.test(c))],['ant-mast',some(s,c=>/桿|支架|夾具/.test(c)&&bad(c))],['ant-bad',some(s,c=>!/桿|支架|夾具/.test(c)&&(bad(c)||SWAP.test(c)))]);
@@ -132,7 +133,7 @@ const ISS=(()=>{
   const TOPIC=[[/接地(?:箱|棒|極|銅排|系統)?|銅排|銅條/,gnd],[/天線|立桿|支架|夾具/,(s,x)=>x.kind==='fixed'?ant(s).filter(id=>id!=='ant-roof'):only('ant-bad')(s),AIR],
     [/頂樓|屋頂|樓頂|天臺/,is('ant-roof',c=>/申請|上不去|進不去|管制|鎖住|上鎖|沒有?鑰匙|(?:要|需|先|找|跟|向)[^,]*鑰匙/.test(c))],
     [/饋線|同軸|避雷器|接頭|進線/,(s,x)=>feed(s,x).filter(id=>id!=='feed-spec'),OTHER],[/線槽|pvc/,(s,x)=>feed(s,x).filter(id=>id==='feed-duct'),/電源|電線|網路|電話|監視/],
-    [/延長線|插座|電源|迴路|回路|跳電|過載|用電/,pwr,OTHER],[/電瓶|蓄電池/,bat],[/面板|螢幕|按鍵|旋鈕|麥克風|手麥/,panel,OTHER],[/主機|無線電(?!天線|饋線|面板)|機器|設備|電源供應器/,host,OTHER],
+    [/延長線|插座|電源|迴路|回路|跳電|過載|用電/,pwr,OTHER],[/電瓶|蓄電池/,bat],[/面板|螢幕|按鍵|旋鈕|麥克風|手麥/,panel,OTHER],[/主機|無線電(?!天線|饋線|面板)|機器|設備|電源供應器/,host,OTHER],[/層[板版]/,is('host-shelf',STAT.shelf.need)],
     [/gps/,is('gps-bad',c=>bad(c)||SWAP.test(c)||/收不到|定位不到|不準/.test(c))],[/wi-?fi/,is('wifi-bad',c=>bad(c)||SWAP.test(c)||/連不[上到]|收不到/.test(c))],[/雷達|羅經/,is('old-mix',c=>/干擾|影響/.test(c)&&!/(?:不|沒有?|無|未)(?:會|有|再|受)*(?:干擾|影響)/.test(c))],
     [/不斷電|ups/,q('ups')],[/發電機/,q('gen')],[/冷氣|空調/,q('room')],[/鐵塔|塔身|塔架/,q('tow')],[/避雷針/,q('rod')],[/微波/,q('mw')],[/路由器|[45]g|lte/,q('lte')],[/對外線路|專線|光纖|光纜/,q('wan')],
     [/通話|通訊|收訊|訊號|通聯|聲音|無線電|收不到|雜音/,is('rx-bad',c=>/(?:通話|通訊|收訊|訊號|通聯|聲音|無線電)[^,]{0,4}(?:不清|不好|不良|不佳|很差|太差|斷斷續續|斷訊|微弱|很弱|太弱|雜音|不穩|死角|收不到|不通|聽不[到清])|收不到(?:訊號|聲音|無線電)|雜音(?:很|太|多|大|嚴重)/.test(c)&&!/(?:沒有?|無|不會)(?:雜音|斷訊|死角)/.test(c)),AIR],
@@ -158,10 +159,15 @@ const ISS=(()=>{
   function say(x,p,id){const v=flat(get(x,p)),q=(RADIO.stepAt(x,p)||{f:[]}).f.find(f=>f.p===p),w=id==='feed-new'||id==='feed-spec'?wire(x):'';return [q&&RADIO.optsOf(x,q).map(String).includes(v)?'':v,w].filter(Boolean).join('，')}
   /* 講的是同一件事的：清單上已經有其中一種，備註裡的另一種就不再算 */
   const KIN=[['pwr-ext','pwr-out','pwr-cir'],['gnd-box','gnd-nobox'],['feed-new','feed-spec']];
+  const SHELF='host-shelf',/* 會勘清單裡寫到層板的那幾格 */cells=x=>RADIO.stepsOf(x).flatMap(s=>s.f).map(f=>[f.p,get(x,f.p)]).filter(q=>typeof q[1]==='string'&&/層[板版]/.test(q[1]));
   /* 一臺設備現在看得出來的問題。先看會勘清單，再看備註；p＝從哪一格看出來的 */
-  function auto(x){const o=[],add=(id,d,p)=>{if(!o.some(q=>q.id===id))o.push({id,k:BY[id].k[x.kind],d,p})};
+  function auto(x){const o=[],add=(id,d,p,k=BY[id].k[x.kind])=>{if(!o.some(q=>q.id===id))o.push({id,k,d,p})};
     for(const [p,f] of Object.entries(RULE[x.kind]||{})){const v=get(x,p);if(v)for(const id of f(String(v),x))add(id,say(x,p,id),p)}
-    for(const [p,,s] of STAT.notes(x)){const had=o.map(q=>q.id);for(const q of memo(s,x,p==='note'))if(!KIN.some(K=>K.includes(q.id)&&K.some(id=>id!==q.id&&had.includes(id))))add(q.id,[q.d,q.id==='feed-new'?wire(x):''].filter(Boolean).join('，'),p)}return o}
+    /* 層板寫在哪一格都算：主機、面板、電瓶都可能放機櫃 */for(const [p,v] of cells(x))if(some(v,STAT.shelf.need))add(SHELF,say(x,p,SHELF),p,RADIO.stepAt(x,p).k);
+    for(const [p,,s] of STAT.notes(x)){const had=o.map(q=>q.id);for(const q of memo(s,x,p==='note'))if(!KIN.some(K=>K.includes(q.id)&&K.some(id=>id!==q.id&&had.includes(id))))add(q.id,[q.d,q.id==='feed-new'?wire(x):''].filter(Boolean).join('，'),p)}
+    /* 同一格寫「沒有地方放，要加層板」：加了層板就有地方放，只算一件 */return o.filter(q=>q.id!=='host-room'||!o.some(z=>z.id===SHELF&&z.p===q.p))}
+  /* 一段備註講的是 L 裡的哪幾個問題。清單也寫了同一件事的，問題記在清單那一格，一樣算有講到 */
+  const about=(x,p,s,L)=>{const A=memo(s,x,p==='note').map(q=>q.id);return L.filter(q=>q.x===x&&A.some(id=>id===q.id||KIN.some(K=>K.includes(id)&&K.includes(q.id))))};
   /* 從備註看出來的（不是清單上的某一格） */
   const noted=q=>q.p==='sv.note'||q.p==='note',/* 是備註的哪一句（饋線的線材、長度是 App 加上去的） */bare=s=>flat(s).replace(/[。，、；;,.\s]+$/,''),from=(x,q)=>{const w=wire(x),s=flat(q.d);return bare(q.id==='feed-new'&&w&&s.endsWith(w)?s.slice(0,-w.length):s)};
 
@@ -216,8 +222,10 @@ const ISS=(()=>{
   const NOPG=Object.freeze({}),tkey=t=>'own:'+RADIO.codeKey(t),TKEY=new Map(CAT.map(c=>[tkey(c.t),c.id])),IX=new WeakMap();
   /* 自己打的名稱跟選單上的一樣、或跟改過的名稱一樣，就是同一個問題 */
   function byName(pg){let o=IX.get(pg);if(!o){o=new Map(TKEY);const E=Object.entries(pg).filter(q=>q[1].t);for(const [k,v] of [...E.filter(q=>q[1].to),...E.filter(q=>!q[1].to)])o.set(tkey(v.t),k);IX.set(pg,o)}return o}
+  /* 自己打的問題是在講要加層板的，也算層板：名稱會留在那一處的現場狀況。使用者拆開過的照他的 */
+  const plank=k=>k.startsWith('own:')&&(t=>/^(?:機櫃)?層[板版]$/.test(t)||STAT.shelf.need(t))(norm(k.slice(4)))?SHELF:'';
   /* 現在算在哪一個底下。兩支手機合併的方向相反時會繞圈圈：固定用排在最前面的那一個，不然會變成都沒合併 */
-  function root(key,pg=NOPG){const at=byName(pg),seen=[];for(let k=key;;){const i=seen.indexOf(k);if(i>=0)return seen.slice(i).sort()[0];seen.push(k);const n=Object.hasOwn(pg,k)?pg[k].to:at.get(k);if(!n||n===k)return k;k=n}}
+  function root(key,pg=NOPG){const at=byName(pg),seen=[];for(let k=key;;){const i=seen.indexOf(k);if(i>=0)return seen.slice(i).sort()[0];seen.push(k);const n=Object.hasOwn(pg,k)?pg[k].to:at.get(k)||plank(k);if(!n||n===k)return k;k=n}}
   /* 名稱。own＝自己打的那個問題原本的字（代號裡的字去掉了空格、換成大寫，不好看） */
   const nameOf=(k,pg=NOPG,own='')=>Object.hasOwn(pg,k)&&pg[k].t||(BY[k]?BY[k].t:own||k.replace(/^own:/,''));
   /* 換上合併後的 key 和名稱。key0、t0＝原本的；sub＝原本的名稱（跟現在的不一樣才有，要寫在那一處的現場狀況前面） */
@@ -287,6 +295,25 @@ const ISS=(()=>{
   /* 改善追蹤表：同一種問題、同一個人負責、同一天、同樣進度的放同一列。先到期的在前，沒有日期的在後 */
   function track(S,today){const m=new Map();S.groups.forEach((g,i)=>{for(const j of jobs(g.L,today)){const k=JSON.stringify([i,j.who,j.due,j.late,j.st]),r=m.get(k)||{...j,i,at:[]};r.at.push(j.at);m.set(k,r)}});
     return [...m.values()].sort((a,b)=>{const p=a.due||'~',q=b.due||'~';return p<q?-1:p>q?1:!a.who-!b.who||a.i-b.i})}
+  /* ---------- 機櫃層板另外統計 ----------
+   * 一個地點一處，剛好在一列：同一座機櫃的放一起，寫了兩座的自己一列，看不出來的在「沒寫是哪一座」。幾處跟「機櫃要新增層板」這個問題一樣：已解決、不列入的也跟著它。
+   * 在哪裡：改過的「現場狀況」最準，再來是寫到層板的那一句、同一則的其他句，最後看主機放在哪裡 */
+  const NOWHERE='沒寫是哪一座機櫃',SEAT={fixed:'sv.host',car:'car.host',boat:'boat.host'},/* 同一座的不同寫法放一起：值班桌下左側機櫃＝值班臺桌下左側的機櫃、監視機櫃＝監視器機櫃 */rackKey=s=>KIT.plain(s).replace(/監視(?:器|系統)/g,'監視').replace(/機?櫃子?$/,'櫃');
+  /* 這一臺寫到層板的每一句：[{p 哪一格, s 那一句, more 同一格的其他句, need 有沒有說要新增}] */
+  const planks=x=>[...cells(x).map(q=>[...q,0]),...STAT.notes(x).map(([p,,t])=>[p,t,1])].flatMap(([p,t,memoed])=>{const L=STAT.says(t);return L.map((s,i)=>({p,s:flat(s),more:L.filter((_,j)=>j!==i).join('\n'),need:memoed?memo(s,x,p==='note').some(q=>q.id===SHELF):some(s,STAT.shelf.need)})).filter(q=>/層[板版]/.test(q.s))});
+  /* 主機放在哪裡：跟機櫃的名稱不一樣才有（「原本位置」「機櫃內」等於沒講） */
+  function seat(x,t=''){const h=flat(SEAT[x.kind]?get(x,SEAT[x.kind]):'').split(/[，,；;。]/).filter(c=>c.trim()&&!/層[板版]/.test(c)).join('，'),z=norm(h);return !z||/^(?:跟|與|同|在)?原(?:本|有|來)?的?(?:位置|地方|處所?)(?:相同|一樣)?$|^(?:機|立)?櫃[內裡中]?$/.test(z)||t&&!rackKey(z.replace(/[內裡中]$/,'')).replace(rackKey(t),'')?'':h}
+  function shelf(S){const typed=q=>!isCode(q.id)||q.own.includes('d'),/* 別的問題裡寫到要加層板的也算 */mine=q=>root(q.key0)===SHELF||typed(q)&&some(q.d,STAT.shelf.need),open=S.open.filter(mine),ok=S.ok.filter(mine),m=new Map(),o={n:0,pcs:0,no:0,rows:[],ok:[],rest:[],draw:[]},{where,pcs}=STAT.shelf;
+    for(const x of S.X){const at=S.nm.get(x.id),Q=open.filter(q=>q.x===x),B=planks(x),done=ok.find(q=>q.x===x);
+      if(x.kind==='site')for(const r of x.site.rk){const L=r.L.filter(q=>q.k==='shelf');if(L.length)o.draw.push({x,at,n:L.length,t:`${r.n} ${L.map(q=>SITE.uText(q)).sort(RADIO.cmp).join('、')}`})}
+      if(!Q.length){if(done)o.ok.push({x,at,q:done});else if(B.length)o.rest.push({x,at,p:B[0].p,s:B.map(b=>b.s).join('；')});continue}
+      const own=Q.filter(typed).map(q=>({s:[isCode(q.id)?'':q.t0,q.d].filter(Boolean).join('，'),more:''})),say=B.filter(b=>b.need),host=flat(SEAT[x.kind]?get(x,SEAT[x.kind]):''),/* 備註別處寫了主機要用哪一座 */use=STAT.notes(x).flatMap(([,,t])=>STAT.says(t)).filter(s=>!/層[板版]/.test(s)&&/主機|使用|改用|利用|移[到至入]|搬[到至進]/.test(s)).join('\n');let N=[];
+      for(const L of [own.map(q=>[q.s]),say.map(q=>[q.s]),[...own,...say].map(q=>[q.more]),[[host]],[[use]]]){for(const n of L.flatMap(where))if(!N.some(t=>rackKey(t)===rackKey(n)))N.push(n);if(N.length)break}
+      const t=N.join('、')||NOWHERE,k=N.map(rackKey).sort().join('|'),/* 清單和備註寫的是同一件事：同一則的加起來，兩邊取多的 */add=L=>{const e=new Map();for(const q of L)e.set(q.p,(e.get(q.p)||0)+pcs(q.s)*(/各/.test(q.s)?Math.max(1,N.length):1));return Math.max(0,...e.values())},c=add(own)||add(say)||add(B),g=m.get(k)||{k,w:new Map(),pcs:0,L:[]};
+      g.L.push({x,at,q:Q[0],pcs:c,host:seat(x,N.length?t:'')});g.pcs+=c;g.w.set(t,(g.w.get(t)||0)+1);m.set(k,g);o.n++;o.pcs+=c;if(!c)o.no++}
+    /* 名稱用寫得最多的那一種 */for(const g of m.values())g.t=[...g.w].sort((a,b)=>b[1]-a[1])[0][0];
+    o.rows=[...m.values()].sort((a,b)=>!a.k-!b.k||b.L.length-a.L.length);return o.n||o.ok.length||o.rest.length||o.draw.length?o:null}
+  const spotOf=p=>p.at+(p.host?`（主機：${p.host}）`:''),drawn=K=>K.draw.length?`站臺的機櫃圖上已經排了 ${K.draw.reduce((a,d)=>a+d.n,0)} 片：${K.draw.map(d=>`${d.at}（${d.t}）`).join('、')}。`:'';
   /* 有沒有東西可以匯出 */
   const any=S=>S.done.length+S.memo.length+S.open.length+S.ok.length>0;
   /* 要重拉的饋線：每一種線幾處、共幾公尺 */
@@ -329,12 +356,14 @@ const ISS=(()=>{
   /* o＝{date 今天, album, scope 只彙整哪些（沒有就是全部）, nt 備註放哪些} */
   function report(S,o={}){const {pairs,span,heads}=REPORT,B=[],H=heads(B),A=o.album||{L:[],no:new Map()},hi=S.groups.filter(g=>g.hi).length,Q=asks(S),W=wires(S.open),U=uniq(S.X.map(x=>[x.unit.br,x.unit.grp].filter(Boolean).join(' › '))),dash=v=>v||'—',fine=S.X.filter(x=>!S.todo.includes(x)&&!S.open.some(q=>q.x===x)),at=L=>L.map(x=>S.nm.get(x.id)).join('、');
     /* 問題明細的「現場狀況」印過的那一句，備註不再印 */const said=new Set(S.open.filter(noted).map(q=>q.sid+'|'+norm(from(q.x,hush(q,o.nt))))),memo0=S.X.map(x=>[x,memos(x,o.nt)]).filter(q=>q[1].length),memo=o.nt==='full'?memo0:memo0.map(([x,L])=>[x,L.map(([p,l,t])=>[p,l,fresh(S,x,p,t,said)]).filter(q=>q[2])]).filter(q=>q[1].length),less=J(memo)!==J(memo0);
-    const G=STAT.kinds(S.done),D=STAT.units(S),PL=plan(S,o.date);
+    const G=STAT.kinds(S.done),D=STAT.units(S),PL=plan(S,o.date),K=shelf(S);
     B.push({t:'title',s:'無線電會勘彙整報告'});H('摘要');B.push({t:'p',s:lead(S)+(hi?`其中 ${hi} 種要優先處理。`:'')+(Q.length?`需要上級協助的有 ${Q.length} 項。`:'')+(PL?`已經決定誰負責的有 ${S.n-PL.none.length} 件${PL.late.length?`，逾期 ${PL.late.length} 件`:''}。`:'')});
     B.push({t:'kv',rows:pairs([['彙整日期',roc(o.date)],['會勘日期',when(S)||'未填'],...(U.length?[['單位',U.join('\n'),1]]:[]),['彙整範圍',`${o.scope?o.scope+'：':''}${count(S.X)}${S.ns?'（由北到南排列）':''}`,1],['待處理',`${S.n} 件`],['已解決',`${many(S.ok)} 件`],...(fine.length?[['沒有問題',at(fine),1]]:[]),...(S.todo.length?[['還沒會勘',at(S.todo),1]]:[])])});
     if(D.length>1){H('各單位統計');B.push({t:'table',head:['單位','已會勘','有問題','待處理','有備註'],w:[40,15,15,15,15],al:'lcccc',rows:[...D.map(u=>[u.label,`${u.done}／${u.all} 處`,`${u.bad} 處`,`${u.n} 件`,`${u.memo} 處`]),['合計',`${S.done.length}／${S.X.length} 處`,`${D.reduce((a,u)=>a+u.bad,0)} 處`,`${S.n} 件`,`${S.memo.length} 處`]]})}
     if(S.groups.length){H('問題彙整');B.push({t:'table',head:['項次','問題','處數','地點','建議作法'],w:[7,27,8,29,29],al:'clcll',rows:S.groups.map((g,i)=>[String(i+1),[g.t+(g.hi?g.hi===g.n?'（急）':`（${g.hi} 處急）`:''),...(g.new?W.map(e=>wireText(e)):[])].join('\n'),String(g.n),uniq(g.L.map(q=>q.at)).join('、'),dash(g.do.map(wayText).join('\n'))])});
       const N=tips(S.open);if(N.length)B.push({t:'p',s:N.join(''),small:1})}
+    if(K&&(K.n||K.draw.length)){const w=K.pcs>0,no=K.rows.some(r=>!r.k);H('機櫃層板統計');if(K.n)B.push({t:'table',head:['哪一座機櫃','處數',...(w?['片數']:[]),'地點'],w:w?[28,9,9,54]:[30,10,60],al:w?'lccl':'lcl',rows:[...K.rows.map(r=>[r.t,String(r.L.length),...(w?[dash(r.pcs?String(r.pcs):'')]:[]),r.L.map(spotOf).join('、')]),...(K.rows.length>1?[['合計',String(K.n),...(w?[String(K.pcs)]:[]),'']]:[])]});
+      const N=[w&&K.no?`片數只加有寫的，另外 ${K.no} 處沒寫幾片。`:'',no?'沒寫是哪一座的，施工前請先確認。':'',drawn(K)].filter(Boolean);if(N.length)B.push({t:'p',s:N.join(''),small:1})}
     if(Q.length){H('需要上級協助的事項');B.push({t:'table',head:['項次','協助事項','問題','地點','概估金額'],w:[7,18,25,30,20],al:'cllll',rows:Q.map((a,i)=>[String(i+1),a.n,a.g.t,a.at.join('、'),a.k==='fund'?fund(a):'—'])});
       const M=Q.filter(a=>a.k==='fund'),n=M.reduce((s,a)=>s+a.cost,0),no=M.reduce((s,a)=>s+a.no,0);if(n)B.push({t:'p',s:`經費合計 ${yuan(n)}${no?`，另有 ${no} 處還沒估`:''}。金額是概估，以廠商報價為準。`,small:1})}
     if(PL){H('改善追蹤');B.push({t:'table',head:['項次','問題','地點','負責','預計完成','進度'],w:[7,22,26,14,20,11],al:'cllllc',rows:track(S,o.date).map((r,i)=>[String(i+1),r.t,uniq(r.at).join('、'),r.who||'待確認',r.due?roc(r.due)+(r.late?'\n（逾期）':''):'待確認',nameIn(ST,r.st)])});if(PL.late.length)B.push({t:'p',s:'逾期是照彙整日期算的。',small:1})}
@@ -342,6 +371,9 @@ const ISS=(()=>{
     if(S.ok.length){H('已解決的問題');const w=S.ok.some(q=>q.who);B.push({t:'table',head:['地點','問題',...(w?['負責']:[]),'作法'],w:w?[26,28,16,30]:[28,34,38],al:w?'llll':'lll',rows:S.ok.map(q=>[q.at,q.t+(q.sub?`（${q.sub}）`:''),...(w?[dash(q.who)]:[]),dash(q.do.trim())])})}
     if(G.length){H('安裝位置與作法統計');for(const g of G){if(G.length>1)B.push({t:'h',s:`${RADIO.KIND[g.kind].n}（${g.X.length} ${RADIO.KIND[g.kind].q}）`,lv:2});B.push({t:'table',head:['項目','寫法','處數','地點'],w:[21,35,9,35],al:'llcl',rows:plain(S,g)})}
       B.push({t:'p',s:'只算已經會勘的。一臺設備算一處，寫法一樣的放在一起。',small:1})}
+    if(memo0.length>1){H('備註統計');B.push({t:'table',head:['講到什麼','寫法','處數','地點'],w:[19,34,9,38],al:'llcl',rows:topics(S,o.nt).flatMap(t=>{const A=[],one=[],same=[];
+        /* 好幾處寫一樣的才列那一句；跟清單寫一樣的只算幾處，那一句不再印（整段照抄時照印） */for(const w of t.W){const L=w.L.filter(q=>o.nt==='full'||!q.dup);same.push(...w.L.filter(q=>!L.includes(q)));if(L.length)(L.length>1?A:one).push([w.s,L])}
+        return [...A,...(one.length>1?[[`（${A.length?'其他':''}每一處寫的不一樣）`,one.flatMap(q=>q[1])]]:one),...(same.length?[['（跟會勘清單寫的一樣）',same]]:[])].map(([s,L],i)=>{const at=uniq(L.map(q=>S.nm.get(q.x.id)));return [t.t+(i?'':`\n（${t.n} 處）`),s,String(at.length),at.join('、')]})})});B.push({t:'p',s:'照備註寫的字分。一處講到好幾項的，每一項都算。',small:1})}
     if(memo0.length){H('各地點備註');if(memo.length)B.push({t:'table',head:['地點','備註'],w:[24,76],al:'ll',rows:memo.map(([x,L])=>[S.nm.get(x.id),L.map(q=>`${q[1]}：${q[2]}`).join('\n')])});if(less)B.push({t:'p',s:'備註跟前面的問題、清單寫的是同一件事的，不再重複。',small:1})}
     if(A.L.length)B.push({t:'photos',s:'附件　現場照片',items:A.L});return B}
 
@@ -373,6 +405,10 @@ const ISS=(()=>{
     const same=[...by.values()].filter(e=>e.L.length>1),no=new Set(same.map(e=>norm(e.s)));
     return [...(same.length?[{b:'好幾處寫的一樣：',s:same.map(e=>`「${e.s}」有 ${e.L.length} 處，${say3(e.L.map(x=>S.nm.get(x.id)))}`).join('；')+'。'}]:[]),
       ...M.map(([x,L])=>({b:S.nm.get(x.id)+'：',s:L.map(t=>STAT.drop(t,s=>no.has(norm(bare(s))))).flatMap(t=>[...t.matchAll(/([^。！？!?；;\n]+)([。！？!?；;]*)/g)]).filter(m=>m[1].trim()).map(m=>flat(m[1])+(m[2]||'；')).join('').replace(/[；;，、]+$/,'')})).filter(q=>q.s).map(q=>({...q,s:/[。！？!?]$/.test(q.s)?q.s:q.s+'。'}))]}
+  /* 備註照講到什麼分（STAT.topics）。nt＝報告放哪些備註 */
+  const topics=(S,nt)=>STAT.topics(S.X,p=>nt!=='sv'||p==='sv.note',(x,p,i)=>(S.dup.get(x.id)||[]).some(d=>d.p===p&&d.i===i));
+  /* 備註講到什麼，各幾處：先有個概念，再一處一處唸（readMemo）。只有一處就不用統計 */
+  function memoSum(S,nt){const n=S.memo.filter(x=>memos(x,nt).length).length,T=topics(S,nt);return n<2?'':`一共 ${n} 處有寫，講到${T.slice(0,6).map(t=>gap(t.t==='其他'?'其他事情的':t.t,`${t.n} 處`)).join('、')}${T.length>6?'，其他的寫在報告裡':''}。`}
   /* 這一種問題誰負責、哪一天：大家都一樣就一句話；不一樣的，處數加起來要等於這一種的總數。都沒填就不講 */
   function sayPlan(L,date){const J=jobs(L,date),by=f=>{const m=new Map();for(const j of J)m.set(j[f],(m.get(j[f])||0)+1);const no=m.get('')||0;m.delete('');return [[...m].sort((a,b)=>b[1]-a[1]),no]},[W,a]=by('who'),[D,b]=by('due'),d=v=>gap('預計',day(v,date)),l=J.filter(j=>j.late).length;
     return [!W.length?'':W.length===1&&!a?`${gap(gap('由',W[0][0]),'負責')}。`:`${W.map(([w,n])=>`${gap(w,'負責')} ${n} 處`).join('、')}${a?`，${a} 處還沒決定誰負責`:''}。`,
@@ -383,13 +419,14 @@ const ISS=(()=>{
     if(hi.length)o[0].s=`其中最急的是${hi.map(g=>`「${g.t}」`).join('、')}。`;
     S.groups.forEach((g,i)=>{const A=uniq(g.L.map(q=>q.at)),n=spots(g.L.filter(q=>q.st==='do')),c=scene(g.L.map(q=>hush(q,nt)),A.length===1?9:brief?0:4,hot,said);o.push({k:'g',g:g.key,b:`第${nth(i)}，${g.t}，${S.X.length>1&&A.length===S.X.length?`${A.length} 處都有`:A.length===1?gap('在',A[0]):`有 ${A.length} 處`}。`,
       s:[A.length>1&&A.length<S.X.length&&!c.all?`包括${say3(A)}。`:'',g.new?meters(W):'',c.s,g.do.map(w=>!w.s?`${gap(say3(w.L),'的')}作法還沒決定。`:`${w.L.length?say3(w.L)+'：':''}${gap('建議',dot(w.s))}`).join(''),sayPlan(g.L,date),n?`已經在處理的有 ${n} 處。`:''].filter(Boolean).join('')})});
+    /* 層板另外講一次：各座機櫃的處數加起來要等於總數 */const K=shelf(S);if(K&&K.n){const [r]=K.rows,at=r=>say3(r.L.map(p=>p.at));o.push({k:'shelf',b:`機櫃層板另外統計，要新增 ${K.n} 處${K.pcs?`，寫明的有 ${K.pcs} 片`:''}。`,s:K.n===1?`${r.L[0].at}，${r.k?r.t:NOWHERE}。`:K.rows.map(r=>`${gap(r.k?r.t:'沒寫是哪一座的',`${r.L.length} 處`)}：${at(r)}`).join('；')+'。'})}
     if(Q.length)o.push({k:'ask',b:`需要上級協助的有 ${Q.length} 項。`,s:Q.map((a,i)=>`${nth(i)}、${a.g.t}（${a.c} 處）：${{fund:`需要經費，${a.no===a.c?'金額還沒估':`概估 ${fund(a)}`}`,work:'請協助派工或找廠商',coord:'請協助跨單位協調',yes:'請核准或決定作法'}[a.k]}。`).join('')});
     if(PL)o.push({k:'plan',b:PL.who.length?`已經決定誰負責的有 ${S.n-PL.none.length} 件。`:'誰負責都還沒決定。',s:[PL.who.length>1&&`${PL.who.map(q=>gap(q.w,`${q.L.length} 件`)).join('、')}。`,(a=>a.length&&`還有 ${a.join('、')}。`)([PL.who.length&&PL.none.length&&`${PL.none.length} 件沒決定誰負責`,PL.nodue.length&&`${PL.nodue.length} 件沒決定哪一天完成`].filter(Boolean)),PL.late.length&&`已經逾期的有 ${PL.late.length} 件：${say3(PL.late.map(j=>`${gap(j.at,'的')}「${j.t}」`),'件')}。`].filter(Boolean).join('')});
     if(S.ok.length)o.push({k:'ok',b:`已經解決的有 ${many(S.ok)} 件。`,s:`${say3(S.ok.map(q=>`${gap(q.at,'的')}「${q.t}」`),'件')}。`});
-    if(!brief){const on=k=>p=>({k,...p}),M=readMemo(S,said,nt);o.push(...tour(S,hot).map(on('tour')));if(M.length)o.push(...[{b:'再來是各地點的備註。',s:''},...M].map(on('memo')))}
+    if(!brief){const on=k=>p=>({k,...p}),M=readMemo(S,said,nt),a=memoSum(S,nt),cut=S.memo.some(x=>memos(x,nt).some(([p,,t])=>fresh(S,x,p,t,said)!==t));o.push(...tour(S,hot).map(on('tour')));if(M.length||a)o.push(...[{b:'再來是各地點的備註。',s:a&&a+(!M.length?'內容前面都講過了。':cut?'前面講過的就不再講。':'')},...M].map(on('memo')))}
     if(S.todo.length)o.push({k:'todo',b:`還有 ${S.todo.length} 處沒會勘。`,s:`${say3(S.todo.map(x=>S.nm.get(x.id)))}。`});return o}
   const talkText=(S,o)=>talk(S,o).map(p=>p.b+p.s).join('\n\n');
-  return {CAT,BY,LV,ST,ASK,LEN,WHO,late,day,days,jobs,plan,track,money,nameIn,isCode,tkey,root,nameOf,unite,split,under,many,told,noted,dups,undup,auto,clean,list,edit,make,merge,typed,count,same,looked,sum,wires,wireText,asks,fund,tips,ways,hush,scenes,yuan,roc,when,pics,album,lead,any,memos,privs,report,talk,talkText}})();
+  return {CAT,BY,LV,ST,ASK,LEN,WHO,late,day,days,jobs,plan,track,money,nameIn,isCode,tkey,root,nameOf,unite,split,under,many,told,noted,about,dups,undup,topics,shelf,spotOf,auto,clean,list,edit,make,merge,typed,count,same,looked,sum,wires,wireText,asks,fund,tips,ways,hush,scenes,yuan,roc,when,pics,album,lead,any,memos,privs,report,talk,talkText}})();
 /*@@PURE-END*/
 /* ================= 畫面 =================
  * m＝記下來的（設備 id → Map(代號 → 那一筆)）；改了用 later 排進去，和設備一起存（同一個交易）；
@@ -455,7 +492,7 @@ async function pbPlanAll(L,f,v){if(!pbOk())return;const cur=ISS.same(L,f);v=awai
     if(had.length){const r=await choose(v?`改成「${t}」`:'改成「還沒決定」',`有 ${n(had)} 處已經填了${v?'別的':''}：${say}。`,[...(v&&no.length?[['no',`只填還沒決定的 ${n(no)} 處`,'primary']]:[]),['all',v?`${n(L)} 處全部改`:'全部清掉','']]);if(!r)return;if(r==='no')on=no}}
   for(const q of on)if(q[f]!==v)pbPut(ISS.edit(q.x,q,{[f]:v},rNow()))}
 /* 一種問題一張卡：哪些地點（點了到那個單位）、怎麼做；急不急、要上級協助什麼、誰負責、哪天完成，在這裡一次選好全部地點。地點很多時先列 12 個 */
-function pbGroup(S,g,no){const C=g.L.map(q=>`<button class="chip${q.lv==='hi'||ISS.late(q,today())?' hi':''}" ${pbTo(q)}>${esc(q.at)}${/* 合在一起的兩個問題，同一處都有：要分得出來 */g.L.some(p=>p!==q&&p.sid===q.sid)?`（${esc(q.t0)}）`:''}${(a=>a.length?`（${a.map(esc).join('・')}）`:'')([ISS.late(q,today())&&'逾期',/* 各地點不一樣時，要看得出來誰負責哪一處 */g.who===null&&q.who,q.st==='do'&&'處理中'].filter(Boolean))} ›</button>`),n=C.length>14?12:C.length,sel=(f,L,lab)=>`<label class="fld"><span>${lab}</span><select data-pbg="${f}">${kOpt([...(g[f]===null?[['__','各地點不一樣']]:[]),...L],g[f]===null?'__':g[f])}</select></label>`;
+function pbGroup(S,g,no){const K=g.key==='host-shelf'&&ISS.shelf(S),rack=new Map(K?K.rows.filter(r=>r.k).flatMap(r=>r.L.map(p=>[p.x.id,r.t])):[]),C=g.L.map(q=>`<button class="chip${q.lv==='hi'||ISS.late(q,today())?' hi':''}" ${pbTo(q)}>${esc(q.at)}${/* 合在一起的兩個問題，同一處都有：要分得出來 */g.L.some(p=>p!==q&&p.sid===q.sid)?`（${esc(q.t0)}）`:''}${(a=>a.length?`（${a.map(esc).join('・')}）`:'')([rack.get(q.sid),ISS.late(q,today())&&'逾期',/* 各地點不一樣時，要看得出來誰負責哪一處 */g.who===null&&q.who,q.st==='do'&&'處理中'].filter(Boolean))} ›</button>`),n=C.length>14?12:C.length,sel=(f,L,lab)=>`<label class="fld"><span>${lab}</span><select data-pbg="${f}">${kOpt([...(g[f]===null?[['__','各地點不一樣']]:[]),...L],g[f]===null?'__':g[f])}</select></label>`;
   return `<div class="panel pad stack pbg" data-pbk="${esc(g.key)}"><div class="pbh"><span class="idx">${no}</span><b>${esc(g.t)}</b><span>${g.n} 處</span><button class="chip" data-act="pbFix">✏️ 修改</button></div>
     ${g.new?ISS.wires(S.open).map(e=>`<p>${esc(ISS.wireText(e))}</p>`).join(''):''}${g.do.map(w=>`<p><small>${w.L.length?esc(w.L.join('、')):'建議'}</small>${esc(w.s||'作法還沒決定')}</p>`).join('')}
     <div class="two">${sel('lv',ISS.LV,'急迫程度')}${sel('ask',ISS.ASK,'要上級協助什麼')}${pbPlanSel('who',g.who,'data-pbg')}${pbPlanSel('due',g.due,'data-pbg')}</div>

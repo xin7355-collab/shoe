@@ -73,6 +73,8 @@ button.psr{border-color:var(--line)}.psl>button.psr:first-child{border-color:tra
 .psr>summary>i,button.psr>i{grid-column:1/-1;height:5px;border-radius:0 3px 3px 0;background:var(--dim)}
 .psr .chips{margin:0;padding:2px 14px 12px}.psr .chip{padding:8px 12px;border-style:solid;border-color:var(--line)}
 .psr.no>span,.psr.no>summary>span,.psm>summary span{color:var(--muted)}.psf{margin:0;padding:10px 14px 4px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;line-height:1.45}.psf+.psr,.psf+button.psr{border-top-color:transparent}
+/* 機櫃層板、備註統計：點開的往右縮，看得出來是哪一列的；最後一行說明不貼著邊 */
+.pst .psr .psr>summary,.pst .psr button.psr,.pst .psr .pbr{padding-left:30px;font-weight:500}.pst .psr .psr .chips,.pst .psr .psf{padding-left:30px}.psr>.psf:last-child{padding-bottom:12px}
 /* 各單位：四欄對齊 */
 .psu p,.psu .psr>summary{display:grid;grid-template-columns:minmax(0,1fr) 58px 46px 58px;gap:6px;margin:0;padding:9px 14px;align-items:center}.psu p b,.psu summary b{text-align:right;color:inherit;font-weight:inherit;font-variant-numeric:tabular-nums}
 .psu p{color:var(--muted);font-size:14px;font-weight:600}.psu p:last-child{border-top:1px solid var(--line);color:var(--ink);font-size:inherit}.psu .psr>summary b:not(:last-child)::after{content:none}.psu p b:last-child{padding-right:1em}

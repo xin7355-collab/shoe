@@ -2048,7 +2048,7 @@ const RADIO=(()=>{
   /* 會勘清單：一列一件事。s＝縮圖上用的短名；o＝先列好的選項（現場用選的，不用打字）；obj＝平面圖上對應的圖塊、line＝對應的線。
    * k 也是照片分類的代號（存在會勘案場的 pt），改名會讓舊照片失去分類。每列第一個欄位有填就算完成。 */
   const STEPS=[
-    {k:'host',n:'主機＋電源供應器',s:'主機',obj:'rhost',f:[{p:'sv.host',l:'放在哪裡',o:['原本位置','值班臺旁地面','值班臺桌下','值班臺旁矮櫃上','牆面層架上','機櫃內','機房內']}]},
+    {k:'host',n:'主機＋電源供應器',s:'主機',obj:'rhost',f:[{p:'sv.host',l:'放在哪裡',o:['原本位置','值班臺旁地面','值班臺桌下','值班臺旁矮櫃上','牆面層架上','機櫃內','機櫃內，新增層板','機房內']}]},
     {k:'panel',n:'控制面板',s:'面板',obj:'rpanel',f:[{p:'sv.panel',l:'裝在哪裡',o:['原本位置','值班臺桌面左側','值班臺桌面右側','值班臺桌面中間','桌邊壁掛','機櫃面板上']}]},
     {k:'ant',n:'天線',s:'天線',obj:'rant',f:[{p:'sv.ant',l:'架在哪裡',o:['頂樓女兒牆 東側','頂樓女兒牆 西側','頂樓女兒牆 南側','頂樓女兒牆 北側','頂樓女兒牆 東北角','頂樓女兒牆 東南角','頂樓女兒牆 西北角','頂樓女兒牆 西南角','樓梯間屋頂','既有鐵塔或立桿']},
       {p:'sv.mast',l:'怎麼固定',o:['女兒牆夾具＋1.5 m 立桿','女兒牆夾具＋2 m 立桿','女兒牆夾具＋3 m 立桿','牆面側支架','裝在既有立桿上']}]},
@@ -2754,7 +2754,7 @@ const SWP={GO:80,
 /* ================= 兩個 App 共用一份程式 =================
  * tools/build-radio.js 會用這份檔案產生「無線電大師」（<html data-app="radio">、網址多一段 radio/）。
  * 資料庫和備份檔各自一份：兩個 App 裝在同一支手機、或開在同一個瀏覽器，都不會互相蓋掉 */
-const RAPP=document.documentElement.dataset.app==='radio',APPN=RAPP?'無線電大師':'丈量大師',DBN=RAPP?'mw-radio':'mw-measure',RURL='https://xin7355-collab.github.io/shoe/radio/';
+const RAPP=document.documentElement.dataset.app==='radio',APPN=RAPP?'無線電大師':'丈量大師',DBN=RAPP?'mw-radio':'mw-measure';
 if(RAPP)Object.assign(DEF_SETTINGS,{terms:'',home:'fixed'});
 /* 無線電大師的模組（radio/*.js）把自己的按鈕、欄位掛在這裡：ACT[data-act 的名稱](按鈕, 事件)、FLD＝[欄位處理函式，處理了就回傳 true]、
  * PG[view.name]＝{n 這一頁叫什麼（寫在別頁的返回鈕上）, show() 畫整頁, dock() 底下的操作列（沒有就回空字串）, wake() 要不要讓螢幕保持亮著（可以不給）,
@@ -2949,7 +2949,9 @@ function normProject(p){const o={status:STATUS[0],extra:0,extraNote:'',phone:'',
   o.items=(Array.isArray(o.items)?o.items:[]).filter(it=>it&&TYPES[it.type]&&it.p&&typeof it.p==='object').map(it=>{const u=upgradeItem(it);
     u.renders=(Array.isArray(u.renders)?u.renders:[]).filter(r=>r&&/^[A-Za-z0-9_-]{1,40}$/.test(String(r.id))).map(r=>({id:String(r.id),at:String(r.at||''),note:String(r.note||'').slice(0,200)}));
     u.prompts=(Array.isArray(u.prompts)?u.prompts:[]).filter(q=>q&&typeof q.text==='string').slice(0,30).map(q=>({id:safeId(q.id),text:q.text.slice(0,4000),neg:String(q.neg||'').slice(0,1000),tool:String(q.tool||''),style:String(q.style||''),at:String(q.at||'')}));
-    u.id=safeId(u.id);u.loc=String(u.loc??'');u.note=String(u.note??'');u.qty=clamp(parseInt(u.qty,10)||1,1,999);return u});
+    u.id=safeId(u.id);u.loc=String(u.loc??'');u.note=String(u.note??'');u.qty=clamp(parseInt(u.qty,10)||1,1,999);
+    /* v38 以前從配線算出來的材料，丈量大師也放在「無線電」類；現在沒有這一類，一律是「水電」 */
+    if(!RAPP&&u.type==='work'&&u.p.cat==='無線電')u.p.cat='水電';return u});
   if(o.cost!==undefined&&!(o.cost=COST.clean(o.cost,o.items,uid)))delete o.cost;return o}
 
 function newItem(type){const t=TYPES[type];const p=JSON.parse(JSON.stringify(t.d));
@@ -4048,7 +4050,7 @@ function cardsHTML(){
 }
 function renderList(){
   app.innerHTML=bar(`<div class="title">${APPN}</div><button class="barbtn" data-act="settings">設定</button>`)
-  +`<main>${oldRad(true)}<button class="b primary" data-act="newProject">新增案場</button>
+  +`<main><button class="b primary" data-act="newProject">新增案場</button>
   ${store.db?'':'<p class="note" style="color:var(--danger)">這個瀏覽器無法儲存資料，關閉頁面後內容會消失。</p>'}
   ${visProj().length>3?`<input class="search" id="q" type="search" placeholder="搜尋業主、地址、電話" value="${esc(query)}" autocomplete="off">`:''}
   <div class="list" id="plist">${cardsHTML()}</div>
@@ -4057,14 +4059,11 @@ function renderList(){
   <p class="note">資料存在這支手機的瀏覽器裡。記得定期到「設定」備份。</p></main>`;
 }
 
-/* ---------- 以前的無線電資料（只有丈量大師） ----------
- * 無線電在 v21 獨立成「無線電大師」，v39 起丈量大師連入口和頁面都沒有了。以前在這裡建的設備、照片還在手機裡的，不可以自己刪掉：
- * 「備份全部資料」照樣帶著，要匯出、要刪由使用者決定，刪完這張卡就不再出現。top＝首頁那一張（按了「先留著」，就只剩設定裡的） */
-function oldRad(top){const n=RAPP?0:radio.st.length;if(!n||top&&settings.rKeep)return '';const ph=projects.filter(isSvProj).reduce((a,p)=>a+PROJ.photoIds(p).length,0);
-  return `${top?'':'<h2>以前的無線電資料</h2>'}<div class="panel pad stack" style="margin-bottom:${top?12:0}px"><b>無線電已經從丈量大師拿掉了</b>
-    <p class="note" style="margin:0">現在都在另一個 App「<a href="${RURL}" target="_blank" rel="noopener">無線電大師</a>」。這支手機的丈量大師還留著以前的 ${n} 臺、${ph} 張照片，兩邊的資料是分開的：無線電大師裡都看得到，這裡的就可以刪掉。</p>
-    <button class="b" data-act="rMove">匯出成檔案（無線電大師可以匯入）</button>${settings.rMoved?`<p class="note" style="margin:0">${esc(settings.rMoved)} 匯出過。</p>`:''}
-    <button class="b danger" data-act="rClear">刪掉這 ${n} 臺</button>${top?'<button class="b ghost" data-act="rKeep">先留著（之後到「設定」處理）</button>':''}</div>`}
+/* ---------- 用不到的舊資料（只有丈量大師） ----------
+ * v21 以前無線電是記在丈量大師裡的，設備和照片可能還在手機裡佔空間。使用者不想在丈量大師看到無線電的字（v47），所以首頁不提，
+ * 只在設定的「儲存空間」下面寫有幾筆。App 不可以自己刪：「備份全部資料」照樣帶著（無線電大師可以匯入），清不清由使用者決定，清完這一格就不見 */
+function oldBox(){const n=RAPP?0:radio.st.length;if(!n)return '';const ph=projects.filter(isSvProj).reduce((a,p)=>a+PROJ.photoIds(p).length,0);
+  return `<div class="fld full"><span>用不到的舊資料</span><p class="note" style="margin:0 0 8px">有 ${n} 筆${ph?`、${ph} 張照片`:''}，是以前記在這裡、現在改用另一個 App 記的。和案場無關，只是佔空間；備份全部資料時會一起帶著。</p><button class="b" data-act="oldClear">清掉這 ${n} 筆</button></div>`}
 
 /* ---------- 無線電（只有無線電大師） ---------- */
 /* 內部用的頁面平常不出現，連點標題 5 下（2.5 秒內）才打開／關閉（種類的 hide 欄位＝記在哪個設定裡）。
@@ -4090,9 +4089,9 @@ function stCardsHTML(){const k=homeKind(),{n:nm,q:qw}=RADIO.KIND[k],all=stOf(k);
     return `<button class="card nm" data-act="openStation" data-id="${x.id}"><b>${esc(t)}</b>${x.code&&x.code!==t?`<span class="big"><small>${esc(x.code)}</small></span>`:''}
       ${d||sub?`<small>${d?'<span class="st" style="color:var(--danger);border-color:var(--danger)">編號重複</span>':''}${esc(sub)}</small>`:''}<small>${navLast&&navLast.id===x.id?'<span class="st s2">上次看的</span>':''}${stBrief(x)}</small>${RX.card(x,g)}</button>`}).join('')}</div>`).join('');
 }
-/* 第一次打開：以前記在丈量大師裡的，從那邊匯出的檔案搬過來（oldRad） */
+/* 第一次打開：以前記在丈量大師裡的，用那邊的全部備份搬過來（只收無線電的部分） */
 const moveInHTML=()=>`<div class="panel pad stack" style="margin-bottom:12px;border-color:var(--dim)"><b>以前記在「丈量大師」的，可以搬過來</b>
-    <p class="note" style="margin:0">1. 打開丈量大師，到「設定」最下面「以前的無線電資料」，按「匯出成檔案」，選「儲存到檔案」。<br>2. 回到這裡，按下面的按鈕選那個檔案。</p>
+    <p class="note" style="margin:0">1. 打開丈量大師，到「設定」按「備份全部資料」，選「儲存到檔案」。<br>2. 回到這裡，按下面的按鈕選那個檔案，只會收無線電的部分。</p>
     <label class="b primary" for="importIn" style="cursor:pointer">選檔案</label><input type="file" id="importIn" class="vh" accept=".json,application/json">
     <p class="note" style="margin:0">沒有舊資料就不用做這一步。</p></div>`;
 function renderRadio(){const K=homeKind(),{n:nm,q:qw}=RADIO.KIND[K],all=stOf(K);
@@ -5443,8 +5442,8 @@ async function floorAct(v){const it=curItem(),p=cur();if(!it||it.type!=='floor')
   if(v==='rtDuct'){const r=s&&s.k==='rt'&&(P.routes||[]).find(x=>x.id===s.id);if(!r||r.pts.length<2)return;if(P.routes.length>=ROUTE.MAXR)return toast(`配線與線槽合計最多 ${ROUTE.MAXR} 條`);fUndoPush(it);
     if(r.via==='none')r.via='tray';const k=r.via,same=r.upVia===k,o=ROUTE.make(k,uid(),r.pts.map(q=>q.slice()),{spec:ductSpec[k]||ROUTE.D[k].def,up:same?r.up:0,ext:same?r.ext:0});P.routes.push(o);view.fsel={k:'rt',id:o.id};save();fRefresh();fPanel();return toast(`已沿這條線加上${ROUTE.D[k].n}，規格可在下方改`)}
   if(v==='rtWork'){const W=ROUTE.toWork(P.routes||[]).map(w=>RAPP?w:{...w,cat:'水電'});if(!W.length)return toast('還沒有畫配線或線槽');let add=0,upd=0;
-    /* 已經在案場裡的就更新數量（再按一次＝重算），不重複新增。丈量大師放在「水電」，v38 以前是「無線電」 */
-    const hit=ROUTE.pair(W,p.items.filter(x=>x.type==='work'&&['無線電','水電'].includes(x.p.cat)).map(x=>x.p));
+    /* 已經在案場裡的就更新數量（再按一次＝重算），不重複新增。丈量大師放在「水電」（以前的由 normProject 換過來） */
+    const hit=ROUTE.pair(W,p.items.filter(x=>x.type==='work'&&x.p.cat===W[0].cat).map(x=>x.p));
     W.forEach((w,i)=>{const o=hit[i];if(o){Object.assign(o,WORK.clean({...o,n:w.n,spec:w.spec,a:0,b:0}));upd++}else{p.items.push(newWork(w));add++}});
     save();return toast(`報價工項：新增 ${add} 項、更新 ${upd} 項（在案場清單裡，記得填單價）`)}
   if(!s)return toast(v==='del'||v==='rot'?'先點選要處理的牆、門窗、家具或房名':'');
@@ -5659,7 +5658,7 @@ function renderSettings(){
     <h2>現場工具</h2>
     <div class="panel form">
       <label class="fld tog full"><span>丈量時螢幕保持常亮</span><input type="checkbox" data-sf="wake" ${s.wake!==false?'checked':''}></label>
-      <div class="fld full"><span>儲存空間</span><div class="note" id="stInfo" style="margin:0">檢查中…</div></div>
+      <div class="fld full"><span>儲存空間</span><div class="note" id="stInfo" style="margin:0">檢查中…</div></div>${oldBox()}
       <div class="fld full"><span>離線使用</span><div class="note" style="margin:0">${canPWA?'用 Safari「分享 → 加入主畫面」安裝後，沒有網路也能開啟與丈量。':'目前在預覽環境中，離線安裝功能需從正式網址開啟。'}</div></div>
     </div>
     <h2>備份與匯入</h2>
@@ -5668,8 +5667,7 @@ function renderSettings(){
       <label class="b" for="importIn" style="cursor:pointer">匯入備份檔</label>
       <input type="file" id="importIn" class="vh" accept=".json,application/json">
     </div>
-    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} ${RADIO.KIND[k].q}${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場`}。${radio.unk.size?`<b style="color:var(--danger)">有 ${radio.unk.size} 臺是較新版本建立的，這個版本看不到、也備份不到，請關閉 App 重開更新。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
-    ${oldRad()}
+    <p class="note">共 ${RAPP?kindsOn().map(k=>`${stOf(k).length} ${RADIO.KIND[k].q}${RADIO.KIND[k].n}`).join('、'):`${visProj().length} 個案場`}。${RAPP&&radio.unk.size?`<b style="color:var(--danger)">有 ${radio.unk.size} 臺是較新版本建立的，這個版本看不到、也備份不到，請關閉 App 重開更新。</b>`:''}${settings.lastBackup?`上次完整備份：${esc(settings.lastBackup)}。`:''}換手機或清除 Safari 資料前，請先備份。</p>
   </main>`;
   storageInfo();
 }
@@ -5826,13 +5824,11 @@ app.addEventListener('click',async e=>{
     case 'logo':{const n=Date.now();logoTaps=logoTaps.filter(t=>n-t<2500);logoTaps.push(n);if(logoTaps.length<5)return;logoTaps=[];
       const H=Object.entries(RADIO.KIND).filter(([,d])=>d.hide);if(!H.length)return;const on=!settings[H[0][1].hide];for(const [,d] of H)settings[d.hide]=on;settings.home=on?H[0][0]:'fixed';saveSettings();
       toast(`已${on?'開啟':'隱藏'}「${H.map(([,d])=>d.n).join('、')}」${on?'':'（資料還在，再連點標題 5 下就會出現）'}`);return go('list')}
-    /* 丈量大師裡以前的無線電資料（oldRad） */
-    case 'rKeep':settings.rKeep=true;saveSettings();return render();
-    case 'rMove':return backup(projects.filter(isSvProj),'move');
-    case 'rClear':{const L=radio.st.slice(),n=L.length,at=scrollY;if(!n||!await ask2(`刪掉丈量大師裡以前的 ${n} 臺無線電？`,`設備資料、照片、平面圖都會從丈量大師刪除，無法復原；無線電大師裡的不受影響。${settings.rMoved?'':'這裡的還沒有完整匯出過。'}請先打開無線電大師，確認這幾臺都看得到、照片也打得開。`))return;
+    /* 用不到的舊資料（oldBox） */
+    case 'oldClear':{const L=radio.st.slice(),n=L.length,at=scrollY;if(!n||!await ask2(`清掉用不到的 ${n} 筆舊資料？`,`以前記在丈量大師、現在改用另一個 App 記的設備、照片和圖，清掉就無法復原；這裡的案場不會動。${settings.lastBackup?'':'這裡還沒有完整備份過。'}請先打開那個 App，確認資料都在、照片也打得開。`))return;
       busy(true,'正在刪除…');try{let ok=true;for(const x of L)if(!(ok=await stDrop(x)))break;
-        if(ok){todo.delete(RADIO.K.cfg);await store.batch([],[RADIO.K.cfg]);radio.cfg=RADIO.cleanCfg(null);delete settings.rMoved;delete settings.rKeep;saveSettings()}
-        toast(ok?`已刪掉以前的 ${n} 臺無線電，門窗案場都還在`:DELFAIL);render();return scrollTo(0,at)}finally{busy(false)}}
+        if(ok){todo.delete(RADIO.K.cfg);await store.batch([],[RADIO.K.cfg]);radio.cfg=RADIO.cleanCfg(null)}
+        toast(ok?`已清掉 ${n} 筆舊資料，案場都還在`:DELFAIL);render();return scrollTo(0,at)}finally{busy(false)}}
     case 'stBackup':{const x=curSt(),sp=x&&svProjOf(x);return x&&backup(sp?[sp]:[],'some',[x])}
     case 'svHint':{const x=curSt(),k=b.dataset.k,q=x&&RADIO.stepAt(x,k),v=q&&stUI[x.kind].hint(x,q.f.find(f=>f.p===k));return v?svSet(x,k,v):undefined}
     case 'codeNew':{const x=curSt();if(!x)return;const c=RADIO.freeCode(radio.st,x);codeSet([[x,c]]);soRender();return toast(`編號改成 ${c} 了`)}
@@ -6485,8 +6481,8 @@ const CF=(w,s)=>`${w} ${s}px "PingFang TC","Heiti TC","Noto Sans TC",-apple-syst
 function newPage(k=1){const c=document.createElement('canvas');c.width=PW*k;c.height=PH*k;const x=c.getContext('2d');x.scale(k,k);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.textBaseline='alphabetic';return [c,x]}
 function fit(x,s,w){s=String(s);if(x.measureText(s).width<=w)return s;while(s.length&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'}
 function lines(x,s,w){const out=[];for(const para of String(s).split('\n')){let l='';for(const ch of para){/* 空格看不見，留在這一行的最後；放到下一行，開頭會凹進去 */if(x.measureText(l+ch).width<=w||ch===' '&&!l.endsWith(' ')){l+=ch;continue}
-    /* 標點不放在行首，數字、英文字不從中間拆開（「2.8 小時」拆成「2.」「8 小時」會看錯）：把上一行最後那一段一起帶下來 */
-    const m=/[\w./-]/.test(ch)?l.match(/[\w./-]+$/):/[，。、；：！？）」』】》〉…～]/.test(ch)?l.match(/(?:[\w./-]+|.)[，。、；：！？）」』】》〉…～]*$/u):null,k=m&&m[0].length<l.length?m[0]:'';out.push(l.slice(0,l.length-k.length));l=k+ch}out.push(l)}return out}
+    /* 標點不放在行首、左括號不放在行尾，數字、英文字不從中間拆開（「2.8 小時」拆成「2.」「8 小時」會看錯）：把上一行最後那一段一起帶下來 */
+    const m=/[\w./-]/.test(ch)?l.match(/[\w./-]+$/):/[，。、；：！？）」』】》〉…～]/.test(ch)?l.match(/(?:[\w./-]+|.)[，。、；：！？）」』】》〉…～]*$/u):null,k=m&&m[0].length<l.length?m[0]:'',e=l.slice(0,l.length-k.length),b=e.replace(/[（「『【《〈]+$/,'')||e;out.push(b);l=l.slice(b.length)+ch}out.push(l)}return out}
 function sheet(x,p,title,n,N){
   const c=settings.co;
   x.strokeStyle=INK;x.lineWidth=4;x.strokeRect(40,40,PW-80,PH-80);x.lineWidth=1.5;x.strokeRect(50,50,PW-100,PH-100);
@@ -6870,13 +6866,13 @@ async function exportDAE(){const p=cur(),it=curItem();if(!p||!it)return;busy(tru
   finally{busy(false)}}
 
 /* ---------- 備份 / 匯入 ---------- */
-/* mode：空白＝單一案場、all＝全部（含設定與設備）、move＝以前記在丈量大師裡的無線電（oldRad）、some＝無線電大師挑出來的一臺或幾臺 */
+/* mode：空白＝單一案場、all＝全部（含設定與設備）、some＝無線電大師挑出來的一臺或幾臺 */
 async function backup(list,mode='',st=radio.st){const all=mode==='all',rad=!!mode;
   if(!list.length&&!(rad&&st.length))return toast('沒有可備份的資料');busy(true,'正在打包備份…');
   try{/* 分批串流：照片逐張讀出、逐張轉成 Blob 片段，避免整包照片同時留在記憶體（低記憶體手機防 OOM）
      * v3：多一段 radio。舊版 App 匯入時只認 app 與 projects，會略過這段，不會出錯 */
-    const {cam,tilt,...set}=settings,{co,logo,wp}=set,/* 還沒存到相簿的、動作感測有沒有允許，是這支手機自己的事，不放進備份 */
-      head={app:DBN,v:3,at:new Date().toISOString(),projects:list,settings:all?set:mode==='move'?{co,logo,wp}:undefined,radio:rad&&(RAPP||st.length)?{v:1,stations:st,cfg:mode==='some'?{units:st.map(x=>x.unit)}:radio.cfg,...RX.pack(st)}:undefined};
+    const {cam,tilt,...set}=settings,/* 還沒存到相簿的、動作感測有沒有允許，是這支手機自己的事，不放進備份 */
+      head={app:DBN,v:3,at:new Date().toISOString(),projects:list,settings:all?set:undefined,radio:rad&&(RAPP||st.length)?{v:1,stations:st,cfg:mode==='some'?{units:st.map(x=>x.unit)}:radio.cfg,...RX.pack(st)}:undefined};
     const parts=[JSON.stringify(head).slice(0,-1)+',"photos":{'];let first=true,i=0,lost=0;const ids=list.flatMap(p=>[...p.photos,...p.items.flatMap(x=>(x.renders||[]).map(r=>r.id))]);
     for(const id of ids){const d=await store.get('photo:'+id);if(!d){lost++;continue}
       parts.push(new Blob([(first?'':',')+JSON.stringify(id)+':'+JSON.stringify(d)]));first=false;
@@ -6885,11 +6881,10 @@ async function backup(list,mode='',st=radio.st){const all=mode==='all',rad=!!mod
     parts.push('},"edits":{');first=true;for(const p of list)for(const id of p.photos){const r=await store.get('pe:'+id);if(r){parts.push(new Blob([(first?'':',')+JSON.stringify(id)+':'+JSON.stringify(r)]));first=false}}
     parts.push('}}');
     const blob=new Blob(parts,{type:'application/json'});busy(false);
-    if(!await saveFile(all?`${APPN}_全部備份_${today()}.json`:mode==='move'?`無線電搬家檔_${today()}.json`:mode==='some'?`${st.length>1?`${APPN}_${st.length}處`:safeName(stFull(st[0]))}_備份_${today()}.json`:fname(list[0],'備份','json'),blob))return;
-    const no=[lost&&`少了 ${lost} 張照片`,all&&radio.err&&'沒有以前的無線電資料'].filter(Boolean).join('，也');
+    if(!await saveFile(all?`${APPN}_全部備份_${today()}.json`:mode==='some'?`${st.length>1?`${APPN}_${st.length}處`:safeName(stFull(st[0]))}_備份_${today()}.json`:fname(list[0],'備份','json'),blob))return;
+    const no=[lost&&`少了 ${lost} 張照片`,all&&radio.err&&'沒有以前的舊資料'].filter(Boolean).join('，也');
     if(no)modal(`<p><b>備份裡${no}</b></p><p class="note">這些在手機裡讀不到（App 沒有刪掉），其他的都在備份裡。請把 App 整個關掉、重新打開，再備份一次。</p><div class="sheet-row"><button class="b primary" data-r="1">知道了</button></div>`,(e,m)=>{if(e.target.closest('[data-r]'))m.remove()});
-    if(all)settings.lastBackup=today();else if(mode==='move'&&!lost)settings.rMoved=today();else return;
-    saveSettings();if(view.name==='list'||mode==='move'){const at=scrollY;render();scrollTo(0,at)}}
+    if(!all)return;settings.lastBackup=today();saveSettings();if(view.name==='list'){const at=scrollY;render();scrollTo(0,at)}}
   catch(err){toast('備份失敗：'+(err&&err.message||err))}
   finally{busy(false)}
 }
@@ -6897,16 +6892,16 @@ async function importBackup(file){if(!file)return;const got=new Set();
   const pass=(msg,on)=>{const CH=1<<20,td=new TextDecoder();let o=0;return BKP.read(async()=>{if(o>=file.size)return null;busy(true,`${msg}（${Math.round(o/file.size*100)}%）`);const t=td.decode(await file.slice(o,o+CH).arrayBuffer(),{stream:true});o+=CH;return t},on)};
   /* 先整份看過一次、確定檔案完整，才開始寫：傳到一半斷掉的檔案不能只匯入一部分 */
   try{const data={};await pass('正在檢查備份檔…',(sec,k,t)=>{if(!sec)data[k]=JSON.parse(t)});
-    if(!RAPP&&data.app==='mw-radio')throw new Error('這是「無線電大師」的備份檔，請打開無線電大師匯入');
+    if(!RAPP&&data.app==='mw-radio')throw new Error('這是另一個 App 的備份檔，請打開那個 App 匯入');
     if(data.app!=='mw-measure'&&data.app!==DBN||!Array.isArray(data.projects))throw new Error(`這不是${APPN}的備份檔`);
     const rin=(data.radio&&Array.isArray(data.radio.stations)?data.radio.stations:[]).slice(0,5000),inc=rin.filter(RADIO.known).map(x=>RADIO.cleanStation(x,uid())),unk=rin.length-inc.length,
-      /* 丈量大師不收無線電。以前的備份裡可能還有：那幾臺的會勘案場（照片、平面圖）一起跳過，最後講清楚要到哪裡匯入 */
+      /* 丈量大師不收無線電。以前的備份裡可能還有：那幾臺的會勘案場（照片、平面圖）一起跳過，最後講清楚有幾筆沒收（不寫無線電的字，見 oldBox） */
       old=new Set(RAPP?[]:rin.map(x=>x&&x.id)),prj=data.projects.filter(p=>p&&p.id&&Array.isArray(p.items)&&!(p.radio&&old.has(p.radio))).map(normProject);for(const p of prj)p.items=p.items.filter(it=>it&&TYPES[it.type]&&it.p);
-    if(old.size&&!prj.length)throw new Error('這個檔案裡只有無線電的資料，請打開「無線電大師」匯入');
+    if(old.size&&!prj.length)throw new Error('這個檔案裡沒有案場，是另一個 App 的資料，請打開那個 App 匯入');
     /* 無線電大師只收設備和它的會勘案場；要先決定收哪些，才知道哪些照片要存 */
     /* 記住的價錢兩邊合在一起，同名的用手機上的：整個換掉的話，這支手機打過的會不見 */
     const cp=COST.memos({...(data.settings&&data.settings.cp),...settings.cp});
-    let RI=null;if(RAPP){if(!inc.length)throw new Error(unk?'檔案是較新的版本做的，請先更新 App（關閉再打開）':'這個檔案裡沒有無線電資料。以前記在丈量大師裡的，請到丈量大師的「設定」最下面按「匯出成檔案」');flush();RI=RIN.plan(inc,prj,radio.st,projects)}
+    let RI=null;if(RAPP){if(!inc.length)throw new Error(unk?'檔案是較新的版本做的，請先更新 App（關閉再打開）':'這個檔案裡沒有無線電資料。以前記在丈量大師裡的，請到丈量大師的「設定」按「備份全部資料」，再選那個檔案');flush();RI=RIN.plan(inc,prj,radio.st,projects)}
     /* 問題紀錄也先算好：讀不到手機上原本記的，就停在這裡，還沒開始寫 */
     const pb=RX.unpack(data.radio,RI?RI.mg.list:[]),want=RI?RI.photos:new Set(prj.flatMap(PROJ.photoIds));
     let add=0,rep=0;
@@ -6928,7 +6923,7 @@ async function importBackup(file){if(!file)return;const got=new Set();
     later('projects');if(!await flush())throw new Error('案場清單寫入失敗，手機空間可能不足');busy(false);
     const nPh=RI?[...RI.photos].filter(id=>got.has(id)).length:0,lost=RI?RI.photos.size-nPh:0,hid=RAPP?inc.filter(x=>!kindsOn().includes(x.kind)).length:0;
     const say=RI?`已匯入：${rmsg}${nPh?`、照片 ${nPh} 張`:''}${RI.kept?`。手機上原有的 ${RI.kept} 張照片也留著`:''}${RI.other?`。另外 ${RI.other} 個門窗案場沒有匯入，請留在丈量大師`:''}${lost?`。⚠ ${lost} 張照片不在檔案裡`:''}${unk?`。⚠ ${unk} 臺是較新版本的，請更新 App 後再匯入一次`:''}${hid?`。其中 ${hid} 筆是隱藏的種類，連點標題 5 下才會出現`:''}`
-      :`已匯入：新增 ${add} 個、更新 ${rep} 個案場${old.size?`。檔案裡另外 ${old.size} 臺無線電沒有匯入，請在「無線電大師」匯入同一個檔案`:''}`;go('list');RX.ask(say)||toast(say)}
+      :`已匯入：新增 ${add} 個、更新 ${rep} 個案場${old.size?`。檔案裡另外 ${old.size} 筆是另一個 App 的資料，沒有匯入`:''}`;go('list');RX.ask(say)||toast(say)}
   catch(err){/* 沒有案場用到的照片不留在手機上佔空間 */const use=new Set(projects.flatMap(PROJ.photoIds));for(const id of got)if(!use.has(id))await delPhoto(id);
     busy(false);toast('匯入失敗：'+(err&&err.message||err))}
 }

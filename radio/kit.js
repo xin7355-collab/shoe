@@ -19,11 +19,13 @@ const KIT=(()=>{
     [/損壞|壞掉|故障|毀損|損毀|破損/g,'壞'],[/生鏽|鏽蝕|鏽掉|腐蝕/g,'鏽'],[/(?:不|沒有?|未|無)(?:用|需要?|必)?安?裝/g,'無'],[/沒有?|缺少?|未/g,'無'],[/不(?:用|必|需要?)|無須|毋須/g,'免'],
     [/(\d)(?:公尺|米|m)(?![a-z])/g,'$1m'],[/lmr/g,''],[/(\d\w*)左右/g,'$1'],[/大約|約/g,''],[/(?:需要?|須|要|應該?|建議)+(?=重拉|換|新增|太短|修|檢|補)/g,''],[/[會被](?!議)/g,''],[/放置|裝設|安裝|位於|設置|使用|採用|位置|部[分份]|[的了嗎在於放裝]/g,''],[/[^\p{L}\p{N}]+/gu,'']];
   const plain=s=>SAME.reduce((t,[a,b])=>t.replace(a,b),RADIO.srt(s).toLowerCase().replace(/\u2044/g,'/').replace(/\s+/g,''));
-  /* 這三樣只要有一樣不同，就不是同一個意思：方位、數目字、有沒有「不、無」 */
-  const guard=k=>[[...new Set(k.match(/[左右前後上下內外東西南北旁]/g)||[])].sort().join(''),(k.match(/\d+/g)||[]).sort().join(','),/[不無免]/.test(k)].join('|');
+  /* 這四樣只要有一樣不同，就不是同一個意思：方位、數目字、有沒有「不、無」、有沒有講到層板 */
+  const LAY=/層[板版]/,guard=k=>[[...new Set(k.match(/[左右前後上下內外東西南北旁]/g)||[])].sort().join(''),(k.match(/\d+/g)||[]).sort().join(','),/[不無免]/.test(k),LAY.test(k)].join('|');
+  /* 講到層板的，先拿掉「要新增層板」再比：「雷達機櫃內要加層板」和「監視機櫃內要加層板」大半的字一樣，改成同一種就分不出是哪一座機櫃了 */
+  const rack=k=>k.replace(/[要需再請並]*(?:新增|加|做|裝)*(?:機櫃)?層[板版](?:機櫃)?/g,'');
   const two=k=>{const o=new Map();for(let i=0;i<k.length-1;i++){const b=k.slice(i,i+2);o.set(b,(o.get(b)||0)+1)}return o};
   /* 多像：0～1（連著的兩個字有幾組一樣）。part＝看問題的名稱用的，寬一點：短的整句都在長的裡面、或用的字幾乎一樣只是順序不同（冷氣吹主機／主機被冷氣吹到），也算像 */
-  function like(a,b,part){if(a===b)return a?1:0;if(!a||!b||guard(a)!==guard(b))return 0;const A=two(a),B=two(b);let c=0;for(const [k,v] of A)c+=Math.min(v,B.get(k)||0);const d=2*c/(Math.max(1,a.length-1)+Math.max(1,b.length-1));
+  function like(a,b,part){if(a===b)return a?1:0;if(!a||!b||guard(a)!==guard(b))return 0;if(LAY.test(a)){a=rack(a);b=rack(b);if(a===b)return 1;if(!a||!b)return 0}const A=two(a),B=two(b);let c=0;for(const [k,v] of A)c+=Math.min(v,B.get(k)||0);const d=2*c/(Math.max(1,a.length-1)+Math.max(1,b.length-1));
     if(!part||d>=.75)return d;const x=new Set(a),y=new Set(b),same=[...x].filter(q=>y.has(q)).length*2/(x.size+y.size);return Math.min(a.length,b.length)>2&&(a.includes(b)||b.includes(a)||same>=.8)?.75:d}
   /* L：[{v 寫法, n 用了幾次, fix 選單上的, s 拿來比的字（沒給就用 v）}] → 差不多的一組一組，每一組都有兩種以上。選單上的彼此一定不一樣，不放在同一組；同一組裡每兩個都要像，才不會一個拖一個愈拖愈遠 */
   function near(L,part=false,min=.7){const G=[];

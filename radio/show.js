@@ -42,7 +42,7 @@ const SHOW=(()=>{
     if(P.length>1)for(let r=room-20;r>room*.4;r-=20){const Q=split(M,r);if(Q.length>P.length||rows(Q)>rows(P))break;P=Q}return P}
 
   /* ---------- 有哪幾頁 ---------- */
-  const LAST=[['問題彙整','每一種問題的地點和作法'],['需要上級協助的事項'],['改善追蹤'],['已解決的問題'],['各地點問題明細','各地點問題明細'],['安裝位置與作法統計','安裝位置與作法','tour'],['各地點備註','各地點備註','memo']],/* 投影片比 Word 寬，欄寬另外配：地點多的給寬一點，不然一種問題就佔一頁 */WD={問題彙整:[7,22,7,41,23],需要上級協助的事項:[7,14,22,39,18],改善追蹤:[7,22,26,13,23,9]};
+  const LAST=[['問題彙整','每一種問題的地點和作法'],['需要上級協助的事項'],['改善追蹤'],['已解決的問題'],['各地點問題明細','各地點問題明細'],['安裝位置與作法統計','安裝位置與作法','tour'],['備註統計','備註統計'],['各地點備註','各地點備註','memo']],/* 投影片比 Word 寬，欄寬另外配：地點多的給寬一點，不然一種問題就佔一頁 */WD={問題彙整:[7,22,7,41,23],需要上級協助的事項:[7,14,22,39,18],改善追蹤:[7,22,26,13,23,9]};
   /* 報告照章節分開 */
   function chapters(B){const m=new Map();let L=null;for(const b of B)if(b.t==='h'&&!b.lv)m.set(b.s.replace(/^[^、]*、/,''),L=[]);else if(L)L.push(b);return m}
   /* 一種問題的照片照什麼順序放：急的地點在前，每個地點先放一張，再輪流放第二張。no＝哪個問題用到幾號照片（ISS.album） */
@@ -72,6 +72,7 @@ const SHOW=(()=>{
       add('prob',g.t,{i:i+1,c:g.n,hi:g.hi,pic,more:P.length-pic.length,rest,tip,n:say('g',g.key),F:[['地點',at,1],['現況',sc],['線材',g.new?ISS.wires(S.open).map(e=>({s:ISS.wireText(e)})):[]],
         ['作法',g.do.map(w=>({s:(w.L.length?some(w.L)+'：':'')+(w.s||'還沒決定'),c:w.L.length}))],['協助',Q.filter(a=>a.g===g).map(a=>({s:a.n+(a.c<g.n?`（${a.c} 處）`:'')+(a.k==='fund'?`，${a.no===a.c?'金額還沒估':`概估 ${ISS.fund(a)}`}`:'')}))],
         ['負責',PL?[{s:each('who','還沒決定').map(q=>q.s).join('、')}]:[]],['預計',PL?each('due','還沒決定',d=>`${ISS.roc(d)}完成${ISS.late({due:d},o.date)?'（逾期）':''}`,(a,b)=>a[0]<b[0]?-1:1):[]],['進度',doing?[{s:`處理中 ${doing} 處`}]:[]]].filter(f=>f[1].length)})});
+    put('機櫃層板統計',undefined,say('shelf'));
     /* 這三章在開會的時候要講：一頁放得下就整張放；放不下先放整理過的（f），一件一件的放附錄，才不會五、六頁都在唸表格 */
     const long=new Set(),brief=(ch,n,f)=>{const [c]=tabs(ch);if(!c)return;if(pages(c.b,room(c.note)).length<2)return put(ch,undefined,n);long.add(ch);grid(f(),ch,{n,note:`一件一件的寫在${rest}。${c.note}`})},group=(L,f)=>{const m=new Map();for(const q of L)m.set(f(q),[...(m.get(f(q))||[]),q]);return [...m]},
       total=(L,f)=>L.reduce((a,q)=>a+f(q),0);
@@ -81,7 +82,7 @@ const SHOW=(()=>{
     brief('已解決的問題',say('ok'),()=>{const w=[40,12,48];return {head:['問題','處數','地點'],w,al:'lcl',rows:group(S.ok,q=>q.t).map(([t,L])=>{const at=uniq(L.map(q=>q.at));return [t,String(at.length),names(at,26,wide(w)[2]-PX*2,2)]})}});
     if(S.todo.length){const N=S.todo.map(x=>S.nm.get(x.id)),k=Math.ceil(N.length/3);grid({w:[33,33,34],al:'lll',rows:Array.from({length:k},(_,i)=>[0,1,2].map(j=>N[i+j*k]||''))},`還沒會勘的地點（${N.length} 處）`,{n:say('todo')})}
     add('end','報告完畢',{L:['敬請指導'],n:go('以上報告完畢，敬請指導。')});
-    if(o.ap){for(const [ch,t,k] of LAST)if(t||long.has(ch))put(ch,`附錄：${t||ch}`,k&&R.has(ch)?say(k):[]);
+    if(o.ap){for(const [ch,t,k] of LAST)if(t||long.has(ch))put(ch,`附錄：${t||ch}`,/* 沒有表格就沒有那一頁，講稿要留給最後一頁 */k&&tabs(ch).length?say(k):[]);
       const L=A.L.filter(p=>!used.has(p.n)),N=Math.ceil(L.length/6);for(let i=0;i<N;i++)add('pics',`附錄：現場照片${N>1?`（${i+1}／${N}）`:''}`,{pic:L.slice(i*6,i*6+6).map(p=>({id:p.id,cap:p.cap}))})}
     /* 沒有地方放的講稿接在最後一頁，不可以不見 */D[D.length-1].n.push(...tk.filter(p=>!told.has(p)).map(({b,s})=>({b,s})));
     return D}
