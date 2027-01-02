@@ -17,7 +17,7 @@
 | 檔案 | 用途 |
 |---|---|
 | `index.html` | 整個 App（HTML＋CSS＋JS 單檔） |
-| `tests/selftest.js` | 離線自我測試（`node tests/selftest.js`，驗證家具庫、範本、構想解析、用電計算、整層平面、繞一圈丈量、DAE 輸出、DXF／掃描檔匯入、裝修工項、固定臺資料） |
+| `tests/selftest.js` | 離線自我測試（`node tests/selftest.js`，驗證家具庫、範本、構想解析、用電計算、整層平面、繞一圈丈量、DAE 輸出、DXF／掃描檔匯入、裝修工項、算價錢、固定臺資料） |
 | `tests/e2e.js` | 瀏覽器測試（`node tests/e2e.js`，需要 Playwright；說明見 docs/features.md「測試」） |
 | `sw.js` | Service Worker（離線快取；改版時把 `VERSION` +1，兩個 App 共用） |
 | `tools/build-radio.js`、`radio/` | 產生無線電大師的工具，以及它自己的樣式、圖示、模組 |

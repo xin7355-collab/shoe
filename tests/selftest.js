@@ -6,7 +6,7 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const m=html.match(/\/\*@@PURE-START[\s\S]*?\*\/([\s\S]*?)\/\*@@PURE-END\*\//);
 if(!m){console.error('✗ 找不到 @@PURE 區塊');process.exit(1)}
-const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,WM:WMK,CAM:CM,FIT:FT,PATH:PA,SWP:SW}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,WM,CAM,FIT,PATH,SWP};')();
+const {ROOM:R,RENDER:RD,FLOOR:FL,DAE,CADIN,WORK:WK,RADIO:RA,ROUTE:RT,MARK:MK,PROJ:PJ,REPORT:RP,DOCX:DX,TAGS:TG,GEO:GE,BKP:BK,NOTES:NT,RIN:RN,PHO:PH,ALB:AL,WM:WMK,CAM:CM,FIT:FT,PATH:PA,SWP:SW,COST:CT}=new Function(m[1]+'\nreturn {ROOM,RENDER,FLOOR,DAE,CADIN,WORK,RADIO,ROUTE,MARK,PROJ,REPORT,DOCX,TAGS,GEO,BKP,NOTES,RIN,PHO,ALB,WM,CAM,FIT,PATH,SWP,COST};')();
 let fail=0,pass=0;
 const ok=(c,msg)=>{if(c)pass++;else{fail++;console.error('✗ '+msg)}};
 const near=(a,b,t)=>Math.abs(a-b)<=(t||0.01);
@@ -78,6 +78,79 @@ for(const t of R.PROJ)for(const [ty,,pp] of t.items){ok(['slide','fixed','caseme
   const c=WK.clean({cat:'<b>很長很長很長很長的類別</b>',name:'x'.repeat(99),spec:'y'.repeat(999),unit:'公斤',a:-5,b:'abc',n:1e9,price:'1e12',evil:'<img src=x>'});
   ok(c.cat.length===12&&c.name.length===40&&c.spec.length===300&&c.unit==='式'&&c.a===0&&c.b===0&&c.n===1e6&&c.price===1e8&&!('evil' in c),'匯入清理：字串限長、單位白名單、數字夾回範圍、不明欄位丟掉');
   ok(WK.clean(null).unit==='式'&&WK.clean({unit:'才',n:'2.456'}).n===2.46,'匯入清理：空資料給預設、數量 2 位小數')}
+/* 算價錢：成本、自工、報價。數字都是編的 */
+{const J=JSON.stringify,dc=o=>JSON.parse(J(o));let k=0;const id=()=>'u'+(++k),O=(...L)=>L.map(([w,h,q=1])=>({w:w*10,h:h*10,q})),win=(i,W,H,qty=1,loc='',type='slide')=>({id:i,type,loc,qty,p:{W:W*10,H:H*10}}),it=(i,type='work',loc='')=>({id:i,type,loc,qty:1,p:{}});
+  /* 才數 */
+  let bad=0;for(let a=1;a<9;a++)for(let b=1;b<9;b++){if(CT.cai(303*a,303*b,'c')!==a*b)bad++;if(CT.cai(303*a+1,303*b,'c')!==a*b+1)bad++}ok(!bad,'才數進到整數：剛好整除的不會多進一才，多 1 mm 就要進');
+  ok(CT.cai(1000,1200,'c')===14&&CT.cai(1000,1200,'t')===13.1&&CT.cai(1000,1200,'x')===13.07,'才數：進到整數、小數 1 位、小數 2 位');
+  /* 板子要幾片：一片一片放的作法拿來對答案 */
+  const slow=(L,W,H)=>{const P=[];for(const o of L)for(let i=0;i<o.q;i++)P.push(o.w<=W&&o.h<=H?[o.w,o.h]:[o.h,o.w]);P.sort((a,b)=>b[1]-a[1]||b[0]-a[0]);const S=[];
+    for(const [w,h] of P){let r=null;for(const s of S){r=s.r.find(x=>x[0]>=w);if(r)break}if(r){r[0]-=w;continue}let s=S.find(s=>s.h>=h);if(!s)S.push(s={h:H,r:[]});s.h-=h;s.r.push([W-w])}return S.length};
+  {const r=RND(45);let t=0;bad=0;for(let n=0;n<1500;n++){const L=Array.from({length:1+r(6)},()=>({w:60+r(1300),h:60+r(2500),q:1+r(4)})),[W,H]=[[910,1830],[1220,2440],[1220,1220]][r(3)],q=CT.sheet(L,W,H),In=L.filter(o=>!q.no.includes(o)),all=In.reduce((a,o)=>a+o.q,0),area=In.reduce((a,o)=>a+o.w*o.h*o.q,0);
+      if(q.no.some(o=>o.w<=W&&o.h<=H||o.h<=W&&o.w<=H)||In.some(o=>!(o.w<=W&&o.h<=H||o.h<=W&&o.w<=H)))bad++;if(q.n>all||q.n*W*H<area||In.length&&!q.n)bad++;
+      /* 一排裡面有幾片要看先放在哪一排；一片一片放時是先找同一張裡的每一排，這裡是先找全部的排，兩邊只有一張時一定一樣 */if(In.length&&Math.min(slow(In,W,H),slow(In,H,W))===1!==(q.n===1))bad++;t+=q.n}ok(!bad&&t>1500,'板子片數：蓋不住的才列出來、不會比面積少、不會比洞多：'+bad)}
+  ok(CT.sheet(O([100,120,3]),1220,2440).n===2&&CT.sheet(O([200,30],[230,30],[150,30]),1220,2440).n===1&&CT.sheet(O([200,45],[230,40],[150,40]),1220,2440).n===2,'一張可以裁兩片；長條的轉向疊在同一張，疊不下才第二張');
+  ok(CT.sheet(O([50,50,999]),1220,2440).n===125&&CT.sheet(O([130,130]),1220,2440).no.length===1,'數量很多也算得完；太大的放不進去');
+  {const L=[{w:1220,h:1830},{w:910,h:1220}],r=CT.share(O([80,110],[115,170,3]),L);ok(r.N.get(L[1])===1&&r.N.get(L[0])===3&&!r.left.length,'兩種大小：小的洞用小片、大的洞用大片');ok(CT.share(O([80,110],[300,90]),L).left.length===1,'哪一種都蓋不住的要說')}
+  /* 三種大小一起用：長條放得進小片，但擠在大片剩下的地方就不用多買一片 */
+  {const L=[[700,1830],[1220,1830],[1220,2440]].map(([w,h])=>({w,h})),r=CT.share(O([55,183],[118,183,2],[176,30],[230,32],[205,31]),L);ok(L.map(l=>r.N.get(l)).join()==='1,2,1','長條擠在同一張，不會多買小片：'+L.map(l=>r.N.get(l)));
+    const q=CT.share(O([60,60],[60,62]),[{w:620,h:620},{w:1220,h:1220}].reverse());ok([...q.N.values()].join()==='2,0','兩片小的比一片大的省就用小的');ok([...CT.share(O([60,60,4]),[{w:900,h:900},{w:1220,h:1220}]).N.values()].join()==='0,1','四個小洞併到一張大的：要整種一起挪才會變少')}
+  {const r=RND(50);bad=0;for(let n=0;n<300;n++){const L=Array.from({length:1+r(4)},()=>({w:400+r(900),h:700+r(1800)})),H=Array.from({length:1+r(7)},()=>({w:100+r(1200),h:100+r(2300),q:1+r(r(4)?3:20)})),x=CT.share(H,L),A=l=>CT.cai(l.w,l.h,'c'),tot=L.reduce((a,l)=>a+A(l)*x.N.get(l),0),In=H.filter(o=>!x.left.includes(o));
+      /* 跟「每個洞各歸最小一片」比不可以更貴；每一種都蓋得住的話，也不可以比只用那一種貴 */let left=H,g=0;for(const l of [...L].sort((a,b)=>a.w*a.h-b.w*b.h)){const q=CT.sheet(left,l.w,l.h);g+=A(l)*q.n;left=q.no}
+      if(tot>g||left.length!==x.left.length||In.reduce((a,o)=>a+o.w*o.h*o.q,0)>L.reduce((a,l)=>a+l.w*l.h*x.N.get(l),0))bad++}ok(!bad,'挪過以後不會更貴、面積一定夠：'+bad)}
+  ok(J(CT.pick(O([80,110],[115,170,3]),[[910,1220],...CT.STD]))==='[[910,1220],[1220,1830]]'&&J(CT.pick(O([80,110,2],[115,170,3]),[[910,1220],...CT.STD]))==='[[1220,1830]]','照量到的洞挑大小：各挑最省的；兩個小的可以擠同一張時，全部用同一種反而省');
+  ok(J(CT.pick(O([200,30],[230,30],[150,30]),CT.STD))==='[[1220,2440]]'&&!CT.pick(O([300,300]),CT.STD).length&&!CT.pick([],CT.STD).length,'長條的擠在同一張比較省；都蓋不住、沒有洞就不挑');
+  {const r=RND(46);bad=0;for(let n=0;n<400;n++){const L=Array.from({length:1+r(5)},()=>({w:100+r(1200),h:100+r(2300),q:1+r(3)})),Z=[...CT.STD,[600+r(600),900+r(900)]],P=CT.pick(L,Z),cost=Q=>{const A=Q.map(([w,h])=>({w,h})),x=CT.share(L,A);return [x.left.length,A.reduce((a,l)=>a+CT.cai(l.w,l.h,'c')*x.N.get(l),0)]},[l,c]=cost(P);
+      for(const z of Z){const [l2,c2]=cost([z]);if(l>l2||l===l2&&c>c2)bad++}if(l&&L.some(o=>!Z.every(z=>CT.sheet([o],z[0],z[1]).no.length)&&P.every(z=>CT.sheet([o],z[0],z[1]).no.length)))bad++}ok(!bad,'挑大小：不會比只用一種貴，蓋得住的洞一定有板子：'+bad)}
+  /* 一筆一筆的成本 */
+  const ln=(n,o)=>CT.line(id(),n,o),way=(L,o)=>CT.way(id,{L,...o});
+  {const H=O([100,120,2],[90,110]),L=[ln('板子',{k:'c',w:910,h:1830,u:38}),ln('玻璃',{k:'c',r:'t',u:95}),ln('鋁料',{k:'q',q:2.5,un:'支',u:310}),ln('矽利康',{a:450}),ln('拆除自工',{a:800}),ln('油',{})],r=CT.calc(way(L),H),a=i=>r.A.get(L[i].id);
+    /* 板子 910×1830＝18.14 → 19 才×38＝722；100×120 放不進 91 寬，直的橫的都不行，只有 90×110 放得下 */
+    ok(a(0).c===19&&a(0).n===1&&a(0).amt===722&&r.short.length===1&&r.short[0].O.length===1,'板子：一片先算到整數再乘片數，蓋不住的洞列出來');
+    ok(a(1).n===3&&a(1).amt===Math.round(13.1*95)*2+Math.round(10.8*95)&&a(1).c===37,'玻璃：照量到的每一塊算才數');ok(a(2).amt===775&&a(3).amt===450,'數量 × 單價、直接寫金額');
+    ok(r.C===L.reduce((s,l)=>s+r.A.get(l.id).amt,0)&&r.own===800&&r.no===1,'加起來；另外算的自工、還沒填的有幾筆');
+    L[0].q=4;ok(CT.calc(way(L),H).A.get(L[0].id).amt===722*4&&!CT.calc(way(L),H).short.length,'片數自己改過就照自己的，也不再提醒蓋不住');
+    {const X=[ln('板子',{k:'c',w:910,h:1220,u:10,q:3}),ln('板子',{k:'c',w:1220,h:1830,u:10})],y=CT.calc(way(X),O([80,110],[115,170]));ok(y.A.get(X[0].id).n===3&&y.A.get(X[1].id).n===1,'一種自己填片數，另一種不會跟著變多')}
+    {const X=[ln('板子',{k:'c',w:910,h:1830,u:10}),ln('板子',{k:'c',w:1220,h:1830,u:10})],y=CT.calc(way(X),O([80,120,2])),z=CT.calc(way([{...X[0],u:0},X[1]]),O([80,120,2]));ok(y.A.get(X[0].id).n===0&&y.A.get(X[1].id).n===1&&y.no===0&&z.no===1,'兩片可以裁在同一張：用不到的那種是 0 片，不算沒填；單價沒填的才算')}
+    ok(CT.calc(way([ln('板子',{k:'c',w:910,h:1830,u:38})]),[]).A.values().next().value.n===1,'還沒有尺寸：先當一片');
+    /* 名稱不一樣的各算各的（裡面一層、外面一層），同名的才一起分 */const X=[ln('內板',{k:'c',w:1220,h:2440,u:10}),ln('外板',{k:'c',w:1220,h:2440,u:10}),ln('外板',{k:'c',w:1220,h:1220,u:10})],y=CT.calc(way(X),H);ok(y.A.get(X[0].id).n===2&&y.A.get(X[1].id).n===0&&y.A.get(X[2].id).n===3,'內板、外板各算各的；同名的小片先挑：'+X.map(l=>y.A.get(l.id).n))}
+  /* 自工與報價 */
+  {const P=CT.price;ok(P({me:null,pr:null},5000)===null,'還沒填自工也沒有報價：沒有價錢，成本不可以當成報價');let q=P({me:3000,pr:null},5120);ok(q.pr===8120&&q.me===3000&&q.was===null&&q.fix==='me','先填自工：報價＝成本＋自工');
+    q=P({me:3000,pr:8000},5120);ok(q.me===2880&&q.was===3000&&q.fix==='pr','報價湊成整數：自工倒算，記得原本想賺多少');ok(P({me:3000,pr:8000},5320).me===2680,'報價講定了，成本多了就從自工扣');ok(P({me:null,pr:5000},5120).me===-120&&P({me:0,pr:null},100).pr===100,'賠錢照實寫；自工填 0 也算填了');
+    bad=0;const r=RND(47);for(let i=0;i<3000;i++){const T=1+r(400000),N=CT.near(T);if(N.some((v,j)=>v%10||v===T||v<=0||Math.abs(v-T)>T*.12||j&&v<=N[j-1]))bad++;if(T>=900&&!(N.some(v=>v<T)&&N.some(v=>v>T)))bad++}ok(!bad&&J(CT.near(8120))==='[8000,8100,8200,8500,9000]'&&J(CT.near(13000))==='[12000,12500,12900,13100,13500,14000]'&&J(CT.near(8123))==='[8000,8100,8120,8130,8200,8500,9000]'&&!CT.near(0).length&&!CT.near(-50).length,'湊整數的選項：有零頭的先列 10 的倍數；由小到大、都是整數、不會差太多：'+J(CT.near(8120)))}
+  /* 哪些項目算在哪一處 */
+  {const I=[win('a',100,120,2,'客廳'),win('b',90,110,1,'主臥'),it('c'),it('e','canopy','頂樓')],c=CT.start(id,I),M=()=>I.map(x=>CT.own(c,I).get(x.id)),s0=c.S[0].id;ok(M().every(v=>v===s0)&&CT.holes(c.S[0],I,CT.own(c,I)).length===2,'整場一起算：全部都在，有寬高的門窗才算洞');
+    I.push(win('f',80,80,1,'廚房'));ok(M()[4]===s0,'只有一處：之後新增的項目自動算進來');CT.put(c,'c','');ok(M()[2]==='','使用者說不算的就不算');
+    CT.keep(c,I);c.S.push(CT.place(id,'頂樓'));ok(M().join()===[s0,s0,'',s0,s0].join(),'多一處之前先記下來，原本的不會掉出去');I.push(win('g',70,70,1,'客廳'),win('h',70,70,1,'頂樓'),win('i',70,70,1,'車庫'));ok(M()[5]===s0&&M()[6]===c.S[1].id&&M()[7]===null,'好幾處：同一個位置、和那一處同名的自動歸位，認不出來的要問');CT.put(c,'i',c.S[1].id);CT.put(c,'c',s0);ok(M()[7]===c.S[1].id&&M()[2]===s0&&!c.out.length,'改放到別處：只會在一個地方');{const at=i=>[...c.S.map(s=>s.its),c.out].filter(L=>L.includes(i)).length;CT.put(c,'a',c.S[1].id);ok(at('a')===1&&M()[0]===c.S[1].id,'換一處：原本那一處的拿掉');CT.put(c,'a','');ok(at('a')===1&&M()[0]==='','哪裡都不算：每一處都拿掉');CT.put(c,'a',s0);ok(at('a')===1&&M()[0]===s0,'再放回來')}
+    const d=CT.start(id,I,1);ok(d.S.length===new Set(I.map(x=>x.loc)).size&&I.every(x=>CT.own(d,I).get(x.id))&&d.S[0].n==='客廳'&&d.S[0].its.length===2,'照位置分開算：一個位置一處，每個項目剛好在一處')}
+  /* 亂數：每一處 成本＋自工＝報價、整場是每一處加起來；給客人看的沒有成本 */
+  ok(CT.start(id,[]).cut===0,'還沒打折');
+  {const I=[win('a',80,120,1,'甲')],mk=(L,o)=>{const c=CT.start(id,I);c.S[0].V[0].L=L;c.S[0].V[0].me=1;return Object.assign(c.S[0],o)&&CT.rows(c,I).S[0].sp},B=[CT.line('x','板子',{k:'c',w:910,h:1830,u:1})],G=[CT.line('x','玻璃',{k:'c',u:1})];ok(mk([CT.line('x','花鐵',{a:1})])==='s'&&mk([CT.line('x','窗',{a:1})])==='f'&&mk([])==='f'&&mk([...G,...B])==='s'&&mk([CT.line('x','紗窗',{a:1}),CT.line('y','玻璃回收',{a:1}),CT.line('z','拆舊窗',{a:1})])==='s','成本裡真的有窗或玻璃才寫規格');ok(mk(B)==='s'&&mk(G)==='f'&&mk(B,{sp:'f'})==='f'&&mk(G,{sp:'n'})==='n'&&mk(G,{sp:'toString'})==='f','換板子：報價單只寫尺寸，不照量尺寸用的窗寫玻璃；自己選過就照選的');const c=CT.start(id,I);c.S[0].sp='n';ok(CT.clean(c,I,id).S[0].sp==='n'&&!('sp' in CT.clean(CT.start(id,I),I,id).S[0]),'選過的存得回來')}
+  const mk=r=>{const I=Array.from({length:r(6)},(_,i)=>r(4)?win('w'+i,40+r(200),40+r(200),1+r(3),['客廳','主臥',''][r(3)]):it('w'+i)),c=CT.start(id,I,r(2));if(!c.S.length)c.S.push(CT.place(id));for(let i=r(3);i--;)c.S.push(CT.place(id,'第'+r(9)+'間'));
+    for(const s of c.S){s.O=Array.from({length:r(3)},()=>({id:id(),w:r(2000),h:r(2000),q:1+r(4)}));s.V=Array.from({length:1+r(3)},()=>way(Array.from({length:r(6)},()=>ln(['板子','玻璃','祕密型號','自工（另外算的）'][r(4)],{k:'acq'[r(3)],a:r(3)*777,w:r(2)*r(1500),h:r(2)*r(2500),r:'ctx'[r(3)],u:r(90),q:r(2)?null:r(7),t:'進貨商甲'})),{me:r(2)?null:r(9000),pr:r(3)?null:r(30000),n:r(2)?'':'做法'+r(5)}));s.on=s.V[r(s.V.length)].id}c.alt=!!r(2);c.cut=r(3)*500;return {I,c}};
+  {const r=RND(48);bad=0;let leak=0,priced=0;for(let n=0;n<1500;n++){const {I,c}=mk(r),T=CT.sum(c,I),U=T.S.filter(x=>x.used),q=CT.rows(c,I);
+      for(const x of U)if(x.P){priced++;if(x.on.C+x.P.me!==x.P.pr)bad++}if(T.pr!==U.reduce((a,x)=>a+(x.P?x.P.pr:0),0)||T.C!==U.reduce((a,x)=>a+x.on.C,0)||T.todo.length!==U.filter(x=>!x.P).length)bad++;if(!T.todo.length&&T.C+T.me!==T.pr)bad++;
+      if(q.cut!==c.cut||T.cut!==c.cut||q.S.length!==U.length||q.S.some((s,i)=>s.pr!==(U[i].P?U[i].P.pr:null)))bad++;if([...q.S.flatMap(s=>s.its),...q.rest].length!==I.length)bad++;
+      if(/祕密|自工|進貨商|板子|玻璃|"(me|C|L|V|own|A)"/.test(J(q.S.map(s=>({...s,its:[]})))))leak++;if(!c.alt&&q.S.some(s=>s.alt.length||s.v))leak++}
+    ok(!bad&&priced>500,'成本＋自工＝報價、整場加得起來、每個項目剛好列一次：'+bad);ok(!leak,'給客人看的資料裡沒有成本的名稱、自工、進貨商：'+leak)}
+  /* 加一種成本 */
+  {const H=O([80,110],[115,170,3]);let L=CT.add('板子',H,null,id);ok(L.length===2&&L.every(l=>l.k==='c'&&l.w&&l.q===null&&l.r==='c'&&!l.z)&&L[0].id!==L[1].id,'加板子：要兩種大小就是兩筆');
+    L=CT.add('玻璃',H,null,id);ok(L.length===1&&L[0].k==='c'&&!L[0].w&&L[0].r==='t','加玻璃：照量到的每一塊');ok(CT.add('鋁料',H,null,id)[0].un==='支'&&CT.add('自己取的名字',H,null,id)[0].k==='a','數量 × 單價的有單位；沒看過的名稱先寫金額');
+    const m=CT.memo({...L[0],w:700,h:1100,u:41,r:'x'},CT.memo({...L[0],w:800,h:1200,u:40},null));ok(J(m.s)==='[[700,1100],[800,1200]]'&&m.u===41&&!m.o,'記住用過的大小，最近的在前面');L=CT.add('板子',[],m,id);ok(L.length===1&&L[0].w===700&&L[0].u===41&&L[0].r==='x'&&L[0].z===1,'還沒有尺寸：用上次的大小、上次的單價，並註明還沒看過');
+    ok(CT.add('玻璃',H,CT.memo({...CT.line('x','玻璃',{k:'c',u:95,r:'c'})},null),id)[0].w===0,'上次照量到的算，這次也是');
+    {const A=[CT.line('a','板子',{k:'c',w:750,h:1400,u:40,q:9}),CT.line('b','矽利康',{a:450,t:'進貨商甲'}),CT.line('c','板子',{k:'c',w:1220,h:1830,u:40}),CT.line('d','玻璃',{k:'c',u:90})],B=CT.like(A,O([70,130,2]),id),E=CT.like(A,[],id);
+      ok(B.length===3&&B[0].w===750&&B[0].q===null&&B[0].u===40&&B[1].a===450&&B[1].t==='進貨商甲'&&!B[2].w&&B.every(l=>l.z===1)&&!B.some(l=>A.some(a=>a.id===l.id))&&A[0].q===9,'照抄別處：價錢、備註照抄，板子照這裡的洞重新挑大小、重算片數');ok(E.length===4&&E[0].q===9,'這裡還沒有尺寸：整份照抄');ok(CT.like([A[0]],O([300,300]),id)[0].w===750,'都蓋不住：大小照原本的，畫面會提醒')}
+    {const B=(i,u,n='板子')=>CT.line(i,n,{k:'c',w:910,h:1830,u}),L=[B('a',40),B('b',40),B('c',0),B('d',45),B('e',40,'玻璃'),CT.line('f','板子',{a:40})],m=i=>CT.mates(L,L[i]).map(l=>l.id).join('');ok(m(0)==='bc'&&m(1)==='c'&&m(2)===''&&m(3)==='c'&&m(4)===''&&m(5)==='','同名的板子單價一起改：還沒填的都跟、後面同價的跟；改後面的不會動到前面')}
+    {const I=[win('a',100,120,1,'客廳'),win('b',90,110,1,'主臥')],c=CT.start(id,I,1),s=c.S[1].id;CT.drop(c,I,s);ok(c.S.length===1&&CT.own(c,I).get('a')===c.S[0].id&&CT.own(c,I).get('b')==='','刪掉一處：那裡的窗不會跑到剩下的那一處')}ok(CT.PRE.flatMap(g=>g[1]).every(x=>'abgq'.includes(x[1]))&&CT.SET.every(g=>g[1].every(n=>CT.PRE.some(p=>p[1].some(x=>x[0]===n)))),'一次加好幾筆的，選單裡都有')}
+  /* 匯入、複製、舊資料 */
+  {const r=RND(49);bad=0;const junk=()=>[null,undefined,NaN,'',' ','<img src=x onerror=1>',-5,1e99,'1e5',[],{},[[1]],true,'__proto__','constructor'][r(15)],mess=o=>{for(const q in o)if(!r(4))o[q]=junk();else if(o[q]&&typeof o[q]==='object')mess(o[q]);return o};
+    for(let n=0;n<1500;n++){const {I,c}=mk(r),a=CT.clean(dc(c),I,id);if(J(CT.sum(a,I).S.map(x=>x.P))!==J(CT.sum(c,I).S.map(x=>x.P)))bad++;if(J(CT.clean(dc(a),I,id))!==J(a))bad++;
+      const x=CT.clean(mess(dc(c)),I,id);if(!x)continue;const T=CT.sum(x,I),ids=[];for(const s of x.S){ids.push(s.id,...s.O.map(o=>o.id));for(const v of s.V){ids.push(v.id,...v.L.map(l=>l.id));if(v.L.some(l=>!'acq'.includes(l.k)||!'ctx'.includes(l.r)||typeof l.n!=='string'||!Number.isFinite(l.a+l.w+l.h+l.u)))bad++}if(!s.V.some(v=>v.id===s.on))bad++}
+      if(ids.some(i=>!/^[\w-]{1,40}$/.test(i))||new Set(ids).size!==ids.length||![T.C,T.pr,T.me].every(Number.isFinite)||!(x.cut>=0))bad++;const its=x.S.flatMap(s=>s.its).concat(x.out);if(new Set(its).size!==its.length||its.some(i=>!I.some(q=>q.id===i)))bad++}
+    ok(!bad,'匯入清洗：好的資料一毛都不變、再洗一次也一樣，亂七八糟的洗完算得出來、id 不重複：'+bad);ok(CT.clean(null,[],id)===null&&CT.clean({S:'x'},[],id)===null&&CT.clean({S:[]},[],id)===null,'不是成本資料：當成沒有');
+    const I=[win('a',100,120,1,'客廳'),win('b',90,110)],c=CT.start(id,I);CT.put(c,'a',c.S[0].id);CT.put(c,'b','');const p={id:'p',name:'王先生',photos:[],items:I.map(x=>({...x,renders:[]})),cost:c},q=PJ.copy(p,{uid:id,photos:new Map()});ok(q.cost.S[0].its[0]===q.items[0].id&&q.cost.out[0]===q.items[1].id&&p.cost.S[0].its[0]==='a','複製案場：成本跟著換成新項目，原本的不動');
+    const m=CT.memos({'板子':{k:'c',u:'40.126',s:[[910,1830],[910,1830],['x',1],[5,5]],r:'zz',o:1},constructor:{k:'a'},x:5,'玻璃':{k:'toString',a:-3}});ok(Object.keys(m).join()==='板子,玻璃'&&m['板子'].u===40.13&&J(m['板子'].s)==='[[910,1830]]'&&m['板子'].r==='c'&&m['玻璃'].k==='a'&&m['玻璃'].a===0,'記住的價錢也要清洗');
+    ok(Object.keys(CT.memos(Object.fromEntries(Array.from({length:200},(_,i)=>['名'+i,{k:'a',a:i}])))).length===80,'最多記 80 種')}}
 
 // AI 渲染提示詞
 for(const c of R.C)ok(c.k in RD.EN,'家具缺英文名：'+c.k);

@@ -311,6 +311,35 @@ html.fp-noscroll,html.fp-noscroll body{overflow:hidden;overscroll-behavior:none}
 .camd .b{width:auto;padding-inline:16px}.camd .chip{padding:0;width:44px;min-height:44px}
 html.docked main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 html.docked .toast{bottom:calc(126px + env(safe-area-inset-bottom,0px))}
+/* ---------- 算價錢、報價單 ----------
+ * 照手寫的樣子：一筆一行，左邊名稱和怎麼算的，右邊金額對齊；下面成本、自工、報價三行 */
+.co-v,.co-r>input,.co-t b,.co-t input,.co-d b,.qu-r b{font-family:"Barlow Condensed",-apple-system,sans-serif;font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}
+.co-h{display:flex;align-items:center;gap:4px;padding:6px 6px 0 14px}
+.co-h>input{flex:1;min-width:0;border:0;border-bottom:1px dashed var(--muted);border-radius:0;background:transparent;padding:6px 0;min-height:44px;font-weight:700;font-size:20px}
+.co-m,.co-z,.co-a label{position:relative;cursor:pointer}.co-m{flex:none;width:48px;min-height:46px;display:grid;place-items:center;font-size:24px;font-weight:700}
+.co-m select,.co-z select,.co-a select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
+.co-m:focus-within,.co-z:focus-within,.co-a label:focus-within{outline:3px solid var(--dim);outline-offset:1px}
+.co-o>summary{padding:8px 14px 12px;font-size:14px;color:var(--muted);line-height:1.5;cursor:pointer;min-height:44px;overflow-wrap:anywhere}.co-o summary i{font-style:normal;color:var(--dim);font-weight:600;white-space:nowrap}.co-o[open] summary i{display:none}.co-o>div{padding:0 14px 14px}.co-o .note{margin:10px 0 6px}
+.co-i{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 0;border-bottom:1px solid var(--line);font-weight:600}.co-i input{-webkit-appearance:checkbox;appearance:auto;accent-color:var(--dim);width:24px;height:24px;min-height:0;padding:0;flex:none}.co-i small{display:block;color:var(--muted);font-weight:500;font-size:13px}
+.co-w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 58px 40px;gap:6px;margin-bottom:8px}.co-w .suf input{padding-right:34px}.co-w>input{text-align:center;padding-inline:4px}.co-w .b{padding:0}
+.co-r{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;padding:4px 14px;border-top:1px solid var(--line)}
+.co-r:first-child{border-top:0}.co-r.on{background:var(--chip)}.co-c{grid-template-columns:auto minmax(0,1fr)}.co-c .co-v{text-align:right}
+.co-n{appearance:none;border:0;background:transparent;padding:6px 0;min-height:46px;text-align:left;min-width:0;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
+.co-n b{font-weight:600;font-size:17px}.co-n small{color:var(--muted);font-size:13px;line-height:1.45}.co-n small:empty{display:none}.co-n small i{font-style:normal;color:var(--dim);font-weight:600}
+.co-r>input::placeholder,.co-t input::placeholder{font:500 15px -apple-system,"PingFang TC",sans-serif;color:var(--muted)}.co-r>input{width:116px;text-align:right;padding-inline:10px}.co-go{appearance:none;width:100%;border-width:1px 0 0;background:transparent;color:inherit;text-align:left}
+.co-e{background:var(--chip);padding-top:4px}.co-k{padding-top:0}.co-x{padding:0 14px;margin:0 0 10px}.co-x button{line-height:1.3;min-width:0;overflow-wrap:anywhere}.co-x small{display:block;font-weight:500;font-size:13px}
+.co-a{padding:10px 14px 14px;border-top:1px solid var(--line)}.co-a .b{border-style:dashed}
+.co-t{border-top:2px solid var(--ink);padding:6px 14px 12px}.co-t>div:not(.co-q){display:flex;align-items:center;gap:10px;min-height:56px;padding:4px 0;font-weight:600}.co-t small{color:var(--muted);font-size:13px}.co-t>div>b,.co-t>div>input{margin-left:auto}
+.co-t b{font-size:26px}.co-t label{flex:none}.co-t input{width:min(142px,40vw);text-align:right;font-size:26px;padding-inline:10px}.co-t s{color:var(--muted);font-size:20px;font-family:"Barlow Condensed",sans-serif}.co-t s:empty,.co-q:empty{display:none}
+.co-t #coPr{border:2px solid var(--ink)}.co-z:has(option:only-child){opacity:.45}.co-z{flex:none;display:inline-flex;align-items:center;border-style:solid;font-size:15px;padding:6px 14px}.co-q p{margin:6px 0;font-weight:600;font-size:14px}.co-bad{color:var(--danger)}
+.co-t .co-y{font-size:15px;color:var(--muted);font-weight:500}.co-y label{display:flex;align-items:center;gap:8px}.co-y select{width:auto;min-height:44px}.co-y b{font-size:20px;color:var(--ink)}
+.co-s{margin:0 0 10px}.co-s b{font-family:"Barlow Condensed",sans-serif;font-size:18px}.co .co-o+.co-a{border-top:0}
+/* 底下三個數字排一排：字的大小照總共有幾個字算（--n），手機窄、金額大都不會斷成兩行 */
+.co-d>div{display:grid;grid-template-columns:repeat(3,auto) auto;justify-content:space-between;align-items:center;gap:8px}.co-d span{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}.co-d b{display:block;color:var(--ink);font-size:min(21px,calc((100vw - 150px)/var(--n,15)/.62));line-height:1.3}.co-d i{font-style:normal}.co-d .b{width:auto;padding-inline:12px}
+.qu-h{display:flex;align-items:center;gap:12px}.qu-h:empty{display:none}.qu-h img{max-width:96px;max-height:52px}.qu-h b{display:block;font-size:18px}.qu-h small{color:var(--muted)}
+.qu-r{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:10px 0 4px;font-weight:600;overflow-wrap:anywhere}.qu-r span{min-width:0}.qu-r b{flex:none}.qu-r small{display:block;color:var(--muted);font-weight:500;font-size:13px}
+.qu-l{border-top:1px solid var(--line)}.qu-s{margin:0;padding:0 0 4px 18px;color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.qu-t{border-top:2px solid var(--ink);margin-top:8px}.qu-t .qu-r{padding:6px 0 0}.qu-r.sum b{font-size:30px}
 /* 貼文字匯入：每一段一張卡 */
 .ntb{margin-top:10px}.ntb.ask{border-color:var(--danger)}.ntb.off dl{display:none}
 .ntb b{font-size:17px}.ntb select{margin-top:8px}
@@ -836,6 +865,125 @@ const WORK=(()=>{
     return {cat:String(p.cat??'其他').slice(0,12)||'其他',name:String(p.name??'').slice(0,40),spec:String(p.spec??'').slice(0,300),unit:UM[p.unit]?p.unit:'式',
       a:Math.round(n(p.a,0,200000)),b:Math.round(n(p.b,0,200000)),n:Math.round(n(p.n,0,1e6)*100)/100,price:Math.round(n(p.price,0,1e8))}}
   return {UNITS,UM,DIMS,LIB,CATS,find,auto,qty,amount,clean};
+})();
+
+/* ================= 算價錢：成本、自工、報價（純邏輯） =================
+ * 照使用者的算法：一處一處算，先把成本一筆一筆加起來，再看自工（自己要賺多少），最後把報價湊成整數。
+ * 自工和報價只有一個是固定的：只填自工，報價＝成本＋自工；報價講定了，自工＝報價－成本，成本再變就從自工扣。
+ * 成本、自工、進價只給自己看：給客人看的畫面、PDF、CSV 一律從 rows() 拿，裡面沒有這些。
+ * p.cost＝{v, S:[一處一處], out:[哪一處都不算的項目 id], alt:報價單也列出別種做法, cut:整場少收多少}
+ *   一處＝{id, n 這是哪裡, t 給客人看的說明, its:[算在這裡的項目 id], O:[自己打的尺寸 {id,w,h,q}], on 用哪一種做法, V:[做法]}
+ *   做法＝{id, n, L:[成本], me 想賺多少, pr 講定的報價（這兩個 null＝還沒填）, d 做幾天}
+ *   成本＝{id, k 怎麼算, n 名稱, t 備註, a 金額, w h 尺寸（0＝照量到的每一塊算）, r 才數怎麼進位, u 單價, q 數量（板子是 null＝照量到的排幾片）, un 單位, z:1＝帶上次的價錢、還沒看過} */
+const COST=(()=>{
+  const K={a:'直接寫金額',c:'才數 × 單價',q:'數量 × 單價'},R={c:'進到整數',t:'算到小數 1 位',x:'算到小數 2 位'},UN=['米','尺','支','捲','條','片','塊','個','組','樘','車','人','天','趟'];
+  const CAI=91809/* 1 才＝30.3 公分見方 */,WIN=new Set(['slide','fixed','casement','louver','shaped','door']),STD=[[910,1830],[1220,1830],[1220,2440]];/* 板子常見的大小：3×6、4×6、4×8 尺。自己填過的排在前面 */
+  /* 「加成本」的選單：名稱、怎麼算、單位。a 直接寫金額、b 板子（選大小、照量到的排幾片）、g 照量到的每一塊算才數、q 數量 × 單價 */
+  const PRE=[['材料',[['板子','b'],['玻璃','g'],['窗','a'],['矽利康','a'],['壓板＋黑膠','a'],['油','a'],['花鐵','a'],['鋁料','q','支'],['五金','a'],['包料','a']]],
+    ['工錢、雜支',[['員工','a'],['自工（另外算的）','a'],['玻璃回收','a'],['拆除','a'],['清運','a'],['運費','a'],['吊車','a']]]];
+  const SET=[['換板子',['板子','矽利康','壓板＋黑膠','油','員工']],['換窗',['窗','矽利康','玻璃','玻璃回收']],['換玻璃',['玻璃','玻璃回收','矽利康']]];
+  const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k),num=(v,a,b,d=0)=>{const x=+v,m=10**d;return Number.isFinite(x)?Math.min(b,Math.max(a,Math.round(x*m)/m)):0},opt=(v,a,b,d)=>v==null||v===''||!Number.isFinite(+v)?null:num(v,a,b,d),str=(v,n)=>String(v??'').slice(0,n);
+  /* 單位是整數 mm，整除的時候相除就是剛好的整數，不會因為小數誤差多進一才 */
+  const cai=(w,h,r)=>{const v=w*h/CAI;return r==='c'?Math.ceil(v):r==='t'?Math.round(v*10)/10:Math.round(v*100)/100};
+
+  /* ---------- 哪些項目算在哪一處 ----------
+   * 回傳 Map(項目 id → 那一處的 id；空字串＝使用者說不算、null＝還沒放)。只有一處時全部都算在那裡，之後新增的項目也會自動進來；
+   * 好幾處時照位置找：先找和位置同名的那一處，再找同一個位置的項目放在哪裡 */
+  function own(c,items){const M=new Map();for(const s of c.S)for(const id of s.its)M.set(id,s.id);
+    for(const it of items)if(!M.has(it.id)){const s=c.S.length===1?c.S[0]:it.loc&&(c.S.find(s=>s.n===it.loc)||c.S.find(s=>items.some(q=>q.loc===it.loc&&s.its.includes(q.id))));M.set(it.id,c.out.includes(it.id)?'':s?s.id:null)}return M}
+  /* 這一處有哪些洞：算在這裡的門窗（寬、高、數量），加上自己打的尺寸 */
+  const holes=(s,items,M)=>[...items.filter(it=>WIN.has(it.type)&&M.get(it.id)===s.id&&it.p.W>0&&it.p.H>0).map(it=>({it:it.id,w:Math.round(it.p.W),h:Math.round(it.p.H),q:Math.max(1,it.qty|0)})),...s.O.filter(o=>o.w>0&&o.h>0)];
+
+  /* ---------- 板子要幾片 ----------
+   * 高的先放、一排一排疊，放不下就轉向；板子直的、橫的各試一次，取用得少的。no＝這種大小蓋不住的洞。
+   * 沒有算鋸路，中空板這種有方向的也沒有管，所以片數可以自己改 */
+  function pack(O,W,H){const L=[],no=[],row=[],sh=[];for(const o of O){const t=o.w<=W&&o.h<=H?[o.w,o.h]:o.h<=W&&o.w<=H?[o.h,o.w]:null;if(t)L.push([...t,o.q]);else no.push(o)}
+    for(const [w,h,n] of L.sort((a,b)=>b[1]-a[1]||b[0]-a[0])){let q=n;const put=i=>{const k=Math.min(q,Math.floor(row[i]/w));row[i]-=k*w;q-=k};
+      for(let i=0;i<row.length&&q;i++)put(i);for(let i=0;q;i++){if(i===sh.length)sh.push(H);while(q&&sh[i]>=h){sh[i]-=h;row.push(W);put(row.length-1)}}}
+    return {n:sh.length,no}}
+  const sheet=(O,w,h)=>{const a=pack(O,w,h),b=pack(O,h,w);return b.n<a.n?b:a};
+  /* 好幾種大小一起用：每個洞先歸給蓋得住的最小一片，再試著挪到別種的空位（一塊一塊挪、整種挪過去），每次挑省最多的，不會變少就停。
+   * 長條可以擠在大片剩下的地方，只照「最小一片」分會多買。left＝哪一種都蓋不住的 */
+  function share(O,L){const S=[...L].sort((a,b)=>a.w*a.h-b.w*b.h),A=S.map(l=>cai(l.w,l.h,'c')),fit=(o,l)=>o.w<=l.w&&o.h<=l.h||o.h<=l.w&&o.w<=l.h,left=[],G=S.map(()=>[]),one=O.reduce((a,o)=>a+o.q,0)<=24;
+    for(const o of O){const i=S.findIndex(l=>fit(o,l));if(i<0)left.push(o);else if(one)for(let k=0;k<o.q;k++)G[i].push({...o,q:1});else G[i].push(o)}
+    const cnt=(g,i)=>g.length?sheet(g,S[i].w,S[i].h).n:0,n=G.map(cnt);
+    for(let t=0;t<12;t++){let best=null;for(let i=0;i<S.length;i++)for(let j=0;j<S.length;j++){if(i===j)continue;const M=G[i].filter(o=>fit(o,S[j]));
+        for(const m of M.length>1?[M,...M.map(o=>[o])]:M.length?[M]:[]){const a=G[i].filter(o=>!m.includes(o)),b=[...G[j],...m],x=cnt(a,i),y=cnt(b,j),s=(n[i]-x)*A[i]+(n[j]-y)*A[j];if(s>0&&(!best||s>best.s))best={s,i,j,a,b,x,y}}}
+      if(!best)break;const {i,j}=best;G[i]=best.a;G[j]=best.b;n[i]=best.x;n[j]=best.y}
+    return {N:new Map(S.map((l,i)=>[l,n[i]])),left}}
+  /* 照量到的洞挑要買哪幾種大小：每個洞各挑最小的一片，或全部用同一種；蓋得住的優先，再比總才數，一樣就選種類少的 */
+  function pick(O,Z){const A=l=>cai(l.w,l.h,'c'),Y=Z.map(([w,h])=>({w,h})).sort((a,b)=>A(a)-A(b)||a.w-b.w),mine=new Set(O.map(o=>Y.find(z=>!sheet([o],z.w,z.h).no.length)));mine.delete(undefined);
+    const T=[[...mine],...Y.map(z=>[z])].map(L=>{const r=share(O,L),on=L.filter(l=>r.N.get(l));return {on,c:[r.left.length,on.reduce((a,l)=>a+A(l)*r.N.get(l),0),on.length]}});
+    T.sort((a,b)=>a.c[0]-b.c[0]||a.c[1]-b.c[1]||a.c[2]-b.c[2]);return T.length?T[0].on.map(l=>[l.w,l.h]):[]}
+
+  /* ---------- 一筆一筆的成本 ---------- */
+  const line=(id,n,o)=>({id,k:'a',n,t:'',a:0,w:0,h:0,r:'c',u:0,q:null,un:'',...o});
+  /* 記住這個名稱上次怎麼算、多少錢、用過哪些大小（最近 8 種），下次加就不用重打。o＝照量到的每一塊算 */
+  const same=(a,b)=>a[0]===b[0]&&a[1]===b[1],uniq=Z=>Z.filter((z,i)=>Z.findIndex(y=>same(y,z))===i);
+  const memo=(l,old)=>({k:l.k,a:l.a,u:l.u,r:l.r,un:l.un,o:l.k==='c'&&!(l.w&&l.h)?1:0,s:uniq([...(l.k==='c'&&l.w&&l.h?[[l.w,l.h]]:[]),...(old?old.s:[])]).slice(0,8)});
+  const sizes=m=>uniq([...(m?m.s:[]),...STD]);
+  /* 加一種成本：價錢先帶上次的。板子照量到的洞挑大小，要兩種大小就是兩筆；還沒有尺寸就先用最近用過的那一種 */
+  function add(n,O,m,uid){const P=PRE.flatMap(g=>g[1]).find(x=>x[0]===n),b=P?P[1]:'a',k=m?m.k:b==='a'||b==='q'?b:'c',g=m?m.o:b==='g',
+      l=line(uid(),n,{k,r:m?m.r:g?'t':'c',un:m?m.un:P&&P[2]||'',...(m?{a:m.a,u:m.u}:{}),...(m&&(k==='a'?m.a:m.u)?{z:1}:{})});
+    if(k!=='c'||g)return [l];const Z=sizes(m),L=pick(O,Z);return (L.length?L:[Z[0]]).map((z,i)=>({...l,id:i?uid():l.id,w:z[0],h:z[1]}))}
+  /* 照抄別處的：價錢照抄、註明還沒看過。板子不照抄大小和片數，要看這裡的洞重新挑 */
+  function like(L,O,uid){const out=[],got=new Set(),bd=l=>l.k==='c'&&l.w&&l.h;
+    for(const l of L){if(!bd(l)||!O.length){out.push({...l,id:uid(),z:1});continue}if(got.has(l.n))continue;got.add(l.n);
+      const G=L.filter(x=>bd(x)&&x.n===l.n),P=pick(O,uniq([...G.map(x=>[x.w,x.h]),...STD]));out.push(...(P.length?P.map(([w,h])=>({...l,w,h})):G).map(x=>({...x,id:uid(),q:null,z:1})))}
+    return out}
+  /* 一種做法的成本：A＝Map(成本 id → {amt 金額, n 幾片, c 才數})、C＝加起來、own＝裡面有多少是另外算的自工、no＝幾筆還沒有金額、short＝哪些洞選的板子蓋不住。
+   * 一片先算到整數的錢再乘片數，跟手寫一樣（12 才 × 50＝600，600 × 3） */
+  function calc(v,O){const A=new Map(),G=new Map(),N=new Map(),short=[];let C=0,own=0,no=0;
+    /* 同名的一起分。自己填片數的也要算在裡面，不然它蓋掉的洞會跑到別種頭上，別種的片數反而變多 */
+    for(const l of v.L)if(l.k==='c'&&l.w&&l.h)G.set(l.n,[...(G.get(l.n)||[]),l]);
+    for(const [n,L] of G){const r=share(O,L);for(const l of L)N.set(l,O.length?r.N.get(l):1);if(r.left.length&&L.every(l=>l.q==null))short.push({n,O:r.left})}
+    for(const l of v.L){let x;if(l.k==='a')x={amt:l.a};else if(l.k==='q')x={amt:Math.round((l.q||0)*l.u),n:l.q||0};
+      else if(l.w&&l.h){const c=cai(l.w,l.h,l.r),n=l.q??N.get(l);x={amt:Math.round(Math.round(c*l.u)*n),n,c}}
+      else{x={amt:0,n:0,c:0};for(const o of O){const c=cai(o.w,o.h,l.r);x.c+=c*o.q;x.n+=o.q;x.amt+=Math.round(c*l.u)*o.q}x.c=Math.round(x.c*100)/100}
+      A.set(l.id,x);C+=x.amt;if(l.n.includes('自工'))own+=x.amt;if(!x.amt&&!(l.w&&l.h&&l.u&&x.n===0&&l.k==='c'))no++/* 用不到的板子是 0 片，不是沒填 */}
+    return {A,C,own,no,short}}
+  /* 自工與報價。was＝原本想賺多少（報價湊成整數以後和實際拿到的不一樣，手寫時會劃掉重寫）；都還沒填回 null，成本不可以當成報價 */
+  const price=(v,C)=>v.pr!=null?{pr:v.pr,me:v.pr-C,was:v.me!=null&&v.me!==v.pr-C?v.me:null,fix:'pr'}:v.me!=null?{pr:C+v.me,me:v.me,was:null,fix:'me'}:null;
+  /* 整場：C、me、pr 是每一處加起來；todo＝有成本但還沒定價的、loose＝還沒放到哪一處的項目 */
+  function sum(c,items){const M=own(c,items),S=c.S.map((s,i)=>{const O=holes(s,items,M),V=s.V.map((v,j)=>{const r=calc(v,O);return {v,n:v.n||`做法 ${j+1}`,...r,P:price(v,r.C)}}),on=V.find(x=>x.v.id===s.on)||V[0];
+      return {s,n:s.n||(c.S.length>1?`第 ${i+1} 處`:'整場'),O,V,on,P:on.P,used:!!on.P||on.v.L.length>0}}),U=S.filter(x=>x.used),add=f=>U.reduce((a,x)=>a+f(x),0);
+    return {S,M,C:add(x=>x.on.C),me:add(x=>x.P?x.P.me:0),pr:add(x=>x.P?x.P.pr:0),todo:U.filter(x=>!x.P),used:U.length>0,cut:c.cut,loose:items.filter(it=>M.get(it.id)===null)}}
+  /* 湊成整數可以選哪些：往下、往上各找一個 100、500、1000、5000、1 萬的倍數（本來就是整數也給前後一個），差太多的不列；有零頭的多給 10 的倍數 */
+  const near=T=>{const s=new Set();for(const k of [10,100,500,1000,5000,10000])if(k>10||T%10)for(const v of [Math.ceil(T/k)*k-k,Math.floor(T/k)*k+k])if(v>0&&Math.abs(v-T)<=T*.12)s.add(v);return [...s].sort((a,b)=>a-b)};
+  /* 報價單上怎麼列量到的項目（代號就是存檔內容）。沒選過：成本裡真的有窗或玻璃才寫規格。
+   * 換板子、做花鐵時，「固定窗」只是拿來量尺寸的，照規格印「5mm 清玻璃」等於答應客人換玻璃 */
+  const SP={f:'規格和尺寸都寫（玻璃、顏色…）',s:'只寫種類和尺寸',n:'都不寫'},spOf=(s,v)=>has(SP,s.sp)?s.sp:!v.L.length||v.L.some(l=>/[窗玻]/.test(l.n)&&!/紗窗|回收|拆/.test(l.n))&&!v.L.some(l=>l.k==='c'&&l.w&&l.h)?'f':'s';
+  /* 給客人看的：每一處一行，只有名稱、說明、尺寸、報價（pr＝null＝還沒定價）。rest＝沒有算在裡面的項目，照原來的單價算 */
+  function rows(c,items){const T=sum(c,items),U=T.S.filter(x=>x.used),on=new Set(U.map(x=>x.s.id));
+    return {cut:T.cut,S:U.map(x=>({id:x.s.id,n:x.s.n||(c.S.length>1?x.n:'門窗工程'),t:x.s.t,sp:spOf(x.s,x.on.v),its:items.filter(it=>T.M.get(it.id)===x.s.id),O:x.s.O.filter(o=>o.w>0&&o.h>0),pr:x.P?x.P.pr:null,...(c.alt&&x.V.length>1?{v:x.on.n,alt:x.V.filter(y=>y!==x.on&&y.P).map(y=>({n:y.n,pr:y.P.pr}))}:{v:'',alt:[]})})),rest:items.filter(it=>!on.has(T.M.get(it.id)))}}
+
+  /* ---------- 新增、複製、清洗 ---------- */
+  const way=(uid,o)=>({id:uid(),n:'',L:[],me:null,pr:null,d:0,...o}),place=(uid,n='',its=[])=>{const v=way(uid);return {id:uid(),n,t:'',its,O:[],on:v.id,V:[v]}};
+  const start=(uid,items,byLoc)=>{const S=byLoc?[...new Set(items.map(it=>it.loc))].map(l=>place(uid,l,items.filter(it=>it.loc===l).map(it=>it.id))):[place(uid)];return {v:1,S,out:[],alt:false,cut:0}};
+  /* 多一處之前先把「只有一處所以自動算進來」的項目記下來，不然會變成還沒放 */
+  const keep=(c,items)=>{const M=own(c,items);for(const s of c.S)s.its=items.filter(it=>M.get(it.id)===s.id).map(it=>it.id);return c};
+  /* 把一個項目改放到哪一處（找不到那一處＝不算）：同一個項目只會在一個地方 */
+  const put=(c,i,sid)=>{for(const s of c.S)s.its=s.its.filter(x=>x!==i);c.out=c.out.filter(x=>x!==i);const s=c.S.find(s=>s.id===sid);if(s)s.its.push(i);else c.out.push(i)};
+  /* 刪掉一處：原本算在那裡的改成不算。只剩一處時全部都會算進去，不先拿開的話，別處的窗會跑進來、片數跟著變 */
+  const drop=(c,items,sid)=>{const M=own(c,items);c.S=c.S.filter(s=>s.id!==sid);for(const it of items)if(M.get(it.id)===sid)put(c,it.id,'');return c};
+  const again=(L,uid)=>L.map(l=>({...l,id:uid()}));
+  /* 一種板子分成好幾種大小就是好幾筆：改一筆的單價時，哪幾筆要跟著改。還沒填的都跟；填過的只有排在後面、價錢一樣的才跟，
+   * 所以改第一筆全部一起換，改後面的只換它自己（才有辦法填不一樣的價錢） */
+  const mates=(L,l)=>{const i=L.indexOf(l);return l.k==='c'&&l.n.trim()?L.filter((q,j)=>q!==l&&q.k==='c'&&q.n===l.n&&(!q.u||j>i&&q.u===l.u)):[]};
+  /* 複製案場：項目的 id 換掉了，跟著換 */
+  const remap=(c,im)=>{const f=a=>a.map(id=>im.get(id)).filter(Boolean);for(const s of c.S)s.its=f(s.its);c.out=f(c.out);return c};
+  /* 匯入的備份不可信：只留認得的欄位、字串限長、數字夾回範圍、id 不重複；同一個項目只能算在一處 */
+  function clean(c,items,uid){if(!c||typeof c!=='object'||!Array.isArray(c.S))return null;const ok=new Set(items.map(it=>it.id)),seen=new Set(),got=new Set(),arr=(a,n)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object').slice(0,n),
+      id=v=>{let s=String(v??'');if(!/^[A-Za-z0-9_-]{1,40}$/.test(s)||seen.has(s))s=uid();seen.add(s);return s},ids=a=>(Array.isArray(a)?a:[]).filter(x=>ok.has(x)&&!got.has(x)&&got.add(x));
+    const ln=l=>({id:id(l.id),k:has(K,l.k)?l.k:'a',n:str(l.n,30),t:str(l.t,60),a:num(l.a,-1e8,1e8),w:num(l.w,0,20000),h:num(l.h,0,20000),r:has(R,l.r)?l.r:'c',u:num(l.u,0,1e7,2),q:opt(l.q,0,1e5,2),un:str(l.un,6),...(l.z?{z:1}:{})});
+    const S=arr(c.S,60).map(s=>{const V=arr(s.V,8).map(v=>({id:id(v.id),n:str(v.n,20),L:arr(v.L,80).map(ln),me:opt(v.me,-1e8,1e8),pr:opt(v.pr,0,1e9),d:num(v.d,0,365,1)}));if(!V.length)V.push(way(uid));
+      return {id:id(s.id),n:str(s.n,20),t:str(s.t,80),...(has(SP,s.sp)?{sp:s.sp}:{}),its:ids(s.its),O:arr(s.O,80).map(o=>({id:id(o.id),w:num(o.w,0,20000),h:num(o.h,0,20000),q:num(o.q,1,999)})),on:V.some(v=>v.id===s.on)?s.on:V[0].id,V}});
+    return S.length?{v:1,S,out:ids(c.out),alt:c.alt===true,cut:num(c.cut,0,1e9)}:null}
+  /* 記住的價錢（設定裡）：最近 80 種 */
+  function memos(o){const out={};if(o&&typeof o==='object')for(const [n,m] of Object.entries(o).slice(-80))if(n&&n.length<=30&&!(n in out)&&m&&typeof m==='object')
+      out[n]={k:has(K,m.k)?m.k:'a',a:num(m.a,0,1e8),u:num(m.u,0,1e7,2),r:has(R,m.r)?m.r:'c',un:str(m.un,6),o:m.o?1:0,s:uniq((Array.isArray(m.s)?m.s:[]).filter(z=>Array.isArray(z)&&z[0]>=10&&z[1]>=10).map(z=>[num(z[0],10,20000),num(z[1],10,20000)])).slice(0,8)};
+    return out}
+  return {K,R,UN,PRE,SET,STD,SP,spOf,cai,own,holes,sheet,share,pick,line,memo,sizes,add,like,calc,price,sum,near,rows,way,place,start,keep,put,drop,again,mates,remap,clean,memos};
 })();
 
 /* ---------- AI 渲染提示詞（純字串組合，給 ChatGPT／Gemini／Midjourney／Stable Diffusion） ---------- */
@@ -2186,6 +2334,7 @@ const PROJ={
     if(q.pg)q.pg=Object.fromEntries(Object.entries(q.pg).filter(([id])=>ph.has(id)).map(([id,g])=>[ph.get(id),g]));
     for(const it of q.items){const n=uid();im.set(it.id,n);it.id=n;it.renders=(it.renders||[]).filter(r=>ph.has(r.id)).map(r=>({...r,id:ph.get(r.id)}))}
     for(const it of q.items)for(const x of it.type==='floor'&&Array.isArray(it.p.openings)?it.p.openings:[])if(x.itemId){if(im.has(x.itemId))x.itemId=im.get(x.itemId);else delete x.itemId}
+    if(q.cost)COST.remap(q.cost,im);
     return Object.assign(q,set)},
   photoIds:p=>[...p.photos,...p.items.flatMap(x=>(x.renders||[]).map(r=>r.id))]
 };
@@ -2605,7 +2754,7 @@ const RAPP=document.documentElement.dataset.app==='radio',APPN=RAPP?'無線電�
 if(RAPP)Object.assign(DEF_SETTINGS,{terms:'',home:'fixed'});
 /* 無線電大師的模組（radio/*.js）把自己的按鈕、欄位掛在這裡：ACT[data-act 的名稱](按鈕, 事件)、FLD＝[欄位處理函式，處理了就回傳 true]、
  * PG[view.name]＝{n 這一頁叫什麼（寫在別頁的返回鈕上）, show() 畫整頁, dock() 底下的操作列（沒有就回空字串）, wake() 要不要讓螢幕保持亮著（可以不給）,
- * st(v) 停在哪一頁、看哪一種：不帶 v 就回傳現在的，帶 v 就改成那樣（可以不給；App 重開時才接得回去，v 要自己檢查）, tmp 做到一半的，App 重開不接著開} */
+ * st(v) 停在哪一頁、看哪一種：不帶 v 就回傳現在的，帶 v 就改成那樣（可以不給；App 重開時才接得回去，v 要自己檢查）, tmp 做到一半的，App 重開不接著開, lock 往右滑不返回，只能按返回鍵} */
 const ACT={},FLD=[],PG={};
 /* 「會勘彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
  * load 開 App 時讀、val(key) 只有無線電大師才有的那一筆現在的內容（null＝刪掉、undefined＝不用管）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home 首頁的按鈕（一個一個放在陣列裡，兩個排一排），brief／survey／memo 卡片、會勘頁、會勘備註那一格下面的字，redo 會勘改了就更新；slim(x) 印每一臺自己的報告之前先整理過的那一臺（備註裡重複的拿掉）；
@@ -2758,7 +2907,7 @@ function mergeSettings(s){const d=JSON.parse(JSON.stringify(DEF_SETTINGS));if(!s
   if(typeof o.logo!=='string'||!/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(o.logo))o.logo=null;
   for(const k of Object.keys(o.co))o.co[k]=String(o.co[k]??'');o.terms=String(o.terms??'');
   /* 記住的工項單價：只收「品名 → 正數」，最多 300 筆（匯入的設定不可信） */
-  const wp={};if(o.wp&&typeof o.wp==='object')for(const [k,v] of Object.entries(o.wp).slice(-300)){const n=+v;if(k&&k.length<=40&&Number.isFinite(n)&&n>0)wp[k]=Math.min(Math.round(n),1e8)}o.wp=wp;o.cam=ALB.clean(o.cam);
+  const wp={};if(o.wp&&typeof o.wp==='object')for(const [k,v] of Object.entries(o.wp).slice(-300)){const n=+v;if(k&&k.length<=40&&Number.isFinite(n)&&n>0)wp[k]=Math.min(Math.round(n),1e8)}o.wp=wp;o.cp=COST.memos(o.cp);o.cam=ALB.clean(o.cam);
   if(RAPP){o.home=Object.hasOwn(RADIO.KIND,o.home)?o.home:'fixed';for(const {hide} of Object.values(RADIO.KIND))if(hide)o[hide]=o[hide]===true}else{/* 以前切到無線電頁面用的（v39 拿掉了） */delete o.home;delete o.radioOn}return o}
 async function refreshLogo(){logoImg=null;if(settings.logo){try{logoImg=await loadImg(settings.logo)}catch(e){}}}
 
@@ -2796,7 +2945,8 @@ function normProject(p){const o={status:STATUS[0],extra:0,extraNote:'',phone:'',
   o.items=(Array.isArray(o.items)?o.items:[]).filter(it=>it&&TYPES[it.type]&&it.p&&typeof it.p==='object').map(it=>{const u=upgradeItem(it);
     u.renders=(Array.isArray(u.renders)?u.renders:[]).filter(r=>r&&/^[A-Za-z0-9_-]{1,40}$/.test(String(r.id))).map(r=>({id:String(r.id),at:String(r.at||''),note:String(r.note||'').slice(0,200)}));
     u.prompts=(Array.isArray(u.prompts)?u.prompts:[]).filter(q=>q&&typeof q.text==='string').slice(0,30).map(q=>({id:safeId(q.id),text:q.text.slice(0,4000),neg:String(q.neg||'').slice(0,1000),tool:String(q.tool||''),style:String(q.style||''),at:String(q.at||'')}));
-    u.id=safeId(u.id);u.loc=String(u.loc??'');u.note=String(u.note??'');u.qty=clamp(parseInt(u.qty,10)||1,1,999);return u});return o}
+    u.id=safeId(u.id);u.loc=String(u.loc??'');u.note=String(u.note??'');u.qty=clamp(parseInt(u.qty,10)||1,1,999);return u});
+  if(o.cost!==undefined&&!(o.cost=COST.clean(o.cost,o.items,uid)))delete o.cost;return o}
 
 function newItem(type){const t=TYPES[type];const p=JSON.parse(JSON.stringify(t.d));
   for(const k of t.f){const f=FIELDS[k];if(p[k]!==undefined)continue;
@@ -2839,13 +2989,26 @@ function sizeText(it){const p=it.p;if(it.type==='work')return wkSize(p);if(it.ty
 function amountText(it){const m=metrics(it);return m.work?`${fmtQ(m.q)} ${m.u}`:m.room?`${m.m2.toFixed(1)} m²`:m.canopy?`${m.m2.toFixed(2)} m²`:`${m.cai.toFixed(1)} 才`}
 function totals(p){let cai=0,m2=0,rm2=0,wk=0;for(const it of p.items){const m=metrics(it);if(m.work)wk++;else if(m.room)rm2+=m.m2;else if(m.canopy)m2+=m.m2;else cai+=m.cai}return {cai,m2,rm2,wk}}
 /* 有任何價錢就顯示報價：設定裡的門窗單價，或案場裡任一工項自己填的單價 */
-const hasPrices=p=>Object.values(settings.prices).some(v=>+v>0)||!!(p&&p.items.some(it=>it.type==='work'&&+it.p.price>0));
+/* 用「算價錢」算過的：給客人看的每一處（名稱、說明、尺寸、報價），和沒算在裡面的項目。還沒用過回 null，照原來的單價算 */
+const coRows=p=>{if(RAPP||!p||!p.cost)return null;const r=COST.rows(p.cost,p.items);if(!r.S.length)return null;/* 沒有單價、使用者又說不算的，報價單不列：列出來會變成 0 元，像是送的 */r.rest=r.rest.filter(it=>itemQuote(it).price||!p.cost.out.includes(it.id));return r};
+/* 已經算在某一處裡了 */const coIn=(r,it)=>!!r&&r.S.some(s=>s.its.includes(it));
+const hasPrices=p=>{const r=coRows(p);return Object.values(settings.prices).some(v=>+v>0)||!!(p&&p.items.some(it=>it.type==='work'&&+it.p.price>0))||!!r&&r.S.some(s=>s.pr!=null)};
+/* 這一項自己的報價。已經算在某一處裡的沒有：同一樘窗不可以有兩種價錢 */
+const itemPrice=(p,it)=>hasPrices(p)&&!coIn(coRows(p),it)?itemQuote(it):null;
 function itemQuote(it){if(it.type==='work'){const p=it.p,q=WORK.qty(p),pr=Math.max(0,+p.price||0);return {u:p.unit,each:q,q,price:pr,amt:WORK.amount(p),work:true}}
   const pr=+(settings.prices[it.type]||0),m=metrics(it);
   if(m.canopy||m.room){const u=m.one/3.3058;return {u:'坪',each:u,q:u*it.qty,price:pr,amt:Math.round(u*it.qty*pr)}}
   const c=Math.max(m.one,+settings.minCai||0);return {u:'才',each:c,q:c*it.qty,price:pr,amt:Math.round(c*it.qty*pr)}}
-function quoteTotals(p){let sub=0;for(const it of p.items)sub+=itemQuote(it).amt;sub+=(+p.extra||0);
-  const tax=settings.tax?Math.round(sub*0.05):0;return {sub,tax,total:sub+tax}}
+/* no＝用「算價錢」算的時候，有幾項還沒定價（總計沒有算進去）；cut＝整場少收多少（已經扣掉了） */
+function quoteTotals(p){const r=coRows(p);let sub=(+p.extra||0)+(r?r.S.reduce((a,s)=>a+(s.pr||0),0):0);for(const it of r?r.rest:p.items)sub+=itemQuote(it).amt;
+  /* 給了折扣之後又把價錢改低：最多扣到 0，報價單不可以印出負的 */const cut=r?Math.min(r.cut,Math.max(0,sub)):0;sub-=cut;
+  const tax=settings.tax?Math.round(sub*0.05):0;return {sub,tax,total:sub+tax,cut,no:r?r.S.filter(s=>s.pr==null).length+r.rest.filter(it=>!itemQuote(it).price).length:0}}
+/* 報價單的每一行，畫面和 PDF 都從這裡拿。算過價錢的一處一行，底下（sub）列出說明、做了哪些；其他的照單價算。amt＝null＝還沒定價 */
+function quoteList(p){const r=coRows(p),L=[];let i=0;
+  for(const s of r?r.S:[]){L.push({i:++i,n:s.n,q:'1 式',amt:s.pr});
+    for(const t of [s.t,s.v&&'做法：'+s.v,...(s.sp==='n'?[]:[...s.its.map(it=>`${it.loc&&it.loc!==s.n?it.loc+' ':''}${s.sp==='s'&&it.p.W&&it.p.H?`${TYPES[it.type].n} ${coSz({w:it.p.W,h:it.p.H})}`:specText(it)}${it.type==='work'?'':` × ${it.qty} ${qtyUnit(it)}`}`),s.O.length&&`尺寸（${unit}）${coHl(s.O)}`]),...s.alt.map(a=>`也可以改做「${a.n}」：${fmtQ(a.pr)} 元`)])if(t)L.push({sub:t})}
+  for(const it of r?r.rest:p.items){const q=itemQuote(it);L.push({i:++i,n:`${it.loc?it.loc+' ':''}${specText(it)}`,q:q.work?'':`${it.qty} ${qtyUnit(it)}`,c:q.work?`${fmtQ(q.q)} ${q.u}`:`${q.q.toFixed(q.u==='坪'?2:1)} ${q.u}`,u:q.price,amt:r&&!q.price?null:q.amt})}
+  return L}
 function specText(it){const p=it.p,t=TYPES[it.type].n;
   if(it.type==='work')return `${p.cat&&p.cat!=='其他'?p.cat+'｜':''}${p.name||'未命名項目'}${p.spec?'（'+p.spec+'）':''}`;
   if(it.type==='room')return `${t} ${fmtLen(p.RW)}×${fmtLen(p.RD)} ${roomGroup(p.objs).slice(0,6).map(([n,c])=>n+'×'+c).join('、')}`;
@@ -3798,7 +3961,7 @@ const NAVK=['oi','ok','ks','od','np','nd','fundo','fvb','ftool'];
 /* 現在這一頁。加完照片會先換到清單那一個分頁才離開，那時候捲到哪裡不算數 */
 function navNow(){const x=view.name==='station'&&curSt(),t=x?stTabOf(x):'',P=PG[view.name];return {name:view.name,pid:view.pid||null,iid:view.iid||null,t,y:x&&view.t!==t?0:Math.max(0,Math.round(navY&&navY.v===view?navY.y:scrollY)),...(view.so?{f:view.so.f}:{}),...(view.to?{to:view.to}:{}),...(P&&P.st?{s:P.st()}:{})}}
 /* 那一頁還在不在（設備、案場、項目可能已經刪掉了）。無線電的頁面只有無線電大師有：v38 以前丈量大師最後停在那裡的，更新後回首頁 */
-const navOk=e=>{const st=RAPP&&radio.st.some(x=>x.id===e.pid),p=(RAPP?projects:visProj()).find(q=>q.id===e.pid);switch(e.name){case 'list':case 'settings':return true;case 'units':return RAPP;case 'station':case 'sort':return st;case 'notes':return RAPP&&!e.pid||st;case 'project':return !!p;case 'item':return !!p&&p.items.some(i=>i.id===e.iid)}return Object.hasOwn(PG,e.name)};
+const navOk=e=>{const st=RAPP&&radio.st.some(x=>x.id===e.pid),p=(RAPP?projects:visProj()).find(q=>q.id===e.pid);switch(e.name){case 'list':case 'settings':return true;case 'units':return RAPP;case 'station':case 'sort':return st;case 'notes':return RAPP&&!e.pid||st;case 'project':return !!p;case 'item':return !!p&&p.items.some(i=>i.id===e.iid);case 'cost':case 'quote':return !RAPP&&!!p}return Object.hasOwn(PG,e.name)};
 /* 那一頁叫什麼，寫在返回鈕上。同一臺的寫分頁的名字，從別臺來的寫地點 */
 function navName(e){const x=radio.st.find(q=>q.id===e.pid),p=projects.find(q=>q.id===e.pid),here=[view.pid,(cur()||{}).radio].includes(e.pid)&&view.name!=='item';
   switch(e.name){case 'list':return RAPP?RADIO.KIND[homeKind()].n:'案場';case 'station':return here?(stUI[x.kind].tabs.find(q=>q[0]===e.t)||stUI[x.kind].tabs[0])[1]:RADIO.nameOf(x);
@@ -3848,7 +4011,7 @@ function swNo(t){for(let e=t;e&&e!==document.body;e=e.parentElement){if(e===docu
 function swShow(dx){let b=$('#swb');if(!b){if(dx==null)return;b=document.createElement('div');b.id='swb';b.setAttribute('aria-hidden','true');document.body.appendChild(b)}
   if(dx==null){b.className='';b.style.transform='';return}if(!b.className)b.textContent='‹ '+navName(navUp());b.className=dx>=SWP.GO?'pull on':'pull';b.style.transform=`translateX(${Math.min(0,dx/SWP.GO-1)*100}%)`}
 const swEnd=()=>{if(swp&&swp.on)swShow(null);swp=null};
-document.addEventListener('touchstart',e=>{swEnd();if(e.touches.length>1||app.inert||!$('.bar .back')||$('.sheet')||$('#busy').matches('.on')||window.visualViewport&&visualViewport.scale>1.02)return;const p=e.touches[0];swp={x:p.clientX,y:p.clientY,at:e.timeStamp,el:e.target,on:false}},{passive:true});
+document.addEventListener('touchstart',e=>{swEnd();if(e.touches.length>1||app.inert||!$('.bar .back')||PG[view.name]&&PG[view.name].lock||$('.sheet')||$('#busy').matches('.on')||window.visualViewport&&visualViewport.scale>1.02)return;const p=e.touches[0];swp={x:p.clientX,y:p.clientY,at:e.timeStamp,el:e.target,on:false}},{passive:true});
 document.addEventListener('touchmove',e=>{const S=swp;if(!S)return;if(e.touches.length>1)return swEnd();const p=e.touches[0],dx=p.clientX-S.x,dy=p.clientY-S.y;
   if(!S.on){const d=SWP.dir(dx,dy,e.timeStamp-S.at);if(!d)return;if(d==='no'||swNo(S.el)){swp=null;return}S.on=true}swShow(Math.max(0,dx))},{passive:true});
 document.addEventListener('touchend',e=>{const S=swp,p=e.changedTouches[0];swEnd();/* 滑的途中跳出視窗、開始忙別的，就不換頁 */if(S&&S.on&&p&&!app.inert&&!$('.sheet')&&!$('#busy').matches('.on')&&SWP.ok(p.clientX-S.x,p.clientY-S.y,e.timeStamp-S.at))back()},{passive:true});
@@ -4284,10 +4447,10 @@ function renameUnitSheet(u){return new Promise(res=>{
 
 /* ---------- 案場 ---------- */
 function renderProject(p){
-  const t=totals(p),qt=quoteTotals(p);
+  const t=totals(p),qt=quoteTotals(p),R=coRows(p);
   const items=p.items.length?p.items.map((it,i)=>it.type==='work'?`<button class="item" data-act="openItem" data-id="${it.id}"><span class="idx">${i+1}</span>
       <span class="nm"><b>${esc(it.p.name||'未命名項目')}</b><small>${esc(it.p.cat||'工項')}${it.loc?'・'+esc(it.loc):''}</small></span>
-      <span class="size">${fmtQ(WORK.qty(it.p))} ${esc(it.p.unit)}<small>${+it.p.price>0?money(WORK.amount(it.p)):'未填單價'}</small></span></button>`
+      <span class="size">${fmtQ(WORK.qty(it.p))} ${esc(it.p.unit)}<small>${coIn(R,it)?'已經算價錢':+it.p.price>0?money(WORK.amount(it.p)):'未填單價'}</small></span></button>`
     :`<button class="item" data-act="openItem" data-id="${it.id}"><span class="idx">${i+1}</span>
       <span class="nm"><b>${esc(it.loc||'未填位置')}</b><small>${TYPES[it.type].n}　× ${it.qty} ${qtyUnit(it)}</small></span>
       <span class="size">${sizeText(it)}<small>${amountText(it)}</small></span></button>`).join('')
@@ -4323,23 +4486,168 @@ function renderProject(p){
     <div class="photos">${photos}${addPh('','id="photoIn"','拍照 / 相簿')}</div>
     ${p.photos.length?'<p class="note">點照片可以畫尺寸線、箭頭、文字、馬賽克，也可以刪除。</p>':''}
     <h2>報價</h2>
+    ${RAPP?'':`<div class="panel" style="margin-bottom:10px">${R?R.S.map(s=>`<button class="co-r co-go" data-act="coGo" data-id="${s.id}"><span class="co-n"><b>${esc(s.n)}</b></span><span class="co-v">${s.pr==null?'未定':fmtQ(s.pr)}</span></button>`).join(''):''}${qt.cut?`<div class="co-r"><span class="co-n"><b>優惠</b></span><span class="co-v">－${fmtQ(qt.cut)}</span></div>`:''}
+      <div class="pad two"><button class="b${R?'':' primary'}" data-act="coGo">算價錢</button><button class="b" data-act="quGo">給客人看</button></div></div>`}
     <div class="panel form">
       <label class="fld"><span>其他費用（拆舊、運費等）</span><div class="suf"><input inputmode="numeric" data-pf="extra" value="${+p.extra||0}"><i>元</i></div></label>
       <label class="fld"><span>費用說明</span><input data-pf="extraNote" value="${esc(p.extraNote)}" placeholder="例：拆舊窗 3 樘"></label>
-      <div class="fld full" id="qtot">${hasPrices(p)?quoteLine(qt):`<span>${RAPP?'':'到「設定」填門窗單價，或'}在工項裡填單價，就會自動算出報價並印在 PDF。</span>`}</div>
+      <div class="fld full" id="qtot">${hasPrices(p)?quoteLine(qt):`<span>${RAPP?'':'按「算價錢」一筆一筆算；或是到「設定」填門窗單價、'}在工項裡填單價，就會自動算出報價並印在 PDF。</span>`}</div>
     </div>
     <h2>匯出給業者</h2>
     <div class="stack">
       <button class="b primary" data-act="pdf">匯出 PDF 施工圖（含圖框）</button>
       <div class="two"><button class="b" data-act="dxf">CAD 圖檔（DXF）</button><button class="b" data-act="csv">CSV 清單</button></div>
       <button class="b" data-act="backupOne">備份這個案場（可傳到另一支手機匯入）</button>
+      ${R?'<p class="note" style="margin:0">備份檔裡有你在「算價錢」記的每一筆，只傳給自己人。</p>':''}
       ${sv?'':'<button class="b" data-act="copyProject">複製這個案場</button>'}
       <button class="b ghost danger" data-act="delProject">刪除這個案場</button>
     </div>
   </main>${camDock()}`;
   loadIds(p.photos);
 }
-function quoteLine(qt){return `<span style="font-size:15px;color:var(--ink)">小計 ${money(qt.sub)}${settings.tax?`　稅 ${money(qt.tax)}`:''}　<b class="num" style="font-size:24px">合計 ${money(qt.total)}</b></span>`}
+function quoteLine(qt){return `${qt.no?`<span>有 ${qt.no} 項還沒定價，沒有算進去。</span>`:''}<span style="font-size:15px;color:var(--ink)">小計 ${money(qt.sub)}${settings.tax?`　稅 ${money(qt.tax)}`:''}　<b class="num" style="font-size:24px">合計 ${money(qt.total)}</b></span>`}
+
+/* ---------- 算價錢：成本、自工、報價 ----------
+ * 只有丈量大師有。照手寫的順序排：量到的尺寸 → 一筆一筆的成本 → 自工 → 報價，一處一張。
+ * 打字時不重畫：重畫會收起鍵盤，接著點的那一格也會落空，所以只換算出來的字。每一格要寫什麼都在 coText，畫的時候和改的時候用同一份。
+ * CO.s＝現在看哪一處（去報價單再回來還在同一處）；CO.f＝正在打單價的那一筆，和要跟著一起換的幾筆；view.cl＝哪一筆打開來改、view.cz＝哪一筆正在自己填大小、view.cu＝剛刪掉的那一筆（離開這一頁就不能復原了） */
+const CO={s:''};
+/* 看得懂千分位、全形數字；空白回 null（還沒填），看不懂回 undefined（先不動） */
+const numIn=s=>{s=String(s).replace(/[０-９．－]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[,，\s]/g,'');if(!s)return null;const n=parseFloat(s);return Number.isFinite(n)?n:undefined};
+const coSz=o=>`${fmtLen(o.w)}×${fmtLen(o.h)}`,coHl=O=>O.map(o=>coSz(o)+(o.q>1?` ×${o.q}`:'')).join('、'),coV=n=>n==null?'':fmtQ(n);
+function coCtx(){const p=cur(),c=p&&p.cost;if(!c)return null;const T=COST.sum(c,p.items),x=T.S.find(q=>q.s.id===CO.s)||T.S[0];return {p,c,T,x,s:x.s,v:x.on.v,P:x.P}}
+/* 這一筆怎麼算的：跟手寫一樣寫成「大小＝幾才 × 單價 × 幾片」 */
+function coHow(l,r,O){const u=l.u?` × ${fmtQ(l.u)}`:'',s=l.k==='a'?'':l.k==='q'?(l.q==null?'還沒填數量':`${fmtQ(l.q)} ${esc(l.un)}${u}`):l.w&&l.h?r.n===0&&l.q==null?`${coSz(l)} 用不到，可以刪掉`:`${coSz(l)}＝${fmtQ(r.c)} 才${u} × ${fmtQ(r.n)} 片`:!O.length?'還沒有量到的尺寸':r.n===1?`${coSz(O[0])}＝${fmtQ(r.c)} 才${u}`:`量到的 ${r.n} 塊共 ${fmtQ(r.c)} 才${u}`;
+  return [s&&!l.u&&!/用不到/.test(s)?s+'，還沒填單價':s,l.t&&esc(l.t),l.z&&'<i>上次的價錢</i>'].filter(Boolean).join('・')}
+function coText(X){const {p,T,x,v,P}=X,r=x.on,n=x.O.reduce((a,q)=>a+q.q,0),on=T.S.some(q=>q.used&&q.P),all=quoteTotals(p),
+    /* 底下那一排是整場的：照單價算的、其他費用、折扣都算進去，跟報價單的總計（未稅）一樣 */
+    o={C:fmtQ(r.C),'d:C':fmtQ(T.C),'d:me':on?fmtQ(T.me+all.sub-T.pr):'—','d:pr':on?fmtQ(all.sub):'—','d:no':all.no?'＋未定':'',all:fmtQ(all.sub)};
+  for(const l of v.L){const q=r.A.get(l.id);o['n:'+l.id]=esc(l.n.trim()||'（還沒寫名稱）');o['a:'+l.id]=q.amt||q.n===0&&l.u&&l.w?fmtQ(q.amt):'—';o['t:'+l.id]=coHow(l,q,x.O)}
+  for(const q of T.S){o['c:'+q.s.id]=esc(q.n);o['s:'+q.s.id]=q.P?fmtQ(q.P.pr):'未定'}for(const q of x.V){o['w:'+q.v.id]=esc(q.n);o['v:'+q.v.id]=q.P?fmtQ(q.P.pr):'未定'}
+  o.O=`${n?`量到的 ${n} 個：${coHl(x.O)}`:'還沒有尺寸（不填也可以算）'}${x.s.t?'<br>'+esc(x.s.t):''}　<i>${n?'改':'填'}尺寸${x.s.t?'、說明':'、寫說明'}</i>`;
+  o.n=String(['d:C','d:me','d:pr'].reduce((a,k)=>a+o[k].length,0));o.was=P&&P.was!=null?fmtQ(P.was):'';
+  /* 湊整數：往下、往上的整數都列出來，旁邊就寫那樣自工剩多少 */const t=P?r.C+(v.me??P.me):0;
+  o.near=`<option value="">湊整數</option>${P?[t,...COST.near(t)].filter(k=>k>0).sort((a,b)=>a-b).map(k=>`<option value="${k}">${fmtQ(k)}（自工 ${fmtQ(k-r.C)}）${k===t?'　剛好':''}</option>`).join(''):''}`;
+  const sum=all.sub+all.cut;o.cut=`<option value="">折扣</option>${T.cut?'<option value="0">不打折</option>':''}${sum>0?COST.near(sum).filter(k=>k<sum).reverse().map(k=>`<option value="${sum-k}">算 ${fmtQ(k)}（少收 ${fmtQ(sum-k)}）</option>`).join(''):''}`;o.off=all.cut?'－'+fmtQ(all.cut):'';
+  o.hint=!P?(v.L.length?'填自工（想賺多少），報價就會自己加好；也可以直接填報價。':'先把成本一筆一筆加進來，最後再看要賺多少。')
+    :P.me<0?`<b class="co-bad">這樣會賠 ${fmtQ(-P.me)}。</b>`:P.fix==='pr'?`報價先講定，成本再有增減就從自工算。${P.was!=null?`原本想賺 ${fmtQ(P.was)}。`:''}`:'成本加自工就是報價。按「湊整數」可以直接挑，旁邊會寫自工剩多少。';
+  if(P&&r.own)o.hint+=`上面另外算的自工 ${fmtQ(r.own)} 也是自己賺的，合計 ${fmtQ(P.me+r.own)}。`;
+  if(P)for(const q of x.V)if(q!==r&&q.P)o.hint+=`跟「${esc(q.n)}」${P.pr===q.P.pr?'一樣價錢':`比，${P.pr>q.P.pr?'多':'少'} ${fmtQ(Math.abs(P.pr-q.P.pr))}`}。`;
+  o.day=P&&v.d?`一天賺 <b>${fmtQ(Math.round(P.me/v.d))}</b>`:'';
+  o.no=r.no?`還有 ${r.no} 筆沒填`:'';o.warn=r.short.map(q=>`「${esc(q.n)}」蓋不住 ${coHl(q.O)}：換大一點的，或自己填片數`).map(s=>`<p>⚠ ${s}</p>`).join('');return o}
+const coRd=()=>{const at=scrollY;render();scrollTo(0,at)};
+/* 改了一格：把算出來的字換掉。自工、報價那兩格是互相算的，正在打的那一格不動 */
+function coRef(t){const X=coCtx();if(!X)return;const o=coText(X);for(const e of app.querySelectorAll('[data-ct]')){const h=o[e.dataset.ct];if(h!==undefined&&e._h!==h){e._h=h;e.innerHTML=h}}
+  const d=$('.co-d');if(d)d.style.setProperty('--n',o.n);
+  for(const [k,n] of [['me',X.P&&X.P.me],['pr',X.P&&X.P.pr]]){const e=app.querySelector(`[data-co="${k}"]`);if(e&&e!==t)e.value=coV(n)}}
+/* 記住的價錢：名稱是使用者打的，要先確定真的有這一筆（打 constructor 這種字會拿到內建的東西） */
+const cpOf=n=>settings.cp&&Object.hasOwn(settings.cp,n)?settings.cp[n]:null;
+/* 改過的價錢記下來，下次加同名的就不用重打 */
+function coMemo(l){if(!l.n.trim()||l.n==='__proto__'||!((l.k==='a'?l.a:l.u)>0))return;const cp=settings.cp||(settings.cp={}),m=COST.memo(l,cpOf(l.n));delete cp[l.n];cp[l.n]=m;const K=Object.keys(cp);for(const k of K.slice(0,Math.max(0,K.length-80)))delete cp[k];saveSettings()}
+/* 「加成本」的選單：一次加一組、照抄別處、自己加過的、常用的；有上次的價錢就寫在旁邊 */
+function coAddOpts(X){const cp=settings.cp||{},pre=new Set(COST.PRE.flatMap(g=>g[1].map(q=>q[0]))),last=n=>{const m=cpOf(n);return !m?'':m.k==='a'?m.a?`（上次 ${fmtQ(m.a)}）`:'':m.u?`（上次一${m.k==='c'?'才':m.un||'個'} ${fmtQ(m.u)}）`:''};
+  const op=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`,og=(l,L)=>L.length?`<optgroup label="${l}">${L.join('')}</optgroup>`:'',like=[];
+  for(const p of [X.p,...visProj().filter(q=>q!==X.p&&q.cost)])p.cost.S.forEach((s,i)=>{const v=s.V.find(q=>q.id===s.on);if(s===X.s||!v.L.length||like.length>7)return;const nm=[p===X.p?'':p.name||'未命名案場',s.n||(p.cost.S.length>1?`第 ${i+1} 處`:'')].filter(Boolean).join(' ');like.push(op(`l:${p.id}.${s.id}`,`跟「${nm}」一樣（${v.L.slice(0,3).map(l=>l.n).join('、')}${v.L.length>3?`…共 ${v.L.length} 筆`:''}）`))});
+  return `<option value="">加成本</option>`+og('一次加好幾筆',COST.SET.map(([n,L],i)=>op('g:'+i,`${n}（${L.join('、')}）`)))+og('照抄別處的',like)+og('我自己加過的',Object.keys(cp).filter(n=>!pre.has(n)).reverse().slice(0,12).map(n=>op('n:'+n,n+last(n))))
+    +COST.PRE.map(([g,L])=>og(g,L.map(([n])=>op('n:'+n,n+last(n))))).join('')+op('+','自己打名稱…')}
+/* 一筆成本打開來改 */
+function coEdit(l,X){const f=(lab,h,full)=>`<label class="fld${full?' full':''}"><span>${lab}</span>${h}</label>`,inp=(k,v,o='')=>`<input data-co="${k}" data-id="${l.id}" value="${esc(v)}" autocomplete="off" ${o}>`,num=(k,v,i,ph='')=>`<div class="suf">${inp(k,v,`inputmode="decimal" placeholder="${esc(ph)}"`)}<i>${esc(i)}</i></div>`,
+    sel=(k,L,on)=>`<select data-co="${k}" data-id="${l.id}">${L.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(on)?'selected':''}>${esc(t)}</option>`).join('')}</select>`,Z=COST.sizes(cpOf(l.n)),z=l.w+'x'+l.h,mine=!!(l.w&&l.h),own=view.cz===l.id;
+  return `<div class="form co-e">${f('名稱',inp('ln',l.n,'maxlength="30" placeholder="例：矽利康"'))}${f('怎麼算',sel('lk',Object.entries(COST.K),l.k))}
+    ${l.k==='c'?f('尺寸',sel('lz',[['0x0','照量到的，每一塊各算'],...Z.map(q=>[q.join('x'),`${coSz({w:q[0],h:q[1]})} ${unit}`]),...(mine&&!Z.some(q=>q.join('x')===z)?[[z,`${coSz(l)} ${unit}`]]:[]),['?','自己填大小…']],own?'?':mine?z:'0x0'),1)
+      +(own?f('寬',num('lw',l.w?fmtLen(l.w):'',unit))+f('高',num('lh',l.h?fmtLen(l.h):'',unit)):'')+f('才數',sel('lr',Object.entries(COST.R),l.r))+f('一才多少錢',num('lu',l.u||'','元'))+(own||mine?f('幾片（空白＝照量到的排）',num('lq',l.q??'','片'),1):'')
+    :l.k==='q'?f('數量',num('lq',l.q??'',''))+f('單位',sel('lun',[...new Set([l.un||COST.UN[0],...COST.UN])].map(q=>[q,q]),l.un))+f('一個單位多少錢',num('lu',l.u||'','元'),1):''}
+    ${f('備註（只有自己看得到）',inp('lt',l.t,'maxlength="60" placeholder="例：型號、跟誰叫的"'),1)}
+    <div class="full two"><button class="b danger" data-act="coDel" data-id="${l.id}">刪掉這一筆</button><button class="b" data-act="coOpen" data-id="${l.id}">好了</button></div></div>`}
+/* 算在這裡的項目、自己打的尺寸、給客人看的說明 */
+function coHoles({p,T,s,v}){return `${p.items.length?`<p class="note">勾起來的算在這裡：</p>${p.items.map((it,i)=>{const at=T.M.get(it.id),o=T.S.find(q=>q.s.id===at);return `<label class="co-i"><input type="checkbox" data-co="it" data-id="${it.id}" ${at===s.id?'checked':''}><span>#${i+1}　${esc([it.loc,it.type==='work'?it.p.name||'工項':TYPES[it.type].n].filter(Boolean).join(' '))}<small>${esc(sizeText(it))}${it.type==='work'?'':`　× ${it.qty} ${qtyUnit(it)}`}${o&&at!==s.id?`（現在算在「${esc(o.n)}」）`:''}</small></span></label>`}).join('')}`:''}
+    <p class="note">${p.items.length?'沒有建成項目的，':''}尺寸可以直接打在這裡（寬、高、幾個）：</p>${s.O.map(o=>`<div class="co-w">${[['w','寬'],['h','高']].map(([k,n])=>`<div class="suf"><input inputmode="decimal" data-co="o${k}" data-id="${o.id}" value="${o[k]?fmtLen(o[k]):''}" aria-label="${n}" placeholder="${n}" autocomplete="off"><i>${unit}</i></div>`).join('')}<input inputmode="numeric" data-co="oq" data-id="${o.id}" value="${o.q}" aria-label="幾個"><button class="b ghost" data-act="coOdel" data-id="${o.id}" aria-label="拿掉這個尺寸">✕</button></div>`).join('')}
+    <button class="b" data-act="coOadd">＋ 加一個尺寸</button><label class="fld" style="margin-top:12px"><span>給客人看的說明（會印在報價單）</span><input data-co="t" value="${esc(s.t)}" maxlength="80" placeholder="例：換透明耐力板，含拆除"></label>
+    <label class="fld" style="margin-top:10px"><span>報價單怎麼寫上面這些</span><select data-co="sp">${Object.entries(COST.SP).map(([k,n])=>`<option value="${k}" ${k===COST.spOf(s,v)?'selected':''}>${n}</option>`).join('')}</select></label>`}
+/* 整場的總表：好幾處、有其他費用、或有照單價算的項目時才有。折扣只在這裡給，一處一處的直接改那一處的報價就好 */
+function coAll({p,T},ct){const r=coRows(p),U=r?r.rest.map(itemQuote).filter(q=>q.price):[],R=U.reduce((a,q)=>a+q.amt,0),row=(n,v)=>`<div class="co-r"><span class="co-n"><b>${n}</b></span>${v}</div>`,num=n=>`<span class="co-v">${fmtQ(n)}</span>`;if(T.S.length<2&&!+p.extra&&!R&&!T.cut)return '';
+  return `<h2>整場</h2><div class="panel">${T.S.map(x=>`<button class="co-r co-go" data-act="coAt" data-id="${x.s.id}"><span class="co-n">${ct('c:'+x.s.id,'b')}</span>${ct('s:'+x.s.id,'span','co-v')}</button>`).join('')}${R?row(`照單價算的 ${U.length} 項<small>沒有算成本</small>`,num(R)):''}${+p.extra?row(esc(p.extraNote||'其他費用'),num(+p.extra)):''}
+    <div class="co-r co-c"><label class="chip co-z">折扣<select data-co="cut" data-ct="cut" aria-label="整場打折">${ct.o.cut}</select></label>${ct('off','span','co-v')}</div>${row(settings.tax?'合計（未稅）':'合計',ct('all','span','co-v'))}</div>`}
+/* 第一次打開：只有一個位置（或還沒有項目）直接開始；有好幾個位置先問要不要分開算。沒有動過就不存 */
+const coOn=()=>{const p=cur();if(!p)return false;if(!p.cost&&new Set(p.items.map(it=>it.loc)).size<2)p.cost=COST.start(uid,p.items);return !!p.cost};
+function coShow(){const p=cur();if(!p)return back();const head=bar(`${backBtn()}<div class="title">算價錢</div>`);
+  if(!coOn()){const n=new Set(p.items.map(it=>it.loc)).size;app.innerHTML=head+`<main><p class="note" style="font-size:16px">先把成本一筆一筆加起來，再看這一場要賺多少，最後湊成報價。</p><p class="note">這一場量了 ${n} 個位置，要怎麼算？之後還可以再加一處、刪掉一處。</p><div class="stack"><button class="b primary" data-act="coStart">整場合在一起算</button><button class="b" data-act="coStart" data-v="1">照位置分開算（${n} 處各算各的）</button></div></main>`;return}
+  const X=coCtx(),{c,T,x,s,v,P}=X,o=coText(X),ct=(k,tag='span',cls='')=>`<${tag}${cls?` class="${cls}"`:''} data-ct="${esc(k)}">${o[k]}</${tag}>`,U=view.cu&&view.cu.v===v.id?view.cu:null;ct.o=o;
+  const L=v.L.map(l=>`<div class="co-r${l.id===view.cl?' on':''}" data-l="${l.id}"><button class="co-n" data-act="coOpen" data-id="${l.id}" aria-expanded="${l.id===view.cl}">${ct('n:'+l.id,'b')}${ct('t:'+l.id,'small')}</button>${l.k==='a'?`<input inputmode="numeric" data-co="la" data-id="${l.id}" value="${l.a?fmtQ(l.a):''}" placeholder="多少錢" aria-label="${esc(l.n)}多少錢" autocomplete="off">`:ct('a:'+l.id,'span','co-v')}</div>${l.id===view.cl?coEdit(l,X):''}`);
+  if(U)L.splice(U.i,0,`<div class="co-r co-c"><span class="note">已刪掉「${esc(U.l.n||'沒有名稱的')}」</span><button class="chip" data-act="coUndo">復原</button></div>`);
+  app.innerHTML=head+`<main>${T.loose.length?`<div class="panel pad" style="margin-bottom:10px"><p class="note" style="margin:0 0 10px">⚠ 有 ${T.loose.length} 項還沒決定算在哪一處：${T.loose.slice(0,4).map(it=>`#${p.items.indexOf(it)+1}　${esc(it.loc||(it.type==='work'&&it.p.name)||TYPES[it.type].n)}`).join('、')}${T.loose.length>4?'…':''}</p><button class="b" data-act="coLoose">都算在「${esc(x.n)}」</button></div>`:''}
+  ${T.S.length>1?`<div class="chips co-s">${T.S.map(q=>`<button class="chip${q===x?' on':''}" data-act="coAt" data-id="${q.s.id}">${ct('c:'+q.s.id)}　${ct('s:'+q.s.id,'b')}</button>`).join('')}</div>`:''}
+  <div class="panel co"><div class="co-h"><input data-co="n" value="${esc(s.n)}" maxlength="20" placeholder="這是哪裡（例：2 樓後陽台）" aria-label="這一處叫什麼" autocomplete="off"><label class="co-m">⋯<select data-co="more" aria-label="更多">${[['','更多'],['way','再算一種做法（先照抄這一份）'],...(x.V.length>1?[['noway',`刪掉「${x.on.n}」這種做法`]]:[]),['new','再加一處'],...(T.S.length>1?[['del',`刪掉「${x.n}」這一處`]]:[]),['all','全部清掉重算']].map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select></label></div>
+    <details class="co-o" data-sec="co:${s.id}"${isOpen('co:'+s.id,false)?' open':''}><summary>${ct('O')}</summary><div>${coHoles(X)}</div></details>
+    ${x.V.length>1?`<div class="tabs co-x">${x.V.map(q=>`<button data-act="coWay" data-id="${q.v.id}" class="${q===x.on?'on':''}">${ct('w:'+q.v.id)}${ct('v:'+q.v.id,'small')}</button>`).join('')}</div><div class="form co-k"><label class="fld full"><span>這種做法叫什麼</span><input data-co="vn" value="${esc(v.n)}" maxlength="20" placeholder="${esc(x.on.n)}" autocomplete="off"></label><label class="fld full tog"><span>報價單也列出別種做法</span><input type="checkbox" data-co="alt" ${c.alt?'checked':''}></label></div>`:''}
+    ${L.join('')}<div class="co-a"><label class="b">＋ 加成本<select data-co="add" aria-label="加成本">${coAddOpts(X)}</select></label></div>
+    <div class="co-t">${ct('warn','div','co-q')}<div><span>成本</span>${ct('no','small')}${ct('C','b')}</div>
+      <div><label for="coMe">自工</label>${ct('was','s')}<input id="coMe" inputmode="numeric" data-co="me" value="${coV(P&&P.me)}" placeholder="想賺多少" autocomplete="off"></div>
+      <div><label for="coPr">報價</label><label class="chip co-z">湊整數<select data-co="near" data-ct="near" aria-label="湊成整數">${o.near}</select></label><input id="coPr" inputmode="numeric" data-co="pr" value="${coV(P&&P.pr)}" placeholder="—" autocomplete="off"></div>
+      <div class="co-y"><label>做<select data-co="d" aria-label="做幾天"><option value="0">幾天</option>${[...new Set([.5,1,1.5,2,2.5,3,4,5,6,7,8,10,12,14,20,30,...(v.d?[v.d]:[])])].map(n=>`<option value="${n}" ${n===v.d?'selected':''}>${n} 天</option>`).join('')}</select></label>${ct('day')}</div>${ct('hint','p','note')}</div></div>
+  ${coAll(X,ct)}<button class="b ghost" data-act="coNew" style="margin-top:10px">＋ 再加一處（例：1 樓廁所）</button>
+  <p class="note">成本、自工只有自己看得到，「給客人看」、PDF、CSV 都不會有。備份檔會帶著，不要傳給客人。</p></main><div class="dock co-d" style="--n:${o.n}"><div><span>成本${ct('d:C','b')}</span><span>自工${ct('d:me','b')}</span><span>報價${ct('d:no','i')}${ct('d:pr','b')}</span><button class="b" data-act="quGo">給客人看</button></div></div>`}
+/* 加成本選單選了什麼：n: 一種、g: 一組、l: 照抄某一處、+ 自己打名稱 */
+function coAdd(X,w){const {v,x,p}=X,k=w.slice(0,2),q=w.slice(2),one=n=>COST.add(n,x.O,cpOf(n),uid),not=n=>!v.L.some(l=>l.n===n);let L=[];
+  if(w==='+')L=[COST.line(uid(),'')];else if(k==='n:')L=one(q);else if(k==='g:')L=COST.SET[+q][1].filter(not).flatMap(one);
+  else{const [a,b]=q.split('.'),s=(projects.find(r=>r.id===a)||p).cost.S.find(r=>r.id===b);if(s)L=COST.like(s.V.find(r=>r.id===s.on).L.filter(l=>not(l.n)),x.O,uid)}
+  if(!L.length)return toast('這幾筆都已經加過了');if(v.L.length+L.length>80)return toast('一處最多 80 筆');v.L.push(...L);/* 只加一種、還要填單價或名稱的，直接打開 */const f=L[0];view.cl=k==='g:'||k==='l:'||f.n&&(f.k==='a'||f.u)?'':f.id;save();coRd();
+  const e=app.querySelector(`[data-l="${f.id}"]`);seeIt(e);hiIt(e)}
+async function coMore(X,w){const {p,c,x,s,v}=X;
+  if(w==='way'){if(s.V.length>7)return toast('最多 8 種做法');const n=COST.way(uid,{...v,id:uid(),n:'',L:COST.again(v.L,uid),pr:null});s.V.push(n);s.on=n.id}
+  else if(w==='new')return ACT.coNew();
+  else{const all=w==='all',way=w==='noway',n=way?x.on.n:x.n;if(!await ask2(all?'全部清掉重算？':`刪除「${n}」？`,`裡面 ${(way?[v]:all?c.S.flatMap(q=>q.V):s.V).reduce((a,q)=>a+q.L.length,0)} 筆成本、自工和報價會一起刪掉${way?'，別種做法還在':'；量到的項目和照片不會動'}。`))return;
+    if(all)delete p.cost;else if(way){s.V=s.V.filter(q=>q!==v);s.on=s.V[0].id}else COST.drop(c,p.items,s.id)}
+  view.cl='';save();coRd()}
+function coSet(e,t,k){const X=coCtx();if(!X)return;const {p,c,s,v}=X,done=e.type==='change',l=v.L.find(q=>q.id===t.dataset.id),h=s.O.find(q=>q.id===t.dataset.id);if(!done&&(t.tagName==='SELECT'||t.type==='checkbox'))return;
+  const n=numIn(t.value),len=()=>n===null?0:n===undefined?null:clamp(parseLen(t.value)||0,0,20000),fix=(x,a,b,d=0)=>Math.round(clamp(x,a,b)*10**d)/10**d;
+  if(t.tagName==='SELECT'){const w=t.value;
+    if(k==='add'||k==='more'){t.value='';if(w)k==='add'?coAdd(X,w):coMore(X,w);return}
+    if(k==='near'){t.value='';if(!w)return;v.pr=+w===X.x.on.C+(v.me??NaN)?null:+w;for(const q of v.L)delete q.z}
+    else if(k==='cut'){t.value='';if(!w)return;c.cut=+w;save();return coRd()}
+    else if(k==='d')v.d=+w;else if(k==='sp')s.sp=w;
+    else if(!l)return;
+    else if(k==='lk'){l.k=w;if(w==='q'&&!l.un)l.un=COST.UN[0];save();return coRd()}
+    else if(k==='lz'){if(w==='?')view.cz=l.id;else{view.cz='';[l.w,l.h]=w.split('x').map(Number);coMemo(l);save()}return coRd()}
+    else if(k==='lr'){for(const q of COST.mates(v.L,l))q.r=w;l.r=w}else if(k==='lun')l.un=w;
+    if(l)coMemo(l);save();return coRef(t)}
+  if(k==='it'){COST.put(c,t.dataset.id,t.checked?s.id:'');save();return coRd()}
+  if(k==='alt'){c.alt=t.checked;save();return}
+  if(k==='n')s.n=t.value.slice(0,20);else if(k==='t')s.t=t.value.slice(0,80);else if(k==='vn')v.n=t.value.slice(0,20);
+  else if(k==='me'||k==='pr'){if(n===undefined)return;if(k==='pr')v.pr=n===null?null:fix(n,0,1e9);else if(n===null)v.me=null;/* 只是清掉自工，講定的報價還在 */else{v.me=fix(n,-1e8,1e8);v.pr=null}/* 已經在定價錢了＝成本看過了 */for(const q of v.L)delete q.z}
+  else if(h){if(k==='oq'){if(!(n>0))return;h.q=fix(n,1,999)}else{const m=len();if(m==null)return;h[k[1]]=m}}
+  else if(l){if(k==='ln')l.n=t.value.slice(0,30);else if(k==='lt')l.t=t.value.slice(0,60);
+    else{if(n===undefined)return;if(k==='la')l.a=fix(n||0,-1e8,1e8);else if(k==='lu'){if(!CO.f||CO.f.l!==l)CO.f={l,L:COST.mates(v.L,l)};l.u=fix(n||0,0,1e7,2);for(const q of CO.f.L){q.u=l.u;delete q.z}if(done)CO.f=null}else if(k==='lq')l.q=n===null?null:fix(n,0,1e5,2);else{const m=len();if(m==null)return;l[k[1]]=m}
+      if(k!=='lq')delete l.z;if(done&&k==='la')t.value=l.a?fmtQ(l.a):''}
+    if(done)coMemo(l)}
+  else return;
+  save();coRef(done?null:t)}
+Object.assign(ACT,{coGo(b){if(b.dataset.id)CO.s=b.dataset.id;go('cost',view.pid)},quGo:()=>go('quote',view.pid),
+  coStart(b){const p=cur();p.cost=COST.start(uid,p.items,b.dataset.v);save();coRd()},
+  coAt(b){CO.s=b.dataset.id;view.cl='';coRd();seeIt($('.co'))},
+  coNew(){const X=coCtx();if(!X)return;if(X.c.S.length>=60)return toast('最多 60 處');const s=COST.place(uid);COST.keep(X.c,X.p.items).S.push(s);CO.s=s.id;view.cl='';save();coRd();const e=$('.co');seeIt(e);hiIt(e)},
+  coOpen(b){view.cl=view.cl===b.dataset.id?'':b.dataset.id;view.cz='';coRd()},
+  coDel(b){const {v}=coCtx(),i=v.L.findIndex(q=>q.id===b.dataset.id);if(i<0)return;view.cu={v:v.id,i,l:v.L.splice(i,1)[0]};view.cl='';save();coRd()},
+  coUndo(){const {v}=coCtx(),u=view.cu;if(!u||u.v!==v.id)return;v.L.splice(u.i,0,u.l);view.cu=null;save();coRd()},
+  coWay(b){const {s}=coCtx();s.on=b.dataset.id;view.cl='';save();coRd()},
+  coLoose(){const {c,s,T}=coCtx();for(const it of T.loose)COST.put(c,it.id,s.id);save();coRd()},
+  coOadd(){const {s}=coCtx();if(s.O.length>=80)return toast('一處最多 80 個尺寸');const o={id:uid(),w:0,h:0,q:1};s.O.push(o);save();coRd();const e=app.querySelector(`[data-co="ow"][data-id="${o.id}"]`);seeIt(e);e.focus({preventScroll:true})},
+  coOdel(b){const {s}=coCtx();s.O=s.O.filter(o=>o.id!==b.dataset.id);save();coRd()}});
+ACT.cpClear=async()=>{if(!await ask(`清除記住的 ${Object.keys(settings.cp||{}).length} 種價錢？（已經算好的不受影響）`,'清除'))return;settings.cp={};saveSettings();coRd()};
+FLD.push((e,t)=>{const k=t.dataset.co;if(!k)return false;coSet(e,t,k);return true});
+
+/* ---------- 給客人看的報價單 ----------
+ * 手機可以直接拿給客人看：只有項目和價錢，標題、返回鍵、操作列都不會出現成本、自工。
+ * 手機在客人手上時，往右滑一下就會回到算價錢看到成本，所以這一頁只能按返回鍵（lock） */
+function quShow(){const p=cur();if(!p)return back();const L=quoteList(p),qt=quoteTotals(p),c=settings.co,ok=hasPrices(p)&&L.length,row=(n,v,cls='')=>`<div class="qu-r ${cls}"><span>${n}</span><b>${v}</b></div>`;
+  app.innerHTML=bar(`${backBtn()}<div class="title">報價單</div>`)+`<main>${ok?`<div class="panel pad qu"><div class="qu-h">${settings.logo?`<img src="${settings.logo}" alt="">`:''}${c.name||c.phone?`<div><b>${esc(c.name)}</b><small>${esc([c.phone,c.addr].filter(Boolean).join('　'))}</small></div>`:''}</div>
+    <div class="kv"><b>業主</b><span>${esc(pName(p)||'—')}</span>${p.addr?`<b>地址</b><span>${esc(p.addr)}</span>`:''}<b>日期</b><span>${today()}</span></div>
+    ${L.map(q=>q.sub?`<p class="qu-s">${esc(q.sub)}</p>`:row(`${q.i}. ${esc(q.n)}${q.c?`<small>${[q.q,q.c+(q.u?` × ${fmtQ(q.u)}`:'')].filter(Boolean).join('　')}</small>`:''}`,q.amt==null?'未定':fmtQ(q.amt),'qu-l')).join('')}
+    <div class="qu-t">${+p.extra?row(`其他費用${p.extraNote?`（${esc(p.extraNote)}）`:''}`,fmtQ(+p.extra)):''}${qt.cut?row('優惠','－'+fmtQ(qt.cut)):''}${settings.tax?row('小計',fmtQ(qt.sub))+row('營業稅 5%',fmtQ(qt.tax)):''}${row('總計',money(qt.total),'sum')}</div>
+    ${qt.no?`<p class="note">有 ${qt.no} 項還沒定價，總計沒有算進去。</p>`:''}${settings.terms?`<p class="note" style="white-space:pre-line">${esc(settings.terms)}</p>`:''}</div>`:`<p class="empty">還沒有價錢。請先按「算價錢」，把報價定下來。</p><button class="b primary" data-act="coGo">算價錢</button>`}</main>${quDock()}`}
+const quDock=()=>{const p=cur();return p&&hasPrices(p)?`<div class="dock"><div><button class="b primary" data-act="quPdf">匯出報價單（PDF）</button></div></div>`:''};
+ACT.quPdf=()=>exportPDF(true);
+if(!RAPP){PG.cost={n:'算價錢',show:coShow,dock:coOn,st(v){if(!v)return {s:CO.s};if(typeof v.s==='string')CO.s=v.s}};PG.quote={n:'報價單',show:quShow,dock:quDock,lock:1}}
 
 /* ---------- 項目 ---------- */
 function fieldHTML(k,v,lo){const f=FIELDS[k],ll=lo||f.l;
@@ -4358,11 +4666,11 @@ function formFields(it){const p=it.p,out=[];
 }
 function metricHTML(it){const m=metrics(it),p=it.p;
   if(m.work)return wkMetric(it);
-  if(m.floor){const S=m.S,q=hasPrices(cur())?itemQuote(it):null;return `<span><b>${(m.one/3.3058).toFixed(1)}</b>坪</span><span>${m.one.toFixed(1)} m²</span><span>${S.beds} 房 ${S.liv} 廳 ${S.baths} 衛</span><span>門 ${S.doors}・窗 ${S.wins}・家具 ${m.n}</span>${q&&q.price?`<span>報價 ${money(q.amt)}</span>`:''}`}
-  if(m.room){const e=ROOM.elec(p.objs),q=hasPrices(cur())?itemQuote(it):null;return `<span><b>${m.m2.toFixed(1)}</b>m²</span><span>${m.ping.toFixed(1)} 坪</span><span>物件 ${m.n} 件</span><span>估算負載 ${(e.totVA/1000).toFixed(1)} kVA・主開關 ${e.circuits.length?e.mainNfb+'A':'—'}</span>${q&&q.price?`<span>報價 ${money(q.amt)}</span>`:''}`+warnings(it).map(w=>`<span class="warn">${esc(w)}</span>`).join('')}
+  if(m.floor){const S=m.S,q=itemPrice(cur(),it);return `<span><b>${(m.one/3.3058).toFixed(1)}</b>坪</span><span>${m.one.toFixed(1)} m²</span><span>${S.beds} 房 ${S.liv} 廳 ${S.baths} 衛</span><span>門 ${S.doors}・窗 ${S.wins}・家具 ${m.n}</span>${q&&q.price?`<span>報價 ${money(q.amt)}</span>`:''}`}
+  if(m.room){const e=ROOM.elec(p.objs),q=itemPrice(cur(),it);return `<span><b>${m.m2.toFixed(1)}</b>m²</span><span>${m.ping.toFixed(1)} 坪</span><span>物件 ${m.n} 件</span><span>估算負載 ${(e.totVA/1000).toFixed(1)} kVA・主開關 ${e.circuits.length?e.mainNfb+'A':'—'}</span>${q&&q.price?`<span>報價 ${money(q.amt)}</span>`:''}`+warnings(it).map(w=>`<span class="warn">${esc(w)}</span>`).join('')}
   const main=m.canopy?`<span><b>${m.m2.toFixed(2)}</b>m²</span><span>${m.ping.toFixed(2)} 坪</span><span>板材 ${m.cells} 片（整片 ${m.full}、異形 ${m.cut}）</span><span>斜長 ${fmtLen(m.sl)}</span><span>斜度 ${m.ang.toFixed(1)}°</span>`
     :`<span><b>${m.cai.toFixed(1)}</b>才</span><span>單${qtyUnit(it)} ${m.one.toFixed(1)} 才 × ${it.qty}</span>${p.tri?`<span class="info">下料尺寸 ${fmtLen(p.W)} × ${fmtLen(p.H)} ${unit}（三點取最小）</span>`:''}`;
-  const q=hasPrices(cur())?itemQuote(it):null;
+  const q=itemPrice(cur(),it);
   return main+(q&&q.price?`<span>報價 ${money(q.amt)}</span>`:'')+warnings(it).map(w=>`<span class="warn">${esc(w)}</span>`).join('');
 }
 /* ---------- 工項（自訂項目、室內裝修） ---------- */
@@ -5333,6 +5641,7 @@ function renderSettings(){
     <div class="panel">
       ${RAPP?'':Object.entries(TYPES).filter(([k])=>k!=='work').map(([k,v])=>`<div class="pricerow"><span>${v.n}<small style="color:var(--muted)">　每${k==='canopy'||k==='room'?'坪':'才'}</small></span><div class="suf"><input inputmode="numeric" data-sf="prices.${k}" data-num value="${+s.prices[k]||0}"><i>元</i></div></div>`).join('')}
       <div class="pricerow"><span>工項單價<small style="color:var(--muted)">　在每個工項裡填，會自動記住（${Object.keys(s.wp||{}).length} 筆）</small></span>${Object.keys(s.wp||{}).length?'<button class="b ghost" data-act="wpClear" style="justify-self:end">清除</button>':'<span></span>'}</div>
+      ${RAPP?'':`<div class="pricerow"><span>「算價錢」的價錢<small style="color:var(--muted)">　填過就會記住，下次自動帶出來（${Object.keys(s.cp||{}).length} 種）</small></span>${Object.keys(s.cp||{}).length?'<button class="b ghost" data-act="cpClear" style="justify-self:end">清除</button>':'<span></span>'}</div>`}
       ${RAPP?'':`<div class="pricerow"><span>門窗最低計價才數<small style="color:var(--muted)">　未滿以此計</small></span><div class="suf"><input inputmode="decimal" data-sf="minCai" data-num value="${+s.minCai||0}"><i>才</i></div></div>`}
       <div class="pricerow"><span>報價加 5% 營業稅</span><label class="tog" style="border:0;background:transparent;padding:0;min-height:0;justify-self:end"><input type="checkbox" data-sf="tax" ${s.tax?'checked':''}></label></div>
     </div>
@@ -6226,7 +6535,7 @@ async function itemPage(p,it,n,N){
   if(it.note){x.fillStyle=INK;x.font=CF(500,21);for(const l of lines(x,'備註：'+it.note,bw)){if(y>TB-20)break;x.fillText(l,bx,y);y+=32}}
   return c;
 }
-const ROWS_SUM=24,ROWS_Q=18;
+const ROWS_SUM=24;
 function tableHead(x,y,cols){x.fillStyle='#EEF1F4';x.fillRect(80,y,1080,48);x.fillStyle=MUTED;x.font=CF(600,20);for(const [cx,h] of cols)x.fillText(h,80+cx+10,y+32);return y+48}
 function summaryPage(p,chunk,start,n,N,last){
   const [c,x]=newPage();sheet(x,p,'項目總表',n,N);
@@ -6246,19 +6555,25 @@ function summaryPage(p,chunk,start,n,N,last){
     if(p.note){x.font=CF(500,22);for(const l of lines(x,'案場備註：'+p.note,1080)){if(y>TB-20)break;x.fillText(l,80,y);y+=34}}}
   return c;
 }
-function quotePage(p,chunk,start,n,N,last){
+/* 報價單一頁一頁切開：一處和它底下的說明盡量放在同一頁。一頁的高度跟以前 18 行一樣 */
+function quoteChunks(L){const g=document.createElement('canvas').getContext('2d'),P=[],B=[];let h=0;g.font=CF(500,18);
+  for(const q of L)if(q.sub)B[B.length-1].push(...lines(g,q.sub,1000).map(s=>({s,h:32})));else B.push([{...q,h:50}]);
+  for(const b of B){const H=b.reduce((a,r)=>a+r.h,0);if(h+H>900&&H<=900)h=901;for(const r of b){if(!P.length||h+r.h>900){P.push([]);h=0}P[P.length-1].push(r);h+=r.h}}return P}
+function quotePage(p,chunk,n,N,last){
   const [c,x]=newPage();sheet(x,p,'報價單',n,N);
   x.fillStyle=INK;x.font=CF(700,32);x.fillText('報價單',80,110);x.font=CF(500,20);x.fillStyle=MUTED;x.textAlign='right';x.fillText(`報價日期 ${today()}`,1160,110);x.textAlign='left';
   const cols=[[0,'#',50],[50,'項目',400],[450,'數量',110],[560,'計價',170],[730,'單價',150],[880,'小計',200]];
   let y=tableHead(x,134,cols);
-  chunk.forEach((it,i)=>{const q=itemQuote(it);
-    const cells=[String(start+i+1),`${it.loc?it.loc+' ':''}${specText(it)}`,q.work?'':`${it.qty} ${qtyUnit(it)}`,q.work?`${fmtQ(q.q)} ${q.u}`:`${q.q.toFixed(q.u==='坪'?2:1)} ${q.u}`,q.price?q.price.toLocaleString('zh-TW'):'—',q.amt.toLocaleString('zh-TW')];
+  const ln=()=>{x.fillStyle='#E3E7EB';x.fillRect(80,y-1,1080,1)};
+  chunk.forEach((q,i)=>{if(q.s!==undefined){x.fillStyle=MUTED;x.font=CF(500,18);x.fillText(q.s,140,y+18);y+=q.h;return}
+    if(i)ln();const cells=[String(q.i),q.n,q.q,q.c||'',q.u===undefined?'':q.u?q.u.toLocaleString('zh-TW'):'—',q.amt==null?'未定':q.amt.toLocaleString('zh-TW')];
     x.fillStyle=INK;x.font=CF(500,20);cols.forEach(([cx,,w],j)=>{if(j>=4){x.textAlign='right';x.fillText(cells[j],80+cx+w-10,y+33);x.textAlign='left'}else x.fillText(fit(x,cells[j],w-18),80+cx+10,y+33)});
-    y+=50;x.fillStyle='#E3E7EB';x.fillRect(80,y-1,1080,1)});
+    y+=q.h});
+  ln();
   if(last){const qt=quoteTotals(p);y+=16;
     const row=(l,v,bold)=>{x.fillStyle=bold?INK:MUTED;x.font=CF(bold?700:500,bold?28:22);x.textAlign='right';x.fillText(l,900,y+30);x.fillStyle=INK;x.fillText(v,1150,y+30);x.textAlign='left';y+=bold?50:40};
     if(+p.extra)row(`其他費用${p.extraNote?'（'+p.extraNote+'）':''}`,money(+p.extra));
-    row('小計',money(qt.sub));if(settings.tax)row('營業稅 5%',money(qt.tax));row('總計',money(qt.total),true);
+    if(qt.cut)row('優惠','－'+money(qt.cut));row('小計',money(qt.sub));if(settings.tax)row('營業稅 5%',money(qt.tax));row('總計',money(qt.total),true);if(qt.no)row(`有 ${qt.no} 項還沒定價，總計沒有算進去`,'');
     y+=20;x.fillStyle=INK;x.font=CF(600,21);x.fillText('報價說明',80,y);y+=34;x.font=CF(500,20);x.fillStyle=MUTED;
     for(const l of lines(x,settings.terms||'',1080)){if(y>TB-90)break;x.fillText(l,80,y);y+=30}
     x.fillStyle=INK;x.font=CF(500,22);x.fillText('客戶簽認：＿＿＿＿＿＿＿＿＿＿　　日期：＿＿＿＿＿＿',80,TB-36)}
@@ -6317,23 +6632,25 @@ async function photoPage(p,ids,n,N,title){
   return c;
 }
 const chunks=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
-async function exportPDF(){
-  const p=cur();if(!p)return;if(!p.items.length)return toast('請先新增至少一個項目');
+/* only＝只要報價單（給客人），不含施工圖、照片 */
+async function exportPDF(only){
+  const p=cur();if(!p)return;const L=(only||settings.pdfQuote)&&hasPrices(p)?quoteList(p):[];if(!L.length&&(only||!p.items.length))return toast(only?'還沒有價錢，請先算價錢':'請先新增至少一個項目');
   if(!window.jspdf||!window.jspdf.jsPDF)return toast('PDF 元件沒有載入，請連上網路後重新開啟');
+  const no=L.length?quoteTotals(p).no:0;if(no&&!await ask(`還有 ${no} 項沒有定價，報價單上會印「未定」，總計也沒有算進去。要先匯出嗎？`,'先匯出'))return;
   busy(true,'正在產生 PDF…');
   try{
-    const sum=chunks(p.items,ROWS_SUM),qo=settings.pdfQuote&&hasPrices(p)?chunks(p.items,ROWS_Q):[],ph=settings.pdfPhotos?chunks(phOrder(p).map(o=>o.id),2):[],drawn=p.items.filter(it=>it.type!=='work');
-    const rp=settings.pdfRenders!==false?p.items.reduce((a,it)=>a+Math.ceil((it.renders||[]).length/2),0):0;
-    const nb=p.items.filter(it=>it.type==='canopy'||it.type==='room'||it.type==='floor').length,N=sum.length+qo.length+drawn.length+nb+rp+ph.length;let n=0;
+    const all=only?[]:p.items,sum=chunks(all,ROWS_SUM),qo=quoteChunks(L),ph=settings.pdfPhotos&&!only?chunks(phOrder(p).map(o=>o.id),2):[],drawn=all.filter(it=>it.type!=='work');
+    const rp=settings.pdfRenders!==false?all.reduce((a,it)=>a+Math.ceil((it.renders||[]).length/2),0):0;
+    const nb=all.filter(it=>it.type==='canopy'||it.type==='room'||it.type==='floor').length,N=sum.length+qo.length+drawn.length+nb+rp+ph.length;let n=0;
     const doc=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});
     const add=cv=>{if(n>1)doc.addPage();doc.addImage(cv.toDataURL('image/jpeg',0.88),'JPEG',0,0,595.28,841.89);cv.width=cv.height=0};
     for(let i=0;i<sum.length;i++){n++;add(summaryPage(p,sum[i],i*ROWS_SUM,n,N,i===sum.length-1))}
-    for(let i=0;i<qo.length;i++){n++;add(quotePage(p,qo[i],i*ROWS_Q,n,N,i===qo.length-1))}
+    for(let i=0;i<qo.length;i++){n++;add(quotePage(p,qo[i],n,N,i===qo.length-1))}
     /* 工項沒有圖面：只出現在項目總表與報價單，不另外出施工圖頁 */
     for(const it of drawn){n++;busy(true,`正在產生 PDF…（${n}/${N}）`);add(await itemPage(p,it,n,N));if(it.type==='canopy'){n++;add(bomPage(p,it,n,N))}else if(it.type==='room'){n++;add(roomPage(p,it,n,N))}else if(it.type==='floor'){n++;add(floorPage(p,it,n,N))}
       if(settings.pdfRenders!==false)for(const ch of chunks((it.renders||[]).map(r=>r.id),2)){n++;add(await photoPage(p,ch,n,N,`#${p.items.indexOf(it)+1} ${it.loc||TYPES[it.type].n} AI 效果圖（示意）`))}}
     for(const ch of ph){n++;add(await photoPage(p,ch,n,N))}
-    const blob=doc.output('blob');busy(false);await saveFile(fname(p,'施工圖','pdf'),blob);
+    const blob=doc.output('blob');busy(false);await saveFile(fname(p,only?'報價單':'施工圖','pdf'),blob);
   }catch(err){toast('匯出失敗：'+(err&&err.message||err))}
   finally{busy(false)}
 }
@@ -6474,10 +6791,10 @@ async function exportPNG(){
   finally{busy(false)}
 }
 function exportCSV(){
-  const p=cur();if(!p)return;if(!p.items.length)return toast('請先新增至少一個項目');
+  const p=cur();if(!p)return;const R=coRows(p);if(!p.items.length&&!R)return toast('請先新增至少一個項目');
   const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   const head=['編號','位置','類型',`寬或長(${unit})`,`高或深(${unit})`,'數量','系列或板材','玻璃','顏色','其他規格','才數','面積m2','報價','備註'];
-  const rows=p.items.map((it,i)=>{const x=it.p,m=metrics(it),amt=hasPrices(p)?itemQuote(it).amt:'';
+  const rows=p.items.map((it,i)=>{const x=it.p,m=metrics(it),Q=itemPrice(p,it),amt=Q&&(Q.price||!R)?Q.amt:'';
     if(it.type==='work'){const D=WORK.DIMS[x.unit]||[],dm=k=>D.some(d=>d[0]===k)&&+x[k]>0?fmtLen(x[k]):'';
       return [i+1,it.loc,`工項・${x.cat}`,dm('a'),dm('b'),`${fmtQ(WORK.qty(x))} ${x.unit}`,'','','',`${x.name}${x.spec?' '+x.spec:''}${+x.price>0?` 單價${x.price}/${x.unit}`:''}`,'','',amt,it.note]}
     if(it.type==='canopy'){const M=canopyModel(x);return [i+1,it.loc,'採光罩',fmtLen(M.Lx),fmtLen(M.y1),it.qty,x.panel,'',x.color,
@@ -6486,6 +6803,9 @@ function exportCSV(){
     if(it.type==='room'){const e=ROOM.elec(x.objs);return [i+1,it.loc,'室內平面圖',fmtLen(x.RW),fmtLen(x.RD),it.qty,'','','',
       `${specText(it)} 負載${(e.totVA/1000).toFixed(2)}kVA 主開關${e.circuits.length?e.mainNfb+'A':'—'}`,'',m.m2.toFixed(2),amt,it.note]}
     return [i+1,it.loc,TYPES[it.type].n,fmtLen(x.W),fmtLen(x.H),it.qty,x.series||'',x.glass||'',x.color,specText(it),m.cai.toFixed(1),'',amt,it.note]});
+  /* 算過價錢的一處一行接在後面，加起來才會跟報價單一樣；成本、自工不放 */
+  const one=(n,t,q,say,amt)=>['',n,t,'','',q,'','','',say,'','',amt,''],cut=quoteTotals(p).cut;
+  if(R)rows.push(...R.S.map(s=>one(s.n,'報價','1 式',[s.t,s.O.length&&`尺寸 ${coHl(s.O)}`].filter(Boolean).join('　'),s.pr??'未定')),...(+p.extra?[one(p.extraNote||'其他費用','其他費用','','',+p.extra)]:[]),...(cut?[one('優惠','優惠','','',-cut)]:[]));
   const meta=[['業主',pName(p)],['電話',p.phone],['地址',p.addr],['日期',p.date],[]];
   const csv='\uFEFF'+[...meta,head,...rows].map(r=>r.map(q).join(',')).join('\r\n');
   saveFile(fname(p,'清單','csv'),new Blob([csv],{type:'text/csv'}));
@@ -6580,6 +6900,8 @@ async function importBackup(file){if(!file)return;const got=new Set();
       old=new Set(RAPP?[]:rin.map(x=>x&&x.id)),prj=data.projects.filter(p=>p&&p.id&&Array.isArray(p.items)&&!(p.radio&&old.has(p.radio))).map(normProject);for(const p of prj)p.items=p.items.filter(it=>it&&TYPES[it.type]&&it.p);
     if(old.size&&!prj.length)throw new Error('這個檔案裡只有無線電的資料，請打開「無線電大師」匯入');
     /* 無線電大師只收設備和它的會勘案場；要先決定收哪些，才知道哪些照片要存 */
+    /* 記住的價錢兩邊合在一起，同名的用手機上的：整個換掉的話，這支手機打過的會不見 */
+    const cp=COST.memos({...(data.settings&&data.settings.cp),...settings.cp});
     let RI=null;if(RAPP){if(!inc.length)throw new Error(unk?'檔案是較新的版本做的，請先更新 App（關閉再打開）':'這個檔案裡沒有無線電資料。以前記在丈量大師裡的，請到丈量大師的「設定」最下面按「匯出成檔案」');flush();RI=RIN.plan(inc,prj,radio.st,projects)}
     /* 問題紀錄也先算好：讀不到手機上原本記的，就停在這裡，還沒開始寫 */
     const pb=RX.unpack(data.radio,RI?RI.mg.list:[]),want=RI?RI.photos:new Set(prj.flatMap(PROJ.photoIds));
@@ -6592,6 +6914,7 @@ async function importBackup(file){if(!file)return;const got=new Set();
     for(const np of RI?RI.take:prj){const i=projects.findIndex(x=>x.id===np.id);if(i>=0){projects[i]=np;rep++}else{projects.unshift(np);add++}}
     if(RI)projects=projects.filter(p=>!RI.drop.includes(p.id));
     if(data.settings&&!settings.co.name){const {co,logo,wp}=data.settings;settings=mergeSettings(RAPP&&data.app!==DBN?{...settings,co,logo,wp}:{...data.settings,cam:settings.cam,tilt:settings.tilt,...RX.keep(settings,data.settings)});await refreshLogo();saveSettings()}
+    if(!RAPP&&JSON.stringify(cp)!==JSON.stringify(settings.cp)){settings.cp=cp;saveSettings()}
     /* 設備：逐臺清洗後合併（同一臺以修改時間較新的為準），設備與單位在同一個交易寫入 */
     let rmsg='';if(RI){
       const mg=RI.mg,cfg=RADIO.mergeCfg(radio.cfg,RADIO.cleanCfg(data.radio.cfg));
