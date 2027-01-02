@@ -74,7 +74,7 @@ function cvList(){const o=cvOpt(),L=[],lost=[];for(const s of trAll())for(const 
   const N=RADIO.names([...L,...lost].map(q=>q.x)),P=rlM().M.rows.filter(r=>r.st==='miss'&&r.e.lat!=null&&!ROSTER.doubt(r.e)).map(r=>({id:'r'+r.i,g:r.e,n:rlName(r.e),plan:true}));for(const q of [...L,...lost])q.n=N.get(q.id);
   const one=L.find(q=>q.id===o.w),w=one?o.w:o.w==='plan'&&P.length?'plan':'all',S=one?[one]:w==='plan'?[...L,...P]:L;
   /* 地形資料只有苗栗到嘉義的沿海：不在裡面的講出來，不要算成「到處都收不到」 */const on=t=>!CV.E||CV.E.at(t),T=S.map(q=>cvStn(q,o.r)).sort((a,b)=>b.lat-a.lat);
-  Object.assign(CV,{w,all:L.length,plan:P.length,pick:L.map(q=>[q.id,q.n]),T:T.filter(on),lost:[...(one?[]:lost.map(q=>({n:q.n,id:q.id,why:'不知道在哪裡'}))),...T.filter(t=>!on(t)).map(t=>({n:t.n,id:t.plan?'':t.id,why:'不在苗栗到嘉義的沿海，還沒有那裡的地形資料'}))]})}
+  Object.assign(CV,{w,all:L.length,plan:P.length,pick:L.map(q=>[q.id,q.n]),T:T.filter(on),lost:[...(one?[]:lost.map(q=>{const may=rlMay([q.x]);return {n:q.n,id:q.id,go:may?'rlAsk':'cvGeo',why:may?`名單上的「${may}」可能就是它，點這裡去確認，就有位置`:'不知道在哪裡，點這裡填座標'}})),...T.filter(t=>!on(t)).map(t=>({n:t.n,id:t.plan?'':t.id,go:'cvSee',why:'不在苗栗到嘉義的沿海，還沒有那裡的地形資料'}))]})}
 /* 一臺：位置、用的數字、跟對方之間最多可以損失幾 dB（c）。key 一樣＝那一圈算過了，只改功率、增益不用重算 */
 function cvStn(q,k){const p=COV.spec(q.x||{id:'',kind:'fixed'},CV.C),v=p.v,r=COV.peer(k,v.b,CV.C),b=COV.budget(v,r),f=COV.freq(v.b),R=COV.range(v,r);
   return {...q,...p,lat:q.g.lat,lng:q.g.lng,r,rc:k==='h'||k==='i'?COV.peer('c',v.b,CV.C):null,b,c:b.c,f,R,nr:COV.rings(R),key:[q.g.lat.toFixed(5),q.g.lng.toFixed(5),f,v.h,r.h,R].join()}}
@@ -189,8 +189,10 @@ function cvRedo(hold){const p=$('#cvp');CV.hold=!!hold;cvList();if(p)p.innerHTML
 function cvStat(){const el=$('#cvs');if(!el)return;el.hidden=!CV.say&&!CV.bad;el.innerHTML=CV.bad?`<p>${esc(CV.bad)}</p>${CV.re?'<button class="b" data-act="cvTry">再試一次</button>':''}`:`${CV.of?`<progress max="${CV.of}" value="${CV.at}"></progress>`:''}<p>${esc(CV.say)}</p>`}
 const CVOUT='<button class="b" data-act="cvOut">匯出涵蓋報告、地圖</button>',cvPc=(c,i)=>COV.pct(c)[i],cvBar=c=>{const p=COV.pct(c);return `<span class="cvr" role="img" aria-label="清楚 ${p[2]}%、弱訊 ${p[1]}%、收不到 ${p[0]}%">${[2,1,0].map(k=>p[k]?`<i class="k${k}" style="width:${p[k]}%"></i>`:'').join('')}</span>`};
 /* 算好的數字：涵蓋率、不通的路段、各鄉鎮、每一臺多遠 */
-function cvRes(){const T=CV.T,o=cvOpt(),A=CV.A;if(!T.length&&!CV.lost.length)return `<p class="note">還沒有算得出來的固定臺。到「名單」匯入單位名單、建立固定臺，或在設備資料填座標，這裡就會算。</p>`;
-  const miss=CV.lost.length?`<details class="panel" data-sec="cvlost"${isOpen('cvlost',CV.lost.length<4)?' open':''}><summary>沒有算進去的（${CV.lost.length}）</summary>${CV.lost.map(q=>q.id?`<button class="pbr" data-act="cvSee" data-id="${esc(q.id)}"><span>${esc(q.n)}<small>${q.why}</small></span><i>›</i></button>`:`<div class="pbr"><span>${esc(q.n)}<small>${q.why}</small></span></div>`).join('')}</details>`:'';
+function cvRes(){const T=CV.T,o=cvOpt(),A=CV.A,has=ROS.R.L.some(e=>!e.x);if(!T.length&&!CV.lost.length)return `<p class="note">還沒有算得出來的固定臺。到「名單」匯入單位名單、建立固定臺，或在設備資料填座標，這裡就會算。</p>`;
+  const miss=CV.lost.length?`<details class="panel" data-sec="cvlost"${isOpen('cvlost',CV.lost.length<4||!T.length&&has)?' open':''}><summary>沒有算進去的（${CV.lost.length}）</summary>${CV.lost.map(q=>q.id?`<button class="pbr" data-act="${q.go}" data-id="${esc(q.id)}"><span>${esc(q.n)}<small>${esc(q.why)}</small></span><i>›</i></button>`:`<div class="pbr"><span>${esc(q.n)}<small>${esc(q.why)}</small></span></div>`).join('')}</details>`:'';
+  /* 一臺都算不了：只給收起來的清單，看的人不知道要先做什麼。作法要看有沒有名單：已經匯入了還叫他去匯入，他會以為沒有匯進去 */
+  if(!T.length){const n=CV.lost.filter(q=>q.go!=='cvSee').length,m=CV.lost.filter(q=>q.go==='rlAsk').length,how=!has?'最快的作法：到「名單」匯入單位名單，名稱對得起來的就會有位置。':m?`其中 ${m} 臺名單上可能就有，點下面去確認，就有位置${m<n?'；其他的要填座標':''}。`:'名單上沒有名稱對得起來的，點下面填座標。';return `<p class="note">${n?`有 ${n} 臺還不知道在哪裡，所以沒辦法算。${how}`:'不在苗栗到嘉義的沿海，還沒有那裡的地形資料，所以沒辦法算。'}</p>${n&&!has?'<button class="b primary" data-act="mpTab" data-v="r" style="margin-bottom:12px">到「名單」</button>':''}${miss}`}
   if(!CV.ok)return miss;const rx=COV.rx(o.r),bad=T.filter(t=>t.wet);
   const wet=bad.length?`<p class="note" style="color:var(--danger)">有 ${bad.length} 臺的座標落在海裡，可能填錯了：${esc(bad.slice(0,5).map(t=>t.n).join('、'))}</p>`:'';
   const far=L=>L.map(t=>`<button class="pbr" data-act="cvPin" data-id="${esc(t.id)}"><span>${esc(t.n)}<small>${cvFar(t)}</small></span><i>›</i></button>`).join('');
@@ -202,7 +204,7 @@ function cvRes(){const T=CV.T,o=cvOpt(),A=CV.A;if(!T.length&&!CV.lost.length)ret
   <div class="rls">${Z.map(([k,q])=>{const p=COV.pct(q.all);return `<span><b>${p[2]}%</b>${name[k]}<small>弱訊 ${p[1]}%<br>收不到 ${p[0]}%</small></span>`}).join('')}</div>
   <p class="note">照地形、房子、樹林估算，不是實測。</p>${wet}
   <h2>${where}不清楚的路段${CV.R.length?`（${CV.R.length} 段，共 ${COV.km(sum)}）`:''}</h2>
-  ${CV.R.length?`<div class="panel">${CV.R.map((r,i)=>{const q=CV.X[i];return `<button class="pbr cvg" data-act="cvSegGo" data-i="${i}"><b class="cvb k${r.k}">${i+1}</b><span>${esc(COV.place(r))}<small>${COV.km(r.km)}，${COV.grade(r)}${q?`<br>${COV.causes(q.why)}。${cvSegAt(r,q)}`:''}</small></span><i>›</i></button>`}).join('')}</div>`:`<p class="empty">${CV.a||full}的${where}都清楚，沒有弱訊的路段。</p>`}
+  ${CV.R.length?`<div class="panel">${CV.R.map((r,i)=>{const q=CV.X[i];return `<button class="pbr cvg" data-act="cvSegGo" data-i="${i}"><b class="cvb k${r.k}">${i+1}</b><span>${esc(COV.place(r))}<small>${COV.km(r.km)}，${COV.grade(r)}${q?`<br>${COV.causes(q.why)}。${cvSegAt(r,q)}`:''}</small></span><i>›</i></button>`}).join('')}</div>`:`<p class="empty">${COV.calm(Z.find(q=>q[0]===CV.k)[1].all,`${CV.a||full}的${where}`)}</p>`}
   <details class="panel" data-sec="cvtown"${isOpen('cvtown',false)?' open':''}><summary>每個鄉鎮市區</summary><div class="cvt">${A.towns.map((n,i)=>CV.a&&COV.county(n)!==CV.a?'':`<div><span>${esc(CV.a?n.slice(3):n)}</span>${G.map((g,j)=>`<p><small>${name[rx.z[j]]}</small>${cvBar(g[i])}<b>${cvPc(g[i],2)}%</b></p>`).join('')}</div>`).join('')}</div></details>
   <details class="panel" data-sec="cvfar"${isOpen('cvfar',false)?' open':''}><summary>每一臺能打多遠（${T.length}）</summary>${far(T)}</details>${CVOUT}${miss}`}
 /* 換上新的結果。CV.hold＝正在改下面「用什麼數字算的」：它的位置不可以動（上面的清單變長變短，會把人推走） */
@@ -260,7 +262,7 @@ Object.assign(ACT,{
   cvTry(){cvGo()},cvOut,
   cvFrom(b){cvList();if(!CV.pick.some(q=>q[0]===b.dataset.id))return toast('還不知道這一臺在哪裡。先填上面的座標，再來看能打多遠');cvSave({w:b.dataset.id});MP.tab='c';MP.v=null;MP.sel='';go('map')},cvSegGo(b){const w=$('.mpw');if(w)w.scrollIntoView({block:'start'});scrollBy(0,-70);cvSeg(+b.dataset.i,true)},
   cvPin(b){const t=CV.T.find(t=>t.id===b.dataset.id),w=$('.mpw');if(!t||!w)return;w.scrollIntoView({block:'start'});scrollBy(0,-70);MP.v=MAP.keep({z:Math.max(MP.v.z,11),c:{lat:t.lat,lng:t.lng}});MP.sel='v:'+t.id;mpCardSet();cvSee(t);mpDraw()},
-  cvOne(b){cvSave({w:CV.w===b.dataset.id?'all':b.dataset.id});MP.v=null;soRender()},cvSee(b){const x=radio.st.find(x=>x.id===b.dataset.id);if(x)stTo(x,'info')},cvEdit(b){return cvEdit(b.dataset.id)},
+  cvOne(b){cvSave({w:CV.w===b.dataset.id?'all':b.dataset.id});MP.v=null;soRender()},cvSee(b){const x=radio.st.find(x=>x.id===b.dataset.id);if(x)stTo(x,'info')},cvGeo(b){const x=radio.st.find(x=>x.id===b.dataset.id);if(x)stTo(x,'info','#stgeo')},cvEdit(b){return cvEdit(b.dataset.id)},
   cvUndo(){const u=CV.un.pop();if(!u)return;/* 復原也算一次修改：時間用現在的，不然匯入時會被別支手機的蓋回來 */const now=Date.now(),x={...u.C.x};for(const k of new Set([...Object.keys(x),...Object.keys(CV.C.x)]))if(JSON.stringify(x[k])!==JSON.stringify(CV.C.x[k]))x[k]={...x[k],u:now};CV.C={...u.C,x,u:now};later(RFK);cvRedo(1);toast('已復原')}});
 FLD.push((e,t)=>{const d=t.dataset;if(d.cv){if(e.type==='change'){cvSave({[d.cv]:t.value});if(d.cv==='w'){MP.v=null;soRender()}else{t.blur();d.cv==='a'&&CV.ok?cvDone(CV.run).catch(err=>cvFail(CV.run,err)):cvRedo()}}return true}
   if(!d.cn)return false;if(e.type!=='change')return true;const K=d.cn,k=K.split('.').pop();let v=t.value;t.blur();

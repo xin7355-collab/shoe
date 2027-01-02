@@ -30,10 +30,11 @@ const MAP=(()=>{
   function bunch(P,r){const G=[];for(const p of P){const g=G.find(g=>Math.hypot(g.x/g.L.length-p.x,g.y/g.L.length-p.y)<=r);if(g){g.x+=p.x;g.y+=p.y;g.L.push(p)}else G.push({x:p.x,y:p.y,L:[p]})}
     return G.map(g=>({x:g.x/g.L.length,y:g.y/g.L.length,L:g.L}))}
   /* 名稱寫在點的哪一邊：右邊放得下（不出界、不蓋到別的點、不蓋到已經寫好的字）就寫右邊，不然左邊、下面、上面；都不行就不寫，點了一樣看得到。
-   * G＝[{x,y,r 點的半徑,w 字有多寬}]，前面的先放；w 是 0 的不寫。no＝不可以寫字的地方（按鈕、比例尺）[左,上,右,下]。回傳一樣長的陣列：{x,y,a 對齊} 或 null */
-  function labels(G,W,H,h=15,no=[]){const B=G.map(g=>[g.x-g.r,g.y-g.r,g.x+g.r,g.y+g.r]),N=no.slice(),hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+   * G＝[{x,y,r 點的半徑,w 字有多寬}]，前面的先放；w 是 0 的不寫。no＝不可以寫字的地方（按鈕、比例尺）[左,上,右,下]。回傳一樣長的陣列：{x,y,a 對齊,b 佔了哪一塊} 或 null */
+  const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],spot=g=>[g.x-g.r,g.y-g.r,g.x+g.r,g.y+g.r];
+  function labels(G,W,H,h=15,no=[]){const B=G.map(spot),N=no.slice();
     return G.map((g,i)=>{if(!g.w)return null;const d=g.r+3,T=[[g.x+d,g.y-h/2,'start'],[g.x-d-g.w,g.y-h/2,'end'],[g.x-g.w/2,g.y+d,'middle'],[g.x-g.w/2,g.y-d-h,'middle']];
-      for(const [x,y,a] of T){const b=[x,y,x+g.w,y+h];if(x<2||y<2||b[2]>W-2||b[3]>H-2||N.some(q=>hit(b,q))||B.some((q,j)=>j!==i&&hit(b,q)))continue;N.push(b);return {x:a==='start'?x:a==='end'?x+g.w:x+g.w/2,y:y+h/2,a}}return null})}
+      for(const [x,y,a] of T){const b=[x,y,x+g.w,y+h];if(x<2||y<2||b[2]>W-2||b[3]>H-2||N.some(q=>hit(b,q))||B.some((q,j)=>j!==i&&hit(b,q)))continue;N.push(b);return {x:a==='start'?x:a==='end'?x+g.w:x+g.w/2,y:y+h/2,a,b}}return null})}
   /* 比例尺：不超過 max 點寬、好念的數字 */
   function bar(v,max=90){const m=40075016.686*Math.cos(v.c.lat*PI/180)/size(v.z),top=m*max,p=10**Math.floor(Math.log10(top)),n=[5,2,1].find(k=>k*p<=top)*p;return {w:n/m,t:n>=1000?`${n/1000} 公里`:`${n} 公尺`}}
   /* ---------- 內建的臺灣簡圖 ----------
@@ -47,7 +48,15 @@ const MAP=(()=>{
   /* [{n 縣市, P:[[[經度, 緯度]…]…] 一塊地一圈, c:{lat,lng} 最大那一塊的中間}] */
   function land(){if(LAND)return LAND;const A=SHAPE.A.split(' ').map(s=>{const N=nums(s),P=[];let x=0,y=0;for(let i=0;i<N.length;i+=2)P.push([(x+=N[i])/1000,(y+=N[i+1])/1000]);return P});
     return LAND=SHAPE.C.split('|').map(s=>{const n=s.match(/^\D+?(?=-?\d)/)[0],P=s.slice(n.length).split(';').map(r=>r.split(',').flatMap(t=>{const i=+t,a=i<0?[...A[~i]].reverse():A[i];return a.slice(0,-1)})),
-      big=P.reduce((a,b)=>b.length>a.length?b:a),X=big.map(p=>p[0]),Y=big.map(p=>p[1]);return {n,P,c:{lat:(Math.min(...Y)+Math.max(...Y))/2,lng:(Math.min(...X)+Math.max(...X))/2}}})}
+      big=P.reduce((a,b)=>b.length>a.length?b:a),X=big.map(p=>p[0]),Y=big.map(p=>p[1]),k=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)];return {n,P,c:{lat:(k[1]+k[3])/2,lng:(k[0]+k[2])/2},s:(k[2]-k[0])*(k[3]-k[1])}})}
+  /* 這一點在哪個縣市（簡圖上的）。嘉義市這種被別的縣市圍在裡面的，兩個都會算到：小的那個才對 */
+  const inR=(R,x,y)=>{let k=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const [a,b]=R[i],[c,d]=R[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)k=!k}return k},
+    whose=g=>land().filter(c=>c.P.some(R=>inR(R,g.lng,g.lat))).sort((a,b)=>a.s-b.s)[0];
+  /* 縣市名稱寫在哪裡：本來在中間；那裡已經有點、有地點的名稱，就往旁邊挪一點，還要在同一個縣市裡，不然就不寫（兩個字疊在一起，兩個都看不清楚）。
+   * no＝不可以寫字的地方 [左,上,右,下]、wide＝一串字有多寬。回傳 [{n,x,y}]（字的中間） */
+  const MOVE=[[0,0],[0,17],[0,-17],[36,0],[-36,0],[36,17],[36,-17],[-36,17],[-36,-17]];
+  function names(v,W,H,no,wide){const o=[],N=no.slice();for(const c of land()){const q=px(v,W,H,c.c),w=wide(c.n)/2;
+    for(const [dx,dy] of MOVE){const x=q.x+dx,y=q.y+dy,b=[x-w,y-8,x+w,y+8];if(b[0]<2||b[1]<2||b[2]>W-2||b[3]>H-2||N.some(a=>hit(a,b))||(dx||dy)&&whose(geo(v,W,H,x,y))!==c)continue;N.push(b);o.push({n:c.n,x,y});break}}return o}
   /* 畫簡圖用的座標：放大 10 級時的點，從臺灣的左上角算起（數字小，寫成字比較短）。畫一次就好，之後只換 box 的範圍 */
   const Z0=10,OX=mx(117.5)*size(Z0),OY=my(27)*size(Z0),r1=v=>Math.round(v*10)/10,wx=lng=>mx(lng)*size(Z0)-OX,wy=lat=>my(lat)*size(Z0)-OY;
   const path=P=>P.map(R=>'M'+R.map(p=>`${r1(wx(p[0]))} ${r1(wy(p[1]))}`).join('L')+'Z').join(''),
@@ -64,14 +73,16 @@ const MAP=(()=>{
   const SHOW=[['','全部'],['no','還沒會勘'],['prob','有問題'],['todo','還沒建立']];
   /* 設定可能是別支手機來的、壞的：讀的時候才檢查 */
   const opt=s=>{const m=s.map&&typeof s.map==='object'?s.map:{},k=(L,v)=>L.some(q=>q[0]===v)?v:L[0][0];return {b:k(BASE,m.b),w:k(SHOW,m.w)}};
-  return {ZMIN,ZMAX,BASE,SHOW,ST,NLSC,TW,mx,my,px,geo,pan,zoom,keep,fit,tiles,bunch,labels,bar,land,path,line,box,st,url,opt}})();
+  return {ZMIN,ZMAX,BASE,SHOW,ST,NLSC,TW,mx,my,px,geo,pan,zoom,keep,fit,tiles,bunch,spot,labels,names,whose,bar,land,path,line,box,st,url,opt}})();
 /*@@PURE-END*/
 /* ================= 畫面 =================
  * 一頁三個分頁：「地圖」看每個地點在哪裡、會勘到哪裡；「涵蓋」看無線電打到哪裡（radio/cover.js，跟地圖共用同一個框）；「名單」看應該要有哪些單位、哪些還沒建立。
  * MP＝這一頁現在的樣子：tab 分頁（m 地圖、c 涵蓋、r 名單）、v 地圖看哪裡（{c,z}）、sel 點了哪一個、W×H 地圖那一塊多大、hit 畫面上的點（點選用）、on 名單上勾了哪幾筆、un 可以復原的、
  *   net 線上地圖載到幾張、幾張載不到、me 手機現在的位置（只留在記憶體，不可以存） */
-const MP={tab:'m',v:null,sel:'',cl:[],W:0,H:0,hit:[],on:new Set(),un:[],net:{ok:0,bad:0},me:null,d:'',tt:0,tx:0,ty:0,wt:0};
+const MP={tab:'m',v:null,fv:null,sel:'',cl:[],W:0,H:0,hit:[],on:new Set(),un:[],net:{ok:0,bad:0},me:null,d:'',tt:0,tx:0,ty:0,wt:0};
 const mpOpt=()=>MAP.opt(settings),mpSave=o=>{settings.map={...mpOpt(),...o};saveSettings()};
+/* 不知道在哪裡的設備，名單上可能是哪一個。使用者按「是同一個」以後才可以用名單上的位置，所以要請他去確認 */
+const rlMay=X=>{const r=rlM().M.rows.find(r=>r.st==='maybe'&&r.e.lat!=null&&!ROSTER.doubt(r.e)&&r.m.some(p=>p.X.some(q=>X.some(x=>x.id===q.id))));return r?rlName(r.e):''};
 const rlName=e=>RADIO.unitName(e)||RADIO.unitLabel(e),rlTeam=e=>e.post?RADIO.unitLabel({br:e.br,grp:e.grp,post:''}):e.grp?e.br:'';
 const rlDev=X=>Object.entries(X.reduce((o,x)=>({...o,[x.kind]:(o[x.kind]||0)+1}),{})).map(([k,c])=>`${RADIO.KIND[k].n} ${c} ${RADIO.KIND[k].q}`).join('、');
 /* 地圖上的點：手機裡的地點（一個單位一個，跟會勘路線的一站一樣），加上名單上還沒建立的（空心的）。
@@ -117,9 +128,8 @@ const MPG={ok:'✓',part:'',no:'',todo:'＋',cv:''};
 /* 點和名稱。擠在一起的合成一個寫數字；名稱寫得下才寫（點了一樣看得到）。縣市名稱只有簡圖才寫：線上地圖自己有 */
 function mpPins(){const el=$('#mpp');if(!el)return;const v=MP.v,{W,H}=MP,Q=[];for(const p of mpNow()){const q=MAP.px(v,W,H,p.g);if(q.x>-20&&q.y>-20&&q.x<W+20&&q.y<H+20)Q.push({x:q.x,y:q.y,p})}
   /* 右上角的按鈕、左上角的出處、左下角的比例尺上面不寫字 */
-  const G=MAP.bunch(Q,mpR()),one=g=>g.L.length===1?g.L[0].p:null,NO=[[W-60,0,W,212],[0,0,150,26],[0,H-32,120,H]];if(MP.tab==='c')NO.push(...cvNos(NO,G));const T=MAP.labels(G.map(g=>({x:g.x,y:g.y,r:one(g)?13:16,w:one(g)?mpTextW(one(g).n):0})),W,H,16,NO);MP.hit=G;let h='';
-  if(!mpOpt().b||mtOff()){const B=[];for(const c of v.z<11.5?MAP.land():[]){const q=MAP.px(v,W,H,c.c),w=mpTextW(c.n),b=[q.x-w/2,q.y-8,q.x+w/2,q.y+8];
-      if(b[0]<2||b[1]<2||b[2]>W-2||b[3]>H-2||[...NO,...B].some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;B.push(b);h+=`<b class="mpk" style="left:${b[0].toFixed(1)}px;top:${b[1].toFixed(1)}px">${c.n}</b>`}}
+  const G=MAP.bunch(Q,mpR()),one=g=>g.L.length===1?g.L[0].p:null,NO=[[W-60,0,W,212],[0,0,150,26],[0,H-32,120,H]];if(MP.tab==='c')NO.push(...cvNos(NO,G));const B=G.map(g=>({x:g.x,y:g.y,r:one(g)?13:16,w:one(g)?mpTextW(one(g).n):0})),T=MAP.labels(B,W,H,16,NO);MP.hit=G;let h='';
+  if(v.z<11.5&&(!mpOpt().b||mtOff()))for(const c of MAP.names(v,W,H,[...NO,...B.map(MAP.spot),...T.filter(Boolean).map(t=>t.b)],mpTextW))h+=`<b class="mpk" style="left:${(c.x-mpTextW(c.n)/2).toFixed(1)}px;top:${(c.y-8).toFixed(1)}px">${c.n}</b>`;
   G.forEach((g,i)=>{const p=one(g),at=`left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px`,t=T[i];
     if(!p){const on=MP.sel==='c'&&g.L.some(q=>MP.cl.includes(q.p.id));/* 裡面有還沒建立的：外面多一圈紅的，不然看全部的時候看不出來哪裡有漏 */h+=`<i class="mpin ${MP.tab==='c'?'cv ':''}cl${g.L.some(q=>q.p.st==='todo')?' td':''}${on?' on':''}" style="${at}">${MP.tab==='c'?'':g.L.length}</i>`;return}
     h+=`<i class="mpin ${p.st}${p.s&&p.s.pb==='addr'?' ab':''}${MP.sel===p.id?' on':''}" style="${at}">${MPG[p.st]}${p.s&&p.s.open?`<b>${p.s.open>99?'99+':p.s.open}</b>`:''}</i>`;
@@ -131,7 +141,8 @@ let mpRaf=0;const mpSoon=()=>{if(!mpRaf)mpRaf=requestAnimationFrame(()=>{mpRaf=0
 /* 全部看得到的畫面。只有一個點時不要放到最大：看不出來在哪個縣市。
  * 右邊多留一點：最北邊的點常常就在右上角，會被那一排按鈕蓋住、點不到 */
 const mpFit=()=>MAP.fit(MP.tab==='c'?cvView():mpNow().map(p=>p.g),MP.W,MP.H,{pad:[40,70,40,30],max:13});
-function mpSize(){const el=$('#mpg');if(!el)return false;const W=el.clientWidth,H=el.clientHeight;if(!W||!H)return false;MP.W=W;MP.H=H;if(!MP.v)MP.v=mpFit();return true}
+/* 地圖看哪裡：自動抓的範圍（fv）在使用者自己移過、放大過之前，每次打開都重新抓。不然剛確認、剛建立的地點會在畫面外，看起來像沒有加進去（v43） */
+function mpSize(){const el=$('#mpg');if(!el)return false;const W=el.clientWidth,H=el.clientHeight;if(!W||!H)return false;MP.W=W;MP.H=H;if(!MP.v||MP.v===MP.fv)MP.v=MP.fv=mpFit();return true}
 /* ---------- 手勢 ----------
  * 一根手指拖、兩根手指捏（捏的地方不動）、點兩下放大、滑鼠滾輪。點到點上由座標找最近的（重疊時手指不一定點得到那個元素）。
  * 這一塊關掉瀏覽器自己的手勢（touch-action:none），所以「往右滑回上一頁」在地圖上不會動 */
@@ -180,7 +191,7 @@ function mpPage(o){const P=mpPts(),S=trAll(),n=w=>P.filter(p=>mpHas(p,w)).length
   ${mpFrame(o)}
   <div class="mpleg">${MAP.ST.map(([k,t])=>{const c=P.filter(p=>p.st===k).length;return c||k!=='todo'?`<span><i class="mpin ${k}">${MPG[k]}</i>${t} ${c}</span>`:''}).join('')}${P.some(p=>p.s&&p.s.pb==='addr')?'<span><i class="mpin no ab"></i>虛線：只知道鄉鎮市區</span>':''}</div>
   ${P.length?'':`<p class="note">${S.length?'這些地點都還不知道在哪裡。':'還沒有地點。'}到「名單」匯入單位名單，或在設備資料填座標、地址，地圖上就會出現。</p>`}
-  ${lost.length?`<details class="panel" data-sec="mplost"${isOpen('mplost',lost.length<6)?' open':''}><summary>還不知道在哪裡（${lost.length}）</summary><div class="trs" style="margin:0">${lost.map(s=>`<div class="trr"><button data-act="trSee" data-id="${s.id}"><i class="idx">·</i><span>${esc(s.n)}<small>${esc(s.ad||(trFix(s)?'沒有座標，也沒有地址':'車、船跟著單位走，那裡還沒有固定臺'))}</small></span></button>${s.to?`<a class="chip" href="${esc(TRIP.link(s,ap))}" target="_blank" rel="noopener" aria-label="導航到${esc(s.n)}">導航</a>`:trFix(s)?`<button class="chip" data-act="trGeo" data-id="${s.id}">填座標</button>`:''}</div>`).join('')}</div></details>`:''}
+  ${lost.length?`<details class="panel" data-sec="mplost"${isOpen('mplost',lost.length<6)?' open':''}><summary>還不知道在哪裡（${lost.length}）</summary><div class="trs" style="margin:0">${lost.map(s=>{const may=rlMay(s.X);return `<div class="trr"><button data-act="trSee" data-id="${s.id}"><i class="idx">·</i><span>${esc(s.n)}<small>${esc(may?`名單上的「${may}」可能就是它`:s.ad||(trFix(s)?'沒有座標，也沒有地址':'車、船跟著單位走，那裡還沒有固定臺'))}</small></span></button>${may?'<button class="chip" data-act="rlAsk">去確認</button>':s.to?`<a class="chip" href="${esc(TRIP.link(s,ap))}" target="_blank" rel="noopener" aria-label="導航到${esc(s.n)}">導航</a>`:trFix(s)?`<button class="chip" data-act="trGeo" data-id="${s.id}">填座標</button>`:''}</div>`}).join('')}</div></details>`:''}
   ${hid?`<p class="note">名單上還沒建立的單位，有 ${hid} 個沒有位置（或位置可疑），地圖上畫不出來。到「名單」看。</p>`:''}
   <details class="panel" data-sec="mphelp"${isOpen('mphelp',false)?' open':''}><summary>說明</summary><div class="pad"><p class="note" style="margin:0">一個單位一個點，車、船跟著單位走。擠在一起的寫數字，點了會放大；外面有紅圈的，裡面有還沒建立的單位。<br>位置先用設備資料的座標，沒有就用照片的座標、單位名單上的位置、地址寫的鄉鎮市區。<br>「電子地圖」「空拍照片」是內政部國土測繪中心的線上地圖，要有網路；只會把「現在看哪一塊地圖」送過去，不會送設備的資料。沒有網路時選「離線簡圖」，一樣看得到每個點在哪個縣市。<br>◎ 是手機現在的位置，只顯示在地圖上，不會存起來。</p></div></details>`}
 /* ---------- 名單分頁 ----------
@@ -213,7 +224,7 @@ function rlDock(){if(ROS.err)return '';const n=MP.on.size,u=mpTop(),has=ROSTER.l
 const MPT=[['m','地圖'],['c','涵蓋'],['r','名單']];
 PG.map={n:'地圖與名單',dock:()=>MP.tab==='r'?rlDock():'',
   /* 按過 ◎ 之後，地圖的中心差不多就是手機的位置：那一次打開就不記地圖看到哪裡（手機的位置不可以存） */
-  st(v){if(!v)return {tab:MP.tab,v:MP.me?null:MP.v};if(MPT.some(q=>q[0]===v.tab))MP.tab=v.tab;const q=v.v;if(q&&q.c&&[q.z,q.c.lat,q.c.lng].every(Number.isFinite))MP.v=MAP.keep({z:q.z,c:{lat:q.c.lat,lng:q.c.lng}})},
+  st(v){if(!v)return {tab:MP.tab,v:MP.me||MP.v===MP.fv?null:MP.v};if(MPT.some(q=>q[0]===v.tab))MP.tab=v.tab;const q=v.v;if(q&&q.c&&[q.z,q.c.lat,q.c.lng].every(Number.isFinite))MP.v=MAP.keep({z:q.z,c:{lat:q.c.lat,lng:q.c.lng}})},
   show(){if(radio.err)return go('list');const T=rlM(),c=ROSTER.tally(T.M),todo=c.miss+c.maybe;
     app.innerHTML=bar(`${backBtn()}<div class="title">地圖與名單</div>`)+`<main><div class="tabs" role="tablist">${MPT.map(([v,t])=>`<button role="tab" aria-selected="${MP.tab===v}" class="${MP.tab===v?'on':''}" data-act="mpTab" data-v="${v}">${t}${v==='r'&&todo?`（${todo}）`:''}</button>`).join('')}</div>${{r:()=>rlPage(T),c:cvPage,m:()=>mpPage(mpOpt())}[MP.tab]()}</main>${this.dock()}`;
     if(MP.tab==='r')return;mtReset();MP.net={ok:0,bad:0};if(mpSize()){mpBind();mpDraw()}if(MP.tab==='c')cvGo()}};
@@ -294,13 +305,14 @@ async function rlOut(){if(!rlOk())return;const L=ROSTER.rows(rlM().M,rlDev),no=L
 function rlTicks(){for(const el of app.querySelectorAll('[data-act="rlTick"]')){const y=MP.on.has(+el.dataset.i);el.classList.toggle('on',y);el.setAttribute('aria-pressed',y)}const d=$('.dock');if(d)d.outerHTML=rlDock()}
 Object.assign(ACT,{
   mpGo(){go('map')},mpTab(b){if(MP.tab===b.dataset.v)return;MP.tab=b.dataset.v;MP.sel='';MP.on.clear();render();scrollTo(0,0)},
-  mpZoom(b){MP.v=MAP.zoom(MP.v,MP.W,MP.H,MP.W/2,MP.H/2,MP.v.z+ +b.dataset.d);mpDraw()},mpAll(){MP.v=mpFit();MP.sel='';mpCardSet();mpDraw()},mpPick(b){mpSel(b.dataset.id)},mpClose(){mpSel('')},mpUndo,
+  mpZoom(b){MP.v=MAP.zoom(MP.v,MP.W,MP.H,MP.W/2,MP.H/2,MP.v.z+ +b.dataset.d);mpDraw()},mpAll(){MP.v=MP.fv=mpFit();MP.sel='';mpCardSet();mpDraw()},mpPick(b){mpSel(b.dataset.id)},mpClose(){mpSel('')},mpUndo,
   /* 手機現在的位置：只放在地圖上看，不存（MP.me 只在記憶體裡） */
   async mpMe(){busy(true,'正在定位…');try{const g=await geoNow();MP.me={lat:g.lat,lng:g.lng};if($('#mpg')){MP.v=MAP.keep({z:Math.max(MP.v.z,13),c:MP.me});mpDraw()}}catch(err){toast(err.message)}finally{busy(false)}},
   rlTick(b){const i=+b.dataset.i;if(!MP.on.delete(i))MP.on.add(i);rlTicks()},rlAll(){for(const r of rlM().M.rows)if(r.st==='miss')MP.on.add(r.i);rlTicks()},rlNone(){MP.on.clear();rlTicks()},
   rlMake(){return rlMake(MP.on)},rlMake1(b){return rlMake(new Set([+b.dataset.i]),true)},
   rlSkip(){const I=[...MP.on];if(I.length)rlSet(I,{no:true},`${I.length} 個單位改成不用建立`)},rlSkip1(b){rlSet([+b.dataset.i],{no:true},'1 個單位改成不用建立')},
   rlWant(b){rlSet([+b.dataset.i],{no:false},'改回要建立')},rlCk(b){rlSet([+b.dataset.i],{ck:true},'名單上的位置沒錯')},
+  rlAsk(){secOpen.rlmaybe=true;MP.tab='';ACT.mpTab({dataset:{v:'r'}})},
   rlYes(b){if(rlPut(ROSTER.yes(ROS.R,+b.dataset.i,b.dataset.k,rNow()),'算同一個單位'))soRender()},rlNope(b){if(rlPut(ROSTER.nope(ROS.R,+b.dataset.i,b.dataset.k,rNow()),'不是同一個單位'))soRender()},
   async rlLike(b){const r=rlAt(b.dataset.i);if(!r||!r.m.length)return;const v=await choose(rlName(r.e),`你寫的是「${r.m.map(p=>RADIO.unitName(p.u)).join('、')}」。已經算建立了，不處理也可以。`,[...(r.e.post?[['ren','改成名單上的寫法','']]:[]),['nope','不是同一個單位','']]);
     if(v==='ren')return rlRen([r]);if(v==='nope'){let R=ROS.R;for(const p of r.m)R=ROSTER.nope(R,r.i,p.k,rNow());if(rlPut(R,'不是同一個單位'))soRender()}},

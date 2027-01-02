@@ -178,8 +178,10 @@ const COV=(()=>{
   const county=n=>n.slice(0,3),counties=A=>[...new Set(A.towns.map(county))];
   /* 一圈的涵蓋率：每個鄉鎮各有幾格收不到、弱訊、清楚。m＝many 算出來的 */
   function rate(A,k,m,only){const T=A.towns.map(()=>[0,0,0]),z=A.z[k];for(let i=0;i<m.length;i++)T[z.t[i]][cls(m[i])]++;const all=[0,0,0];T.forEach((c,i)=>{if(!only||county(A.towns[i])===only)c.forEach((v,j)=>all[j]+=v)});return {T,all}}
-  /* 百分比加起來剛好 100（各自四捨五入會變成 99、101，看的人會問那 1% 去哪了） */
-  function pct(c){const n=c.reduce((a,b)=>a+b,0);if(!n)return c.map(()=>0);const q=c.map(v=>v*100/n),o=q.map(Math.floor);let r=100-o.reduce((a,b)=>a+b,0);for(const i of q.map((v,i)=>i).sort((a,b)=>(q[b]-o[b])-(q[a]-o[a])))if(r-->0)o[i]++;return o}
+  /* 百分比加起來剛好 100（各自四捨五入會變成 99、101，看的人會問那 1% 去哪了）。有一點點的至少寫 1%：圖上看得到弱訊，卻寫「清楚 100%、弱訊 0%」，就是騙人 */
+  function pct(c){const n=c.reduce((a,b)=>a+b,0);if(!n)return c.map(()=>0);const q=c.map(v=>v*100/n),o=q.map(v=>v?Math.max(1,Math.floor(v)):0);let r=100-o.reduce((a,b)=>a+b,0);if(r<0)o[q.indexOf(Math.max(...q))]+=r;for(const i of q.map((v,i)=>i).sort((a,b)=>(q[b]-o[b])-(q[a]-o[a])))if(r-->0)o[i]++;return o}
+  /* 沒有列出任何一段的時候怎麼說：真的全部清楚，還是只有零星幾處（不到 500 公尺的 runs 不列）。清單是空的不等於都清楚。c＝那一圈的 [收不到,弱訊,清楚] 各幾格、s＝哪裡 */
+  const calm=(c,s)=>c[0]+c[1]?`${s}沒有連續 500 公尺以上不清楚的路段，只有零星幾處${c[0]?'弱訊或收不到':'弱訊'}。`:`${s}都清楚。`;
   /* 每一段海岸通不通：看屬於它的那幾格，一半以上收不到＝收不到，一半以上不清楚＝弱訊。沒有格子的（河口）跟前一段一樣 */
   function line1(A,k,m){const z=A.z[k],c=A.seg.map(()=>[0,0,0]);for(let i=0;i<m.length;i++)if(z.s[i]>=0)c[z.s[i]][cls(m[i])]++;let p=2;return c.map(([a,b,g])=>{const n=a+b+g;if(n)p=a*2>=n?0:(a+b)*2>=n?1:2;return p})}
   /* 連在一起不清楚的合成一條：中間只通 250 公尺的不拆開，短於半公里的不列。回傳由北到南 */
@@ -259,10 +261,10 @@ const COV=(()=>{
     if(o.one){const t=T[0],f=t.far,c=compass(t);B.push({t:'kv',rows:[['對方用',peerSay],['頻段',bands],...(f.sea?[['往海上',far2(f.sea)],['沿著海邊往北',far2(f.n)],['沿著海邊往南',far2(f.s)]]:[['四周平均',far2(f.all)]]),['卡在哪裡',stuck(t.b,rx0.n.replace(/（.*/,''))]]},{t:'p',s:SAY3,small:1});
       H('涵蓋圖');B.push({t:'plan',k:'map',alt:'涵蓋圖',h:15});H('每個方向');B.push({t:'table',head:['方向','清楚','弱訊到'],w:[30,35,35],al:'ccc',rows:c.map(([n,q])=>[n,...q.map(far)])});return nums()}
     const km0=R.reduce((a,r)=>a+r.km,0),none=R.reduce((a,r)=>a+r.none,0),Zs=rx0.z,bad=T.filter(t=>t.wet).map(t=>t.n),skip=[...o.lost.map(q=>q.n)];
-    B.push({t:'kv',rows:[['算了哪些',who(T)],['對方用',peerSay],['頻段',bands],['範圍',`${an}，海岸約 ${km(seg)}`],...Zs.map(z=>[ZN[z],say3(rate(A,z,M[z].m,o.a).all)]),['不清楚的路段',R.length?`${R.length} 段，共 ${km(km0)}${none?`，其中 ${km(none)}收不到`:''}`:`沒有，${ZN[k]}都清楚`],...(R.length?[['為什麼',whySum(X)+'（一段可能不只一個原因）'],['怎麼樣會好',fixSum(X)]]:[])]},{t:'p',s:SAY3,small:1});
+    B.push({t:'kv',rows:[['算了哪些',who(T)],['對方用',peerSay],['頻段',bands],['範圍',`${an}，海岸約 ${km(seg)}`],...Zs.map(z=>[ZN[z],say3(rate(A,z,M[z].m,o.a).all)]),['不清楚的路段',R.length?`${R.length} 段，共 ${km(km0)}${none?`，其中 ${km(none)}收不到`:''}`:calm(rate(A,k,M[k].m,o.a).all,ZN[k])],...(R.length?[['為什麼',whySum(X)+'（一段可能不只一個原因）'],['怎麼樣會好',fixSum(X)]]:[])]},{t:'p',s:SAY3,small:1});
     if(skip.length)B.push({t:'p',s:`沒有算進去的 ${skip.length} 臺（不知道在哪裡，或還沒有那裡的地形資料）：${skip.join('、')}。`});if(bad.length)B.push({t:'p',s:`座標落在海裡、可能填錯的：${bad.join('、')}。`});
     /* loose：一張接一張的圖，Word 不要把它們跟下一個標題綁在一起，不然標題會留在前一頁 */H('涵蓋圖');B.push({t:'plan',k:'map',alt:`${an}涵蓋圖`,h:o.a?15:21,loose:1});if(!o.a)counties(A).forEach((c,i)=>B.push({t:'h',s:c,lv:2},{t:'plan',k:'c'+i,alt:`${c}涵蓋圖`,h:10.5,loose:1}));
-    H('不清楚的路段');if(R.length)B.push({t:'table',head:['編號','路段','長度','程度','為什麼','最近的一臺','怎麼樣會好'],w:[7,19,11,12,16,17,18],al:'clcclll',rows:R.map((r,i)=>{const x=X[i],n=near(A,r,x.K);return [String(i+1),place(r),km(r.km),grade(r),causes(x.why),`${x.K.n}，在它的${n.dir}邊 ${km(n.d)}`,fix(x,x.K.v.h)]})});else B.push({t:'p',s:`${an}的${ZN[k]}都清楚，沒有弱訊的路段。`});
+    H('不清楚的路段');if(R.length)B.push({t:'table',head:['編號','路段','長度','程度','為什麼','最近的一臺','怎麼樣會好'],w:[7,19,11,12,16,17,18],al:'clcclll',rows:R.map((r,i)=>{const x=X[i],n=near(A,r,x.K);return [String(i+1),place(r),km(r.km),grade(r),causes(x.why),`${x.K.n}，在它的${n.dir}邊 ${km(n.d)}`,fix(x,x.K.v.h)]})});else B.push({t:'p',s:calm(rate(A,k,M[k].m,o.a).all,`${an}的${ZN[k]}`)});
     H('每個鄉鎮市區');const Q=Zs.map(z=>rate(A,z,M[z].m).T),C=counties(A).filter(c=>!o.a||c===o.a),cell=c=>{const p=pct(c);return c.some(v=>v)?`${p[2]}%／${p[1]}%／${p[0]}%`:'—'};B.push({t:'table',head:['地方',...Zs.map(z=>`${ZN[z]}（清楚／弱訊／收不到）`)],w:[100-Zs.length*24,...Zs.map(()=>24)],al:'l'+'c'.repeat(Zs.length),
       rows:C.flatMap(c=>[[`${c}（全部）`,...Zs.map(z=>cell(rate(A,z,M[z].m,c).all))],...A.towns.map((n,i)=>[n,i]).filter(q=>county(q[0])===c).map(([n,i])=>['　'+n.slice(3),...Q.map(q=>cell(q[i]))])])});
     H('每一臺能打多遠');B.push({t:'table',head:['單位','往海上','沿著海邊往北','沿著海邊往南'],w:[28,24,24,24],al:'lccc',rows:T.map(t=>[t.n+(t.plan?'（還沒建立）':''),...(t.far.sea?[t.far.sea,t.far.n,t.far.s].map(far2):[`四周平均：${far2(t.far.all)}`,'—','—'])])});
@@ -272,5 +274,5 @@ const COV=(()=>{
   const xlsx={xlsx:(A,R,X)=>KIT.sheet('不清楚的路段',runCols(A,X),R,()=>'',3),far:T=>KIT.sheet('每一臺能打多遠',farCols(),T,()=>'',1)};
   /* ---------- 看哪裡、對方是誰 ---------- */
   const opt=s=>{const o=s.cov&&typeof s.cov==='object'?s.cov:{};return {w:typeof o.w==='string'&&/^(?:all|plan|[\w-]{1,64})$/.test(o.w)?o.w:'all',r:rx(o.r).k,a:typeof o.a==='string'?o.a.slice(0,10):''}};
-  return {BAND,RX,STD,LIM,GOOD,WEAK,SAY,CAUSE,freq,bandName,bandOf,rx,line,need,cls,clean,empty,merge,spec,peer,budget,at,many,way,area,paint,county,counties,rate,pct,line1,runs,why,tally,ask,answer,UP,range,reach,dir,slice,km,far,place,grade,causes,remedy,fix,stuck,near,compass,marks,ZN,SAY3,ABOUT,CREDIT,areaName,far2,who,report,xlsx,opt,rings}})();
+  return {BAND,RX,STD,LIM,GOOD,WEAK,SAY,CAUSE,freq,bandName,bandOf,rx,line,need,cls,clean,empty,merge,spec,peer,budget,at,many,way,area,paint,county,counties,rate,pct,calm,line1,runs,why,tally,ask,answer,UP,range,reach,dir,slice,km,far,place,grade,causes,remedy,fix,stuck,near,compass,marks,ZN,SAY3,ABOUT,CREDIT,areaName,far2,who,report,xlsx,opt,rings}})();
 /*@@PURE-END*/
