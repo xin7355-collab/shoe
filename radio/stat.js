@@ -91,9 +91,11 @@ function psNotes(S){const no=S.X.filter(x=>!S.memo.includes(x)),app=x=>x.note.tr
     ${S.memo.map(x=>{const T=[...new Set([...S.open,...S.ok].filter(q=>q.x===x&&ISS.noted(q)).map(q=>q.t))];return `<div class="panel pbp"><button class="pbh pbu" data-act="pbSv" data-s="${x.id}"><b>${esc(S.nm.get(x.id))}</b><span><i aria-hidden="true">›</i></span></button>${pbNote(x)}${T.length?`<p class="psf">算成問題：${esc(T.join('、'))}</p>`:''}${psTwice(S.dup.get(x.id))}${app(x)?'<p class="psf">整理資料時 App 自己記下來的字不列在這裡，也不會放進報告。</p>':''}<div class="pbf">${pbPlus(x)}</div></div>`}).join('')}
     ${pbMore('memo',`沒有寫備註的（${no.length}）`,no.map(x=>`<button class="pbr" ${psTo(x,'sv.note')}><span>${esc(S.nm.get(x.id))}</span><i aria-hidden="true">›</i></button>`).join(''))}`}
 /* 一分鐘唸 200 個字：唸給長官聽、看著稿子講的速度，標點不算 */
-function psTalk(S){const P=ISS.talk(S,{brief:PB.brief,date:today()}),n=P.reduce((a,p)=>a+(p.b+p.s).replace(/[\s，。、；：「」（）]/g,'').length,0),pv=PB.brief?'':pbPriv(S,'all');
+function psTalk(S){if(!ISS.any(S))return '<p class="empty">還沒有內容可以講。先到各地點填會勘清單或備註。</p>';const P=ISS.talk(S,{brief:PB.brief,date:today()}),n=P.reduce((a,p)=>a+(p.b+p.s).replace(/[\s，。、；：「」（）]/g,'').length,0),pv=PB.brief?'':pbPriv(S,'all');
   return `<select data-pbs="brief" aria-label="講多少" style="margin-bottom:10px">${kOpt([['','完整：問題、每一項的作法、備註'],['1','只講重點：問題、要上級協助的']],PB.brief)}</select>
-    <p class="note">共 ${n} 個字，照一分鐘 200 個字唸，大約 ${Math.max(1,Math.round(n/200))} 分鐘。</p>${pv?`<p class="warn">⚠ ${esc(pv)}</p>`:''}
+    <p class="note">共 ${n} 個字，照一分鐘 200 個字唸，大約 ${Math.max(1,Math.round(n/200))} 分鐘。</p>
+    <div class="two shg" style="margin-bottom:10px"><button class="b" data-act="shPlay">▶ 播放簡報</button>${SH.i?`<button class="b" data-act="shPlay" data-i="${SH.i}">接著放第 ${SH.i+1} 頁</button>`:''}</div>
+    <p class="note">一頁一頁放給大家看，下面是那一頁的講稿。要 PowerPoint 檔，按最下面的「匯出報告」。</p>${pv?`<p class="warn">⚠ ${esc(pv)}</p>`:''}
     <div class="panel pad pbt">${P.map(p=>`<p><b>${esc(p.b)}</b>${esc(p.s)}</p>`).join('')}</div><p class="note">照現在的內容自動寫的。想改字，先按「複製講稿」，貼到備忘錄再改。</p>`}
 /* 會勘頁，備註那一格的下面：哪幾句清單或另一則備註已經寫過了。剛拿掉的可以在這裡復原 */
 function psMemo(x){const D=ISS.dups(x,pbList(x)),c=tdLast(),un=c&&c.st.length===1&&c.st[0][1]&&c.st[0][1].id===x.id;

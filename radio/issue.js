@@ -324,6 +324,8 @@ const ISS=(()=>{
   function lead(S){const all=count(S.X),done=S.X.filter(x=>!S.todo.includes(x)),B=count(S.X.filter(x=>S.open.some(q=>q.x===x))),{n}=S;
     return `${!done.length?`一共 ${all}，都還沒會勘`:S.todo.length?`一共 ${all}，已經會勘 ${count(done)}`:`會勘 ${all}`}，${!n?'沒有待處理的問題':S.X.length===1?`有 ${n} 件問題`:`${B===all||B===count(done)?'都有問題':`其中 ${B}有問題`}，歸納成 ${S.groups.length} 種、共 ${n} 件`}。`}
   const HINT='電源的施工須由合格電匠／電機技師依用戶用電設備裝置規則確認。';
+  /* 這些問題要一起講的提醒：長度是估的、電源要找電匠 */
+  const tips=L=>[wires(L).some(e=>e.m)&&'饋線的長度是會勘時估的，下料前請現場複核。',L.some(q=>/^pwr-(?:ext|out|len|cir|cap)$/.test(q.id))&&HINT].filter(Boolean);
   /* o＝{date 今天, album, scope 只彙整哪些（沒有就是全部）, nt 備註放哪些} */
   function report(S,o={}){const {pairs,span,heads}=REPORT,B=[],H=heads(B),A=o.album||{L:[],no:new Map()},hi=S.groups.filter(g=>g.hi).length,Q=asks(S),W=wires(S.open),U=uniq(S.X.map(x=>[x.unit.br,x.unit.grp].filter(Boolean).join(' › '))),dash=v=>v||'—',fine=S.X.filter(x=>!S.todo.includes(x)&&!S.open.some(q=>q.x===x)),at=L=>L.map(x=>S.nm.get(x.id)).join('、');
     /* 問題明細的「現場狀況」印過的那一句，備註不再印 */const said=new Set(S.open.filter(noted).map(q=>q.sid+'|'+norm(from(q.x,hush(q,o.nt))))),memo0=S.X.map(x=>[x,memos(x,o.nt)]).filter(q=>q[1].length),memo=o.nt==='full'?memo0:memo0.map(([x,L])=>[x,L.map(([p,l,t])=>[p,l,fresh(S,x,p,t,said)]).filter(q=>q[2])]).filter(q=>q[1].length),less=J(memo)!==J(memo0);
@@ -332,7 +334,7 @@ const ISS=(()=>{
     B.push({t:'kv',rows:pairs([['彙整日期',roc(o.date)],['會勘日期',when(S)||'未填'],...(U.length?[['單位',U.join('\n'),1]]:[]),['彙整範圍',`${o.scope?o.scope+'：':''}${count(S.X)}${S.ns?'（由北到南排列）':''}`,1],['待處理',`${S.n} 件`],['已解決',`${many(S.ok)} 件`],...(fine.length?[['沒有問題',at(fine),1]]:[]),...(S.todo.length?[['還沒會勘',at(S.todo),1]]:[])])});
     if(D.length>1){H('各單位統計');B.push({t:'table',head:['單位','已會勘','有問題','待處理','有備註'],w:[40,15,15,15,15],al:'lcccc',rows:[...D.map(u=>[u.label,`${u.done}／${u.all} 處`,`${u.bad} 處`,`${u.n} 件`,`${u.memo} 處`]),['合計',`${S.done.length}／${S.X.length} 處`,`${D.reduce((a,u)=>a+u.bad,0)} 處`,`${S.n} 件`,`${S.memo.length} 處`]]})}
     if(S.groups.length){H('問題彙整');B.push({t:'table',head:['項次','問題','處數','地點','建議作法'],w:[7,27,8,29,29],al:'clcll',rows:S.groups.map((g,i)=>[String(i+1),[g.t+(g.hi?g.hi===g.n?'（急）':`（${g.hi} 處急）`:''),...(g.new?W.map(e=>wireText(e)):[])].join('\n'),String(g.n),uniq(g.L.map(q=>q.at)).join('、'),dash(g.do.map(wayText).join('\n'))])});
-      const N=[W.some(e=>e.m)&&'饋線的長度是會勘時估的，下料前請現場複核。',S.open.some(q=>/^pwr-(?:ext|out|len|cir|cap)$/.test(q.id))&&HINT].filter(Boolean);if(N.length)B.push({t:'p',s:N.join(''),small:1})}
+      const N=tips(S.open);if(N.length)B.push({t:'p',s:N.join(''),small:1})}
     if(Q.length){H('需要上級協助的事項');B.push({t:'table',head:['項次','協助事項','問題','地點','概估金額'],w:[7,18,25,30,20],al:'cllll',rows:Q.map((a,i)=>[String(i+1),a.n,a.g.t,a.at.join('、'),a.k==='fund'?fund(a):'—'])});
       const M=Q.filter(a=>a.k==='fund'),n=M.reduce((s,a)=>s+a.cost,0),no=M.reduce((s,a)=>s+a.no,0);if(n)B.push({t:'p',s:`經費合計 ${yuan(n)}${no?`，另有 ${no} 處還沒估`:''}。金額是概估，以廠商報價為準。`,small:1})}
     if(PL){H('改善追蹤');B.push({t:'table',head:['項次','問題','地點','負責','預計完成','進度'],w:[7,22,26,14,20,11],al:'cllllc',rows:track(S,o.date).map((r,i)=>[String(i+1),r.t,uniq(r.at).join('、'),r.who||'待確認',r.due?roc(r.due)+(r.late?'\n（逾期）':''):'待確認',nameIn(ST,r.st)])});if(PL.late.length)B.push({t:'p',s:'逾期是照彙整日期算的。',small:1})}
@@ -350,10 +352,11 @@ const ISS=(()=>{
   function meters(W){const M=W.filter(e=>e.m),no=W.reduce((a,e)=>a+e.no,0);return M.length?`要用 ${M.map(e=>`${wireName(e)} ${e.m} 公尺`).join('、')}${no?`，還有 ${no} 處的長度沒量`:''}。`:no?'長度還沒量。':''}
   /* 接在一起唸的字：中文和英文、數字中間空一格（在 KAA-0001、建議 GPS 天線…），使用者自己打的字不動 */
   const HAN=/[\u3400-\u9fff]/,gap=(a,b)=>HAN.test(a.slice(-1))&&/^\w/.test(b)||/\w$/.test(a)&&HAN.test(b[0])?`${a} ${b}`:a+b;
+  /* 寫法一樣的現場狀況放在一起：[[寫法, 哪幾筆]…]，多的在前。跟問題的名稱一樣就不用再講一次，寫法是空的 */
+  const scenes=L=>{const m=new Map();for(const q of L){const d=from(q.x,{...q,d:told(q)}),t=norm(d)===norm(q.t)?'':d;m.set(t,[...(m.get(t)||[]),q])}return [...m].sort((a,b)=>b[1].length-a[1].length)};
   /* 現場狀況：寫法一樣的地點一起講，最多講 n 種。饋線的線材、長度另外合計，這裡拿掉。講過的記在 hot（設備|欄位）、said（設備|備註的那一句），後面才不會再講一次。
    * 回傳 {s, all}：all＝每一處的名稱都在這裡唸到了，前面就不用先唸一次「包括…」；地點多的那一種只講幾處，名稱前面唸過了 */
-  function scene(L,n,hot,said){const m=new Map();for(const q of L){const d=from(q.x,{...q,d:told(q)}),/* 跟問題的名稱一樣就不用再唸一次 */t=norm(d)===norm(q.t)?'':d;m.set(t,[...(m.get(t)||[]),q])}
-    const all=[...m].sort((a,b)=>b[1].length-a[1].length),A=all.filter(q=>q[0]),T=A.slice(0,n),sp=uniq(L.map(q=>q.at)).length;for(const [,G] of all.filter(q=>!q[0]||T.includes(q)))for(const q of G){hot.add(q.sid+'|'+q.p);if(noted(q))said.add(q.sid+'|'+norm(from(q.x,q)))}
+  function scene(L,n,hot,said){const all=scenes(L),A=all.filter(q=>q[0]),T=A.slice(0,n),sp=uniq(L.map(q=>q.at)).length;for(const [,G] of all.filter(q=>!q[0]||T.includes(q)))for(const q of G){hot.add(q.sid+'|'+q.p);if(noted(q))said.add(q.sid+'|'+norm(from(q.x,q)))}
     if(!T.length)return {s:''};const N=T.map(q=>uniq(q[1].map(q=>q.at)));if(T.length===1&&N[0].length===sp)return {s:`現場狀況${sp>1?'都是':''}：${T[0][0]}。`};
     return {s:`現場狀況：${T.map(([t],i)=>`${t}（${N[i].length>3?`${N[i].length} 處`:N[i].join('、')}）`).join('；')}${A.length>n?`；其他 ${spots(A.slice(n).flatMap(q=>q[1]))} 處寫在報告裡`:''}。`,all:A.length<=n&&A.length===all.length&&N.every(q=>q.length<=3)}}
   /* 每一項的位置和作法。前面講問題時講過的（hot）不再講；一項最多講 8 種寫法；講過的有幾處要交代，數字加起來才會對。饋線的線材要整種一起講，還有不是重拉的才講（重拉的前面合計過了） */
@@ -365,7 +368,7 @@ const ISS=(()=>{
       if(none.length)P.push({b:none.join('、')+'：',s:g.X.length>1?'每一處都還沒寫。':'還沒寫。'});
       if(P.length)o.push({b:`${o.length?'再來是':'接下來是'}${G.length>1?RADIO.KIND[g.kind].n:''}每一項的位置和作法${g.X.length>1?`，一共 ${g.X.length} 處`:''}。`,s:''},...P)}return o}
   /* 各地點的備註，一處一段。跟清單重複的、講問題時唸過的那一句（said）不再唸；好幾個地點寫一樣的，合在一起先唸一次 */
-  function readMemo(S,said){const M=S.memo.map(x=>[x,STAT.notes(x).map(([p,,t])=>fresh(S,x,p,t,said)).filter(Boolean)]),by=new Map();
+  function readMemo(S,said,nt){const M=S.memo.map(x=>[x,memos(x,nt).map(([p,,t])=>fresh(S,x,p,t,said)).filter(Boolean)]),by=new Map();
     for(const [x,L] of M)for(const s of L.flatMap(STAT.says))if(s){const k=norm(bare(s)),e=by.get(k)||{s:bare(s),L:[]};if(!e.L.includes(x))e.L.push(x);by.set(k,e)}
     const same=[...by.values()].filter(e=>e.L.length>1),no=new Set(same.map(e=>norm(e.s)));
     return [...(same.length?[{b:'好幾處寫的一樣：',s:same.map(e=>`「${e.s}」有 ${e.L.length} 處，${say3(e.L.map(x=>S.nm.get(x.id)))}`).join('；')+'。'}]:[]),
@@ -374,18 +377,19 @@ const ISS=(()=>{
   function sayPlan(L,date){const J=jobs(L,date),by=f=>{const m=new Map();for(const j of J)m.set(j[f],(m.get(j[f])||0)+1);const no=m.get('')||0;m.delete('');return [[...m].sort((a,b)=>b[1]-a[1]),no]},[W,a]=by('who'),[D,b]=by('due'),d=v=>gap('預計',day(v,date)),l=J.filter(j=>j.late).length;
     return [!W.length?'':W.length===1&&!a?`${gap(gap('由',W[0][0]),'負責')}。`:`${W.map(([w,n])=>`${gap(w,'負責')} ${n} 處`).join('、')}${a?`，${a} 處還沒決定誰負責`:''}。`,
       !D.length?'':D.length===1&&!b?`${d(D[0][0])}完成${l?'，已經逾期':''}。`:`${D.map(([v,n])=>`${d(v)}完成的 ${n} 處`).join('、')}${b?`，${b} 處還沒決定哪一天`:''}。${l?`已經逾期的有 ${l} 處。`:''}`].join('')}
-  /* 一段一段的：[{b 開頭那句（畫面上粗體）, s 後面的}]，唸得順、也可以整份複製去改。o.brief＝只講重點（問題、要協助的、還沒會勘的），不講每一項的作法和備註；o.date＝今天 */
-  function talk(S,{brief,date}={}){const PL=plan(S,date),o=[{b:'這次'+lead(S),s:''}],W=wires(S.open),Q=asks(S),hi=S.groups.filter(g=>g.hi),hot=new Set(),said=new Set();
+  /* 一段一段的：[{b 開頭那句（畫面上粗體）, s 後面的}]，唸得順、也可以整份複製去改。o.brief＝只講重點（問題、要協助的、還沒會勘的），不講每一項的作法和備註；o.date＝今天；o.nt＝備註放哪些（跟報告一樣，不放的也不可以唸出來）。
+   * k＝這一段在講什麼（g 是哪一種問題）：簡報照這個把講稿放到那一頁 */
+  function talk(S,{brief,date,nt}={}){const PL=plan(S,date),o=[{k:'top',b:'這次'+lead(S),s:''}],W=wires(S.open),Q=asks(S),hi=S.groups.filter(g=>g.hi),hot=new Set(),said=new Set();
     if(hi.length)o[0].s=`其中最急的是${hi.map(g=>`「${g.t}」`).join('、')}。`;
-    S.groups.forEach((g,i)=>{const A=uniq(g.L.map(q=>q.at)),n=spots(g.L.filter(q=>q.st==='do')),c=scene(g.L,A.length===1?9:brief?0:4,hot,said);o.push({b:`第${nth(i)}，${g.t}，${S.X.length>1&&A.length===S.X.length?`${A.length} 處都有`:A.length===1?gap('在',A[0]):`有 ${A.length} 處`}。`,
+    S.groups.forEach((g,i)=>{const A=uniq(g.L.map(q=>q.at)),n=spots(g.L.filter(q=>q.st==='do')),c=scene(g.L.map(q=>hush(q,nt)),A.length===1?9:brief?0:4,hot,said);o.push({k:'g',g:g.key,b:`第${nth(i)}，${g.t}，${S.X.length>1&&A.length===S.X.length?`${A.length} 處都有`:A.length===1?gap('在',A[0]):`有 ${A.length} 處`}。`,
       s:[A.length>1&&A.length<S.X.length&&!c.all?`包括${say3(A)}。`:'',g.new?meters(W):'',c.s,g.do.map(w=>!w.s?`${gap(say3(w.L),'的')}作法還沒決定。`:`${w.L.length?say3(w.L)+'：':''}${gap('建議',dot(w.s))}`).join(''),sayPlan(g.L,date),n?`已經在處理的有 ${n} 處。`:''].filter(Boolean).join('')})});
-    if(Q.length)o.push({b:`需要上級協助的有 ${Q.length} 項。`,s:Q.map((a,i)=>`${nth(i)}、${a.g.t}（${a.c} 處）：${{fund:`需要經費，${a.no===a.c?'金額還沒估':`概估 ${fund(a)}`}`,work:'請協助派工或找廠商',coord:'請協助跨單位協調',yes:'請核准或決定作法'}[a.k]}。`).join('')});
-    if(PL)o.push({b:PL.who.length?`已經決定誰負責的有 ${S.n-PL.none.length} 件。`:'誰負責都還沒決定。',s:[PL.who.length>1&&`${PL.who.map(q=>gap(q.w,`${q.L.length} 件`)).join('、')}。`,(a=>a.length&&`還有 ${a.join('、')}。`)([PL.who.length&&PL.none.length&&`${PL.none.length} 件沒決定誰負責`,PL.nodue.length&&`${PL.nodue.length} 件沒決定哪一天完成`].filter(Boolean)),PL.late.length&&`已經逾期的有 ${PL.late.length} 件：${say3(PL.late.map(j=>`${gap(j.at,'的')}「${j.t}」`),'件')}。`].filter(Boolean).join('')});
-    if(S.ok.length)o.push({b:`已經解決的有 ${many(S.ok)} 件。`,s:`${say3(S.ok.map(q=>`${gap(q.at,'的')}「${q.t}」`),'件')}。`});
-    if(!brief){o.push(...tour(S,hot));const M=readMemo(S,said);if(M.length)o.push({b:'再來是各地點的備註。',s:''},...M)}
-    if(S.todo.length)o.push({b:`還有 ${S.todo.length} 處沒會勘。`,s:`${say3(S.todo.map(x=>S.nm.get(x.id)))}。`});return o}
+    if(Q.length)o.push({k:'ask',b:`需要上級協助的有 ${Q.length} 項。`,s:Q.map((a,i)=>`${nth(i)}、${a.g.t}（${a.c} 處）：${{fund:`需要經費，${a.no===a.c?'金額還沒估':`概估 ${fund(a)}`}`,work:'請協助派工或找廠商',coord:'請協助跨單位協調',yes:'請核准或決定作法'}[a.k]}。`).join('')});
+    if(PL)o.push({k:'plan',b:PL.who.length?`已經決定誰負責的有 ${S.n-PL.none.length} 件。`:'誰負責都還沒決定。',s:[PL.who.length>1&&`${PL.who.map(q=>gap(q.w,`${q.L.length} 件`)).join('、')}。`,(a=>a.length&&`還有 ${a.join('、')}。`)([PL.who.length&&PL.none.length&&`${PL.none.length} 件沒決定誰負責`,PL.nodue.length&&`${PL.nodue.length} 件沒決定哪一天完成`].filter(Boolean)),PL.late.length&&`已經逾期的有 ${PL.late.length} 件：${say3(PL.late.map(j=>`${gap(j.at,'的')}「${j.t}」`),'件')}。`].filter(Boolean).join('')});
+    if(S.ok.length)o.push({k:'ok',b:`已經解決的有 ${many(S.ok)} 件。`,s:`${say3(S.ok.map(q=>`${gap(q.at,'的')}「${q.t}」`),'件')}。`});
+    if(!brief){const on=k=>p=>({k,...p}),M=readMemo(S,said,nt);o.push(...tour(S,hot).map(on('tour')));if(M.length)o.push(...[{b:'再來是各地點的備註。',s:''},...M].map(on('memo')))}
+    if(S.todo.length)o.push({k:'todo',b:`還有 ${S.todo.length} 處沒會勘。`,s:`${say3(S.todo.map(x=>S.nm.get(x.id)))}。`});return o}
   const talkText=(S,o)=>talk(S,o).map(p=>p.b+p.s).join('\n\n');
-  return {CAT,BY,LV,ST,ASK,LEN,WHO,late,day,days,jobs,plan,track,money,nameIn,isCode,tkey,root,nameOf,unite,split,under,many,told,noted,dups,undup,auto,clean,list,edit,make,merge,typed,count,same,looked,sum,wires,wireText,asks,ways,yuan,roc,when,pics,album,lead,any,memos,privs,report,talk,talkText}})();
+  return {CAT,BY,LV,ST,ASK,LEN,WHO,late,day,days,jobs,plan,track,money,nameIn,isCode,tkey,root,nameOf,unite,split,under,many,told,noted,dups,undup,auto,clean,list,edit,make,merge,typed,count,same,looked,sum,wires,wireText,asks,fund,tips,ways,hush,scenes,yuan,roc,when,pics,album,lead,any,memos,privs,report,talk,talkText}})();
 /*@@PURE-END*/
 /* ================= 畫面 =================
  * m＝記下來的（設備 id → Map(代號 → 那一筆)）；改了用 later 排進去，和設備一起存（同一個交易）；
@@ -536,15 +540,15 @@ function pbAdd(x0){if(!pbOk())return;let x=x0||null,v='',own=[];const more=new S
 /* 報告要放的照片。S＝ISS.sum 的結果 */
 function pbAlbum(S){const P=new Map(S.X.map(x=>{const sp=svProjOf(x);return [x.id,sp?phOrder(sp):[]]}));return ISS.album(S,x=>P.get(x.id))}
 /* 彙整報告做成檔案。name＝只有哪一部分、k＝docx／pdf、al＝照片（null＝不放）、nt＝備註放哪些 */
-async function pbFile(S,name,k,al,nt){return {name:`無線電會勘彙整_${today()}.${k}`,...await (k==='pdf'?repPDF:repDocx)('無線電會勘彙整報告',ISS.report(S,{date:today(),scope:name,album:al,nt}),{},al?al.L:[],`無線電會勘彙整　${ISS.roc(today())}`)}}
+async function pbFile(S,name,k,al,nt,ap){const date=today();return {name:`無線電會勘彙整_${date}.${k}`,...await (k==='pptx'?shFile(SHOW.deck(S,{date,scope:name,album:al,nt,ap}),date):(k==='pdf'?repPDF:repDocx)('無線電會勘彙整報告',ISS.report(S,{date,scope:name,album:al,nt}),{},al?al.L:[],`無線電會勘彙整　${ISS.roc(date)}`))}}
 /* 備註要不要放進報告。備註裡常有鑰匙放哪裡、誰的電話：先說是哪幾處，由使用者決定 */
 const pbNt=S=>S.memo.length?[['nt',`備註（${S.memo.length} 處有寫）`,[['all','全部放進去，重複的只寫一次'],['full','全部放進去，整段照抄'],['sv','只放會勘備註，不放設備備註'],['0','不放備註']]]]:[];
 function pbPriv(S,nt){const L=ISS.privs(S,nt);return L.length?`備註寫到${[...new Set(L.flatMap(q=>q.w))].map(w=>`「${w}」`).join('')}的有 ${L.length} 處（${L.slice(0,5).map(q=>S.nm.get(q.x.id)).join('、')}${L.length>5?'…':''}），要給外單位的話先看過。`:''}
 async function pbOut(){const {S,name}=pbScope(),A=pbAlbum(S),n=A.L.length,no=S.groups.filter(g=>g.L.some(q=>!q.ask)).length,P=ISS.plan(S,today()),wait=P?[P.none.length&&`${P.none.length} 件沒決定誰負責`,P.nodue.length&&`${P.nodue.length} 件沒決定哪天完成`].filter(Boolean):[];
   if(!ISS.any(S))return toast('還沒有內容可以放進報告。先到各地點填會勘清單或備註');
-  const o=await outForm('匯出會勘彙整報告',[['f','檔案',OUTF],...(n?[['ph','照片',outP(n)]]:[]),...pbNt(S)],
-    o=>[name&&`只有：${name}。`,'檔案在 9 MB 以內。',pbPriv(S,o.nt),no&&`還有 ${no} 種問題沒選「要上級協助什麼」，可以先匯出，只是不會列在「需要上級協助的事項」。`,wait.length&&`還有 ${wait.join('、')}，報告上會寫「待確認」。`]);if(!o||noPDF(o.f))return;busy(true,'正在產生報告…');
-  try{await repSave(await pbFile(S,name,o.f,o.ph==='1'?A:null,o.nt))}
+  const o=await outForm('匯出會勘彙整報告',[['pf','檔案',[...OUTF,['pptx','PowerPoint 簡報（開會播放）']]],['ap','簡報的內容',[['1','重點，後面附全部的明細和照片'],['0','只要重點']]],...(n?[['ph','照片',outP(n)]]:[]),...pbNt(S)],
+    (o,hide)=>[hide('ap',o.pf!=='pptx'),name&&`只有：${name}。`,o.pf==='pptx'&&'講稿寫在每一頁的備忘稿裡。','檔案在 9 MB 以內。',pbPriv(S,o.nt),no&&`還有 ${no} 種問題沒選「要上級協助什麼」，可以先匯出，只是不會列在「需要上級協助的事項」。`,wait.length&&`還有 ${wait.join('、')}，報告上會寫「待確認」。`]);if(!o||noPDF(o.pf))return;busy(true,'正在產生報告…');
+  try{await repSave(await pbFile(S,name,o.pf,o.ph==='1'?A:null,o.nt,o.ap==='1'))}
   catch(err){toast('匯出失敗：'+(err&&err.message||err))}
   finally{busy(false)}}
 

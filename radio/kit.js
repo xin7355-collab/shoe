@@ -36,6 +36,8 @@ const KIT=(()=>{
     types:(L,pic=[])=>`${HD}<Types xmlns="${OP}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${pic.map(e=>`<Default Extension="${e}" ContentType="image/${e==='jpg'?'jpeg':e}"/>`).join('')}${L.map(([f,t])=>`<Override PartName="/${f}" ContentType="${t}"/>`).join('')}</Types>`};
   return {stack,wrap,plain,like,near,opc}})();
 /*@@PURE-END*/
+/* 文字壓縮過再放進 Office 檔：XML 壓完只剩十分之一，空間才留得給照片。iOS 16.3 以前不能壓，就原樣放，一樣打得開。len＝在檔案裡佔多少 */
+async function zipText(f){const raw=new TextEncoder().encode(f.data);try{const def=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());/* guardrails: ignore（一頁投影片的文字，不到 100 KB） */if(def.length<raw.length)return {name:f.name,def,crc:crc32(raw),size:raw.length,len:def.length}}catch(err){}return {...f,len:raw.length}}
 /* 圖紙：深色藍圖底。點到設備、或它旁邊的字，就選那一個（圖形帶 data-obj） */
 const kCan=(d,act,lab,cls='')=>`<div class="kcan ${cls}" data-act="${act}" role="img" aria-label="${esc(lab)}">${toSVG(d,0,0,TH_DARK)}</div>`;
 /* 用位置找，不看 e.target：點之前剛好在改欄位，離開欄位時圖會重畫，原本點到的圖形已經不在了。感應區疊在一起的，取中心離手指最近的那一個 */
