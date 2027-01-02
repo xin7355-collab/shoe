@@ -206,7 +206,7 @@ PG.tdj={n:'合成一臺',tmp:1,dock(){const L=tdJOn(),ph=L.reduce((a,x)=>a+((svP
 async function tdJoinRun(){const J=TD.join,L=tdJOn();if(L.length<2||!pbOk())return;const x=L[0],r=TIDY.join(L,J.pick,rNow());if(r.over)return toast(`合起來的「${r.over}」太長，放不下。先到那一臺把${r.over}刪短，再回來合`);
   const P=L.map(svProjOf),pj=TIDY.joinPj(P,x.id,J.plan??tdPlans(L)[0]??-1,uid),old=P.filter(Boolean),R=L.map(pbRecs),n=TIDY.joinRec(R,x.id);
   if(!await tdDo({st:[[x,r.x],...L.slice(1).map(y=>[y,null])],pj:old.map((p,i)=>[p,i?null:pj]),is:[...R.flat().map(q=>[q,null]),...n.map(q=>[null,q])]},`合成一臺（${tdId(r.x)}）`))return toast('存不進去，兩筆都還在：請關閉 App 重開後再試');
-  TD.un[TD.un.length-1].in='dup';TD.join=null;back();toast(`已經合成一臺：${RADIO.nameOf(r.x)}。要拆回來按「復原」`)}
+  RX.joined(x.id,L.slice(1).map(y=>y.id));TD.un[TD.un.length-1].in='dup';TD.join=null;back();toast(`已經合成一臺：${RADIO.nameOf(r.x)}。要拆回來按「復原」`)}
 
 /* ---------- 沒填 ---------- */
 const tdKinds=()=>kindsOn().filter(k=>stOf(k).length),/* S＝記在哪裡（TD，或「依項目看」的 LK），a＝選單的 data-名稱 */tdKindOf=S=>{const K=tdKinds();if(!K.includes(S.kind))S.kind=K.includes(homeKind())?homeKind():K[0]||'fixed';return S.kind},tdKind=()=>tdKindOf(TD),tdKindSel=(a='td',S=TD)=>{const K=tdKinds();return K.length>1?`<select class="knd" data-${a}="kind" aria-label="哪一種設備">${kOpt(K.map(k=>[k,RADIO.KIND[k].n]),tdKindOf(S))}</select>`:''};

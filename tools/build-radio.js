@@ -7,7 +7,7 @@
 const fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'..'),NAME='無線電大師',COLOR='#0F3D4C';
 /* 依序接進主程式：先登記設備種類，再接畫面 */
-const MODS=['kit.js','mob.js','car.js','boat.js','site.js','stat.js','issue.js','north.js','roster.js','list.js','trip.js','show.js','tidy.js','look.js','map.js','find.js'].filter(f=>fs.existsSync(path.join(ROOT,'radio',f)));
+const MODS=['kit.js','mob.js','car.js','boat.js','site.js','stat.js','issue.js','north.js','roster.js','list.js','trip.js','show.js','tidy.js','look.js','rf.js','map.js','cover.js','find.js'].filter(f=>fs.existsSync(path.join(ROOT,'radio',f)));
 const rd=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
 function swap(s,file,list){for(const [a,b] of list){const n=s.split(a).length-1;if(n!==1)throw new Error(`${file} 裡的「${a.slice(0,60)}」出現 ${n} 次，應該剛好 1 次`);s=s.replace(a,()=>b)}return s}
 /* 回傳 { 檔名: 內容 } */
@@ -23,9 +23,11 @@ function build(){
   const sw=swap(rd('sw.js'),'sw.js',[["const PRE = '';","const PRE = 'radio-';"],['/* 丈量大師 Service Worker：',`/* ${NAME} Service Worker：`]]);
   const out={'index.html':html,'sw.js':sw,'manifest.webmanifest':rd('radio/manifest.webmanifest')};
   for(const n of [180,192,512])out[`icon-${n}.png`]=fs.readFileSync(path.join(ROOT,'radio',`icon-${n}.png`));
+  /* 地形資料（tools/terrain.py 產生）：網址帶版本，App 要用到才下載 */
+  const geo=path.join(ROOT,'radio/geo');for(const v of fs.readdirSync(geo))for(const f of fs.readdirSync(path.join(geo,v)))out[`geo/${v}/${f}`]=fs.readFileSync(path.join(geo,v,f));
   return out}
 module.exports={build,MODS};
 if(require.main===module){const dir=process.argv[2];if(!dir){console.error('用法：node tools/build-radio.js <輸出資料夾>');process.exit(1)}
   const out=build();new Function(out['index.html'].match(/<script>([\s\S]*)<\/script>/)[1]);new Function(out['sw.js']);
-  fs.mkdirSync(dir,{recursive:true});for(const [f,d] of Object.entries(out))fs.writeFileSync(path.join(dir,f),d);
+  for(const [f,d] of Object.entries(out)){const p=path.join(dir,f);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,d)}
   console.log(`✓ 已產生${NAME}：${dir}（${Object.keys(out).length} 個檔案）`)}

@@ -33,8 +33,8 @@ const LST=(()=>{
   /* 合成一份的名稱：全部同一種設備就寫那一種的報告名稱 */
   const title=X=>{const K=[...new Set(X.map(x=>x.kind))];return K.length===1?`無線電${RADIO.KIND[K[0]].n}`:'無線電設備'};
   /* ---------- 匯出：上次選的、交出去過的 ----------
-   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部（重複的只寫一次）、整段照抄、只放會勘備註、不放；pf＝會勘彙整的檔案（沒選過就照 f）；ap＝簡報要不要附錄；tf＝地點清單的檔案 */
-  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','full','sv','0'],pf:['docx','pdf','pptx'],ap:['1','0'],tf:['xlsx','pdf','docx','kml'],rf:['xlsx','csv','kml','gale']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k),f=at(s.outo,'f');return [k,V.includes(v)?v:k==='pf'&&OPT.f.includes(f)?f:V[0]]}));
+   * 跟排序一樣存在設定裡，讀的時候才檢查。go＝怎麼交出去：1 一次全部、mail 一封一封寄；nt＝會勘彙整的備註：全部（重複的只寫一次）、整段照抄、只放會勘備註、不放；pf＝會勘彙整的檔案（沒選過就照 f）；ap＝簡報要不要附錄；tf＝地點清單的檔案；cf＝涵蓋的檔案 */
+  const OPT={w:['sv','pb'],f:['docx','pdf'],one:['1','0'],ph:['1','0'],go:['1','mail'],nt:['all','full','sv','0'],pf:['docx','pdf','pptx'],ap:['1','0'],tf:['xlsx','pdf','docx','kml'],rf:['xlsx','csv','kml','gale'],cf:['docx','pdf','png','xlsx','far']},opt=s=>Object.fromEntries(Object.entries(OPT).map(([k,V])=>{const v=at(s.outo,k),f=at(s.outo,'f');return [k,V.includes(v)?v:k==='pf'&&OPT.f.includes(f)?f:V[0]]}));
   /* 哪一臺的報告什麼時候交出去過 */
   const sent=s=>Object.fromEntries(Object.entries(at(s,'out')||{}).filter(([k,v])=>ID.test(k)&&typeof v==='string'&&/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)&&Date.parse(v)));
   /* 記下這幾臺剛交出去。have＝現在有哪幾臺，已經刪掉的順便拿掉 */

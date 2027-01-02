@@ -2,7 +2,7 @@
  * - 自家檔案（index.html 等）：網路優先，失敗才用快取 → 有網路時永遠拿到最新版。
  * - CDN 函式庫（jsPDF、three.js、字型）：快取優先 → 下載一次後離線可用。
  * 改版時把 VERSION +1，舊快取會在 activate 時清掉。 */
-const VERSION = 'v41';
+const VERSION = 'v42';
 /* 無線電大師（./radio/）和這裡同一個網域，快取是共用的：各自用不同的字首，只清自己的（tools/build-radio.js 會換掉這一行） */
 const PRE = '';
 const CORE = `${PRE}core-${VERSION}`;
@@ -71,6 +71,8 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;
   /* ./radio/ 是另一個 App，有自己的 Service Worker：這裡不代管，否則離線時會拿丈量大師的畫面頂替 */
   if (!PRE && url.pathname.startsWith(new URL('./radio/', self.registration.scope).pathname)) return;
+  /* 地形檔由 radio/cover.js 自己存（內容不會變、換版也不用重抓）：這裡再存一次就多佔一份空間，換版時還會丟掉 */
+  if (url.pathname.includes('/geo/')) return;
   if (req.mode === 'navigate') e.waitUntil(warm()); // 上次沒下載完的，每次打開 App 再補；不會拖慢畫面
   e.respondWith((async () => {
     try {

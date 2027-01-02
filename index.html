@@ -2610,9 +2610,9 @@ const ACT={},FLD=[],PG={};
 /* 「會勘彙整」（radio/issue.js）接在共用流程的地方；丈量大師沒有，所以什麼都不做。
  * load 開 App 時讀、val(key) 只有無線電大師才有的那一筆現在的內容（null＝刪掉、undefined＝不用管）、pack／unpack 備份與匯入、drop 刪設備時一起刪；home 首頁的按鈕（一個一個放在陣列裡，兩個排一排），brief／survey／memo 卡片、會勘頁、會勘備註那一格下面的字，redo 會勘改了就更新；slim(x) 印每一臺自己的報告之前先整理過的那一臺（備註裡重複的拿掉）；
  * groups 清單怎麼分組、怎麼排（回傳 [{label, list}]），card(x, g) 清單卡片上多寫的一行（g＝那一組），tools 清單上面的工具列，bak 設定頁備份那一區多的按鈕；manage 設備資料最下面多的按鈕；
- * seek 首頁上「找關鍵字」的按鈕；ask(say) 有沒有要問使用者的（編號重複）：清單畫好以後會來問一次；say＝剛做完什麼，跟問題一起寫，已經跳出來就回傳 true；sent(ids) 這幾臺的報告剛交出去；keep(手機自己的設定, 備份裡的設定) 匯入備份時哪些不可以整個換成備份裡的；
+ * seek 首頁上「找關鍵字」的按鈕；ask(say) 有沒有要問使用者的（編號重複）：清單畫好以後會來問一次；say＝剛做完什麼，跟問題一起寫，已經跳出來就回傳 true；sent(ids) 這幾臺的報告剛交出去；joined(留下來的 id, [不見的 id…]) 好幾臺剛合成一臺；keep(手機自己的設定, 備份裡的設定) 匯入備份時哪些不可以整個換成備份裡的；
  * so 整理照片還可以移到哪裡：{選單的值: {t 選單和按鈕上的字, say 還沒打勾時的說明, pick(這一臺, 幾張) → {x 哪一臺, k 放在哪一項, undo(那一臺) 復原時多做的} 或 null}}；從那個按鈕打開的（view.to＝選單的值）會直接放在底下 */
-const RX={load(){},groups:(k,list)=>RADIO.group(list),card:()=>'',tools:()=>'',bak:()=>'',val:()=>undefined,pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop(){},home:()=>[],brief:()=>'',survey:()=>'',memo:()=>'',slim:x=>x,redo(){},manage:()=>'',so:()=>({}),seek:()=>'',ask:()=>false,sent(){},keep:()=>({})};
+const RX={load(){},groups:(k,list)=>RADIO.group(list),card:()=>'',tools:()=>'',bak:()=>'',val:()=>undefined,pack:()=>({}),unpack:()=>({puts:[],done:()=>''}),drop(){},home:()=>[],brief:()=>'',survey:()=>'',memo:()=>'',slim:x=>x,redo(){},manage:()=>'',so:()=>({}),seek:()=>'',ask:()=>false,sent(){},joined(){},keep:()=>({})};
 
 /* ================= 工具 ================= */
 const $=s=>document.querySelector(s);
@@ -3796,20 +3796,22 @@ let NAV=[],navLast=null,navGone=null,navOn=0;
 /* 剛離開那一頁做到一半的東西 */
 const NAVK=['oi','ok','ks','od','np','nd','fundo','fvb','ftool'];
 /* 現在這一頁。加完照片會先換到清單那一個分頁才離開，那時候捲到哪裡不算數 */
-function navNow(){const x=view.name==='station'&&curSt(),t=x?stTabOf(x):'',P=PG[view.name];return {name:view.name,pid:view.pid||null,iid:view.iid||null,t,y:x&&view.t!==t?0:Math.max(0,Math.round(scrollY)),...(view.so?{f:view.so.f}:{}),...(view.to?{to:view.to}:{}),...(P&&P.st?{s:P.st()}:{})}}
+function navNow(){const x=view.name==='station'&&curSt(),t=x?stTabOf(x):'',P=PG[view.name];return {name:view.name,pid:view.pid||null,iid:view.iid||null,t,y:x&&view.t!==t?0:Math.max(0,Math.round(navY&&navY.v===view?navY.y:scrollY)),...(view.so?{f:view.so.f}:{}),...(view.to?{to:view.to}:{}),...(P&&P.st?{s:P.st()}:{})}}
 /* 那一頁還在不在（設備、案場、項目可能已經刪掉了）。無線電的頁面只有無線電大師有：v38 以前丈量大師最後停在那裡的，更新後回首頁 */
 const navOk=e=>{const st=RAPP&&radio.st.some(x=>x.id===e.pid),p=(RAPP?projects:visProj()).find(q=>q.id===e.pid);switch(e.name){case 'list':case 'settings':return true;case 'units':return RAPP;case 'station':case 'sort':return st;case 'notes':return RAPP&&!e.pid||st;case 'project':return !!p;case 'item':return !!p&&p.items.some(i=>i.id===e.iid)}return Object.hasOwn(PG,e.name)};
 /* 那一頁叫什麼，寫在返回鈕上。同一臺的寫分頁的名字，從別臺來的寫地點 */
 function navName(e){const x=radio.st.find(q=>q.id===e.pid),p=projects.find(q=>q.id===e.pid),here=[view.pid,(cur()||{}).radio].includes(e.pid)&&view.name!=='item';
   switch(e.name){case 'list':return RAPP?RADIO.KIND[homeKind()].n:'案場';case 'station':return here?(stUI[x.kind].tabs.find(q=>q[0]===e.t)||stUI[x.kind].tabs[0])[1]:RADIO.nameOf(x);
     case 'project':return pName(p)||'案場';case 'sort':return '整理照片';case 'settings':return '設定';case 'units':return '單位清單';case 'notes':return '貼文字'}return PG[e.name]?PG[e.name].n:'上一頁'}
+/* 有的頁面要等資料才畫得完（涵蓋），當下還太短、捲不到上次的地方：先記著，畫好以後由那一頁叫 navMore() 再捲一次。使用者已經自己在滑了就不要動 */
+let navY=null;const navAt=y=>{scrollTo(0,y);navY=scrollY<y-1?{v:view,y}:null},navMore=()=>{if(navY&&navY.v===view)navAt(navY.y)};for(const k of ['pointerdown','touchstart','wheel'])document.addEventListener(k,()=>{navY=null},{passive:true});
 const navUp=()=>PATH.back(NAV,navOk).to,backBtn=()=>`<button class="back" data-act="back">‹ ${esc(navName(navUp()))}</button>`;
 /* 正在打字的欄位先收尾：編號、日期這種離開欄位才存的，iPhone 換頁時不會自己存 */
 const blurNow=()=>{const a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur()};
 function navTo(e,keep){dispose3D();gyroOff();wakeView(e.name);if(aiCtl){aiCtl.abort();aiCtl=null}
   if(e.name==='list')photoCache.clear();if(e.name!=='item')aiSel.clear();
   const v=view={name:e.name,pid:e.pid||null,iid:e.iid||null,tab:e.name==='item'?'plan':view.tab,tool:'',sel:null,zoom:false,fstep:1,ftool:'sel',fsel:null,fvb:null,f3:'sel',f3sel:null,fgen:null,fundo:[],f:e.f,to:e.to,...keep};
-  /* 要去的那一頁已經沒東西可以看，會自己換到別頁，位置就不歸這裡管 */render();if(view!==v)return;scrollTo(0,e.y||0);
+  /* 要去的那一頁已經沒東西可以看，會自己換到別頁，位置就不歸這裡管 */render();if(view!==v)return;navAt(e.y||0);
   /* 一定要看得到的：剛新增、剛複製的那一張卡，或點進來要看的那一格 */if(e.see){const el=app.querySelector(e.see);seeIt(el);hiIt(el)}
   navOn=2;navKeep()}
 /* 不在畫面上才捲過去：上面有標題列，下面可能有操作列。收起來的區塊先打開，不然捲不到 */
@@ -6169,9 +6171,9 @@ const CF=(w,s)=>`${w} ${s}px "PingFang TC","Heiti TC","Noto Sans TC",-apple-syst
 /* k：放大倍數（2＝300 DPI），座標照舊用 150 DPI 的格子 */
 function newPage(k=1){const c=document.createElement('canvas');c.width=PW*k;c.height=PH*k;const x=c.getContext('2d');x.scale(k,k);x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.textBaseline='alphabetic';return [c,x]}
 function fit(x,s,w){s=String(s);if(x.measureText(s).width<=w)return s;while(s.length&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'}
-function lines(x,s,w){const out=[];for(const para of String(s).split('\n')){let l='';for(const ch of para){if(x.measureText(l+ch).width<=w){l+=ch;continue}
-    /* 標點不放在行首，數字不從中間拆開（「2.8 小時」拆成「2.」「8 小時」會看錯）：把上一行最後那一段一起帶下來 */
-    const m=/[\d./]/.test(ch)?l.match(/[\d./]+$/):/[，。、；：！？）」』】》〉…～]/.test(ch)?l.match(/(?:[\d./]+|.)[，。、；：！？）」』】》〉…～]*$/u):null,k=m&&m[0].length<l.length?m[0]:'';out.push(l.slice(0,l.length-k.length));l=k+ch}out.push(l)}return out}
+function lines(x,s,w){const out=[];for(const para of String(s).split('\n')){let l='';for(const ch of para){/* 空格看不見，留在這一行的最後；放到下一行，開頭會凹進去 */if(x.measureText(l+ch).width<=w||ch===' '&&!l.endsWith(' ')){l+=ch;continue}
+    /* 標點不放在行首，數字、英文字不從中間拆開（「2.8 小時」拆成「2.」「8 小時」會看錯）：把上一行最後那一段一起帶下來 */
+    const m=/[\w./-]/.test(ch)?l.match(/[\w./-]+$/):/[，。、；：！？）」』】》〉…～]/.test(ch)?l.match(/(?:[\w./-]+|.)[，。、；：！？）」』】》〉…～]*$/u):null,k=m&&m[0].length<l.length?m[0]:'';out.push(l.slice(0,l.length-k.length));l=k+ch}out.push(l)}return out}
 function sheet(x,p,title,n,N){
   const c=settings.co;
   x.strokeStyle=INK;x.lineWidth=4;x.strokeRect(40,40,PW-80,PH-80);x.lineWidth=1.5;x.strokeRect(50,50,PW-100,PH-100);
@@ -6795,7 +6797,7 @@ async function loadRadio(){const [rs,rc]=await Promise.all([store.list(RADIO.K.s
   /* 捲到哪裡由 navLoad 決定，不要瀏覽器自己猜 */try{history.scrollRestoration='manual'}catch(e){}
   let old='';try{old=sessionStorage.getItem(OLDK);sessionStorage.removeItem(OLDK)}catch(e){}
   if(old)toast(`${APPN}在另一個分頁改過資料，這一頁已經重新讀取。${old==='2'?'剛才最後那一下（或還沒做完的）沒有存到，請再做一次。':''}`);
-  const y=navLoad(),at=view;phLost();const v=view;render();if(view===v)scrollTo(0,v===at?y:0);peBack();
+  const y=navLoad(),at=view;phLost();const v=view;render();if(view===v)navAt(v===at?y:0);peBack();
   if(!AI)sp.then(async a=>{if(!a)return;AI=a;try{const lim=await a.limits();AIimg=lim&&lim.images||null}catch(e){}
     const ae=document.activeElement;if(!ae||!/INPUT|TEXTAREA|SELECT/.test(ae.tagName))render()});
 })();

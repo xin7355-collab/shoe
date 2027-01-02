@@ -1,5 +1,5 @@
 /* 地圖：每個地點一個點，點了到那個單位。底圖可以選內建的臺灣簡圖（不用網路）或國土測繪中心的線上地圖。
- * 由 tools/build-radio.js 接進無線電大師，要接在「單位名單」「會勘路線」後面 */
+ * 由 tools/build-radio.js 接進無線電大師，要接在「單位名單」「會勘路線」「無線電涵蓋的算法」後面；「涵蓋」分頁在 radio/cover.js */
 /*@@PURE-START*/
 /* ================= 地圖（純邏輯） =================
  * 球面麥卡托：整個世界是邊長 1 的正方形（x 往東、y 往南），放大 z 級時一邊是 256×2^z 點。
@@ -51,6 +51,8 @@ const MAP=(()=>{
   /* 畫簡圖用的座標：放大 10 級時的點，從臺灣的左上角算起（數字小，寫成字比較短）。畫一次就好，之後只換 box 的範圍 */
   const Z0=10,OX=mx(117.5)*size(Z0),OY=my(27)*size(Z0),r1=v=>Math.round(v*10)/10,wx=lng=>mx(lng)*size(Z0)-OX,wy=lat=>my(lat)*size(Z0)-OY;
   const path=P=>P.map(R=>'M'+R.map(p=>`${r1(wx(p[0]))} ${r1(wy(p[1]))}`).join('L')+'Z').join(''),
+    /* 不用圍起來的線（海岸線）：座標跟簡圖同一套，蓋在上面才對得準 */
+    line=P=>'M'+P.map(p=>`${r1(wx(p[0]))} ${r1(wy(p[1]))}`).join('L'),
     box=(v,W,H)=>{const k=2**(Z0-v.z);return [wx(v.c.lng)-W/2*k,wy(v.c.lat)-H/2*k,W*k,H*k].map(n=>Math.round(n*1000)/1000)};
   /* ---------- 地點的狀態 ----------
    * s＝會勘路線的一站（TRIP.stops）。ok 都會勘了、part 做到一半（有的還沒會勘，或清單沒填完）、no 還沒開始；todo＝名單上有、還沒建立 */
@@ -62,11 +64,11 @@ const MAP=(()=>{
   const SHOW=[['','全部'],['no','還沒會勘'],['prob','有問題'],['todo','還沒建立']];
   /* 設定可能是別支手機來的、壞的：讀的時候才檢查 */
   const opt=s=>{const m=s.map&&typeof s.map==='object'?s.map:{},k=(L,v)=>L.some(q=>q[0]===v)?v:L[0][0];return {b:k(BASE,m.b),w:k(SHOW,m.w)}};
-  return {ZMIN,ZMAX,BASE,SHOW,ST,NLSC,TW,mx,my,px,geo,pan,zoom,keep,fit,tiles,bunch,labels,bar,land,path,box,st,url,opt}})();
+  return {ZMIN,ZMAX,BASE,SHOW,ST,NLSC,TW,mx,my,px,geo,pan,zoom,keep,fit,tiles,bunch,labels,bar,land,path,line,box,st,url,opt}})();
 /*@@PURE-END*/
 /* ================= 畫面 =================
- * 一頁兩個分頁：「地圖」看每個地點在哪裡、會勘到哪裡；「名單」看應該要有哪些單位、哪些還沒建立。
- * MP＝這一頁現在的樣子：tab 分頁、v 地圖看哪裡（{c,z}）、sel 點了哪一個、W×H 地圖那一塊多大、hit 畫面上的點（點選用）、on 名單上勾了哪幾筆、un 可以復原的、
+ * 一頁三個分頁：「地圖」看每個地點在哪裡、會勘到哪裡；「涵蓋」看無線電打到哪裡（radio/cover.js，跟地圖共用同一個框）；「名單」看應該要有哪些單位、哪些還沒建立。
+ * MP＝這一頁現在的樣子：tab 分頁（m 地圖、c 涵蓋、r 名單）、v 地圖看哪裡（{c,z}）、sel 點了哪一個、W×H 地圖那一塊多大、hit 畫面上的點（點選用）、on 名單上勾了哪幾筆、un 可以復原的、
  *   net 線上地圖載到幾張、幾張載不到、me 手機現在的位置（只留在記憶體，不可以存） */
 const MP={tab:'m',v:null,sel:'',cl:[],W:0,H:0,hit:[],on:new Set(),un:[],net:{ok:0,bad:0},me:null,d:'',tt:0,tx:0,ty:0,wt:0};
 const mpOpt=()=>MAP.opt(settings),mpSave=o=>{settings.map={...mpOpt(),...o};saveSettings()};
@@ -79,7 +81,7 @@ const mpAt=s=>s.pb==='team'?null:s.p;
 function mpPts(){const L=[];for(const s of trAll())if(mpAt(s))L.push({id:'s:'+s.id,g:s.p,n:s.n,st:MAP.st(s),s});
   for(const r of rlM().M.rows)if(r.st==='miss'&&r.e.lat!=null&&!ROSTER.doubt(r.e))L.push({id:'r:'+r.i,g:{lat:r.e.lat,lng:r.e.lng},n:rlName(r.e),st:'todo',r});return L}
 const mpHas=(p,w)=>w==='todo'?p.st==='todo':w==='no'?!!p.s&&p.s.done<p.s.X.length:w==='prob'?!!p.s&&p.s.open>0:true;
-const mpNow=()=>{const w=mpOpt().w;return mpPts().filter(p=>mpHas(p,w))};
+const mpNow=()=>{if(MP.tab==='c')return cvPins();const w=mpOpt().w;return mpPts().filter(p=>mpHas(p,w))};
 /* ---------- 線上地圖的圖磚 ----------
  * 一次最多載 6 張，離中間近的先載；載不到的隔 1 秒、3 秒再試，3 次都不行就先空著（下面的簡圖還在），等網路回來或地圖再動一下才重來（mtAgain）。
  * 捏著縮放時每一級的圖都不一樣：手放開才去拿新的那一級，舊的先放大縮小頂著，新的都到了才拿掉。
@@ -109,35 +111,37 @@ const mtOff=()=>!!mpOpt().b&&(navigator.onLine===false||MP.net.bad>(MP.net.ok?3:
 function mtNet(){const el=$('#mpn'),off=mtOff();if(!el||el.hidden===!off)return;el.hidden=!off;mpPins()}
 /* ---------- 畫 ---------- */
 const mpTextW=s=>[...s].reduce((a,c)=>a+(c.charCodeAt(0)>255?12.6:7.2),4);
-const MPG={ok:'✓',part:'',no:'',todo:'＋'};
+/* 相距幾點以內的合成一個。「涵蓋」的點比較小，也不寫有幾個：數字會跟路段的號碼搞混 */
+const mpR=()=>MP.tab==='c'?14:27;
+const MPG={ok:'✓',part:'',no:'',todo:'＋',cv:''};
 /* 點和名稱。擠在一起的合成一個寫數字；名稱寫得下才寫（點了一樣看得到）。縣市名稱只有簡圖才寫：線上地圖自己有 */
 function mpPins(){const el=$('#mpp');if(!el)return;const v=MP.v,{W,H}=MP,Q=[];for(const p of mpNow()){const q=MAP.px(v,W,H,p.g);if(q.x>-20&&q.y>-20&&q.x<W+20&&q.y<H+20)Q.push({x:q.x,y:q.y,p})}
   /* 右上角的按鈕、左上角的出處、左下角的比例尺上面不寫字 */
-  const G=MAP.bunch(Q,27),one=g=>g.L.length===1?g.L[0].p:null,NO=[[W-60,0,W,212],[0,0,150,26],[0,H-32,120,H]],T=MAP.labels(G.map(g=>({x:g.x,y:g.y,r:one(g)?13:16,w:one(g)?mpTextW(one(g).n):0})),W,H,16,NO);MP.hit=G;let h='';
+  const G=MAP.bunch(Q,mpR()),one=g=>g.L.length===1?g.L[0].p:null,NO=[[W-60,0,W,212],[0,0,150,26],[0,H-32,120,H]];if(MP.tab==='c')NO.push(...cvNos(NO,G));const T=MAP.labels(G.map(g=>({x:g.x,y:g.y,r:one(g)?13:16,w:one(g)?mpTextW(one(g).n):0})),W,H,16,NO);MP.hit=G;let h='';
   if(!mpOpt().b||mtOff()){const B=[];for(const c of v.z<11.5?MAP.land():[]){const q=MAP.px(v,W,H,c.c),w=mpTextW(c.n),b=[q.x-w/2,q.y-8,q.x+w/2,q.y+8];
       if(b[0]<2||b[1]<2||b[2]>W-2||b[3]>H-2||[...NO,...B].some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;B.push(b);h+=`<b class="mpk" style="left:${b[0].toFixed(1)}px;top:${b[1].toFixed(1)}px">${c.n}</b>`}}
   G.forEach((g,i)=>{const p=one(g),at=`left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px`,t=T[i];
-    if(!p){const on=MP.sel==='c'&&g.L.some(q=>MP.cl.includes(q.p.id));/* 裡面有還沒建立的：外面多一圈紅的，不然看全部的時候看不出來哪裡有漏 */h+=`<i class="mpin cl${g.L.some(q=>q.p.st==='todo')?' td':''}${on?' on':''}" style="${at}">${g.L.length}</i>`;return}
+    if(!p){const on=MP.sel==='c'&&g.L.some(q=>MP.cl.includes(q.p.id));/* 裡面有還沒建立的：外面多一圈紅的，不然看全部的時候看不出來哪裡有漏 */h+=`<i class="mpin ${MP.tab==='c'?'cv ':''}cl${g.L.some(q=>q.p.st==='todo')?' td':''}${on?' on':''}" style="${at}">${MP.tab==='c'?'':g.L.length}</i>`;return}
     h+=`<i class="mpin ${p.st}${p.s&&p.s.pb==='addr'?' ab':''}${MP.sel===p.id?' on':''}" style="${at}">${MPG[p.st]}${p.s&&p.s.open?`<b>${p.s.open>99?'99+':p.s.open}</b>`:''}</i>`;
     if(t&&p.n)h+=`<b class="mpn" style="top:${(t.y-8).toFixed(1)}px;${t.a==='end'?`right:${(W-t.x).toFixed(1)}px`:`left:${t.x.toFixed(1)}px${t.a==='middle'?';transform:translateX(-50%)':''}`}">${esc(p.n)}</b>`});
   if(MP.me){const q=MAP.px(v,W,H,MP.me);h+=`<i class="mpme" style="left:${q.x.toFixed(1)}px;top:${q.y.toFixed(1)}px"></i>`}
-  el.innerHTML=h;const s=MAP.bar(v),sb=$('#mps');if(sb){sb.style.width=s.w.toFixed(0)+'px';sb.textContent=s.t}}
-function mpDraw(still=true){const el=$('#mpl');if(!el)return;el.setAttribute('viewBox',MAP.box(MP.v,MP.W,MP.H).join(' '));mtTiles(still);mpPins()}
+  if(MP.tab==='c')h+=cvMarks();el.innerHTML=h;const s=MAP.bar(v),sb=$('#mps');if(sb){sb.style.width=s.w.toFixed(0)+'px';sb.textContent=s.t}}
+function mpDraw(still=true){const el=$('#mpl');if(!el)return;el.setAttribute('viewBox',MAP.box(MP.v,MP.W,MP.H).join(' '));mtTiles(still);if(MP.tab==='c')cvDraw(still);mpPins()}
 let mpRaf=0;const mpSoon=()=>{if(!mpRaf)mpRaf=requestAnimationFrame(()=>{mpRaf=0;mpDraw(false)})};
 /* 全部看得到的畫面。只有一個點時不要放到最大：看不出來在哪個縣市。
  * 右邊多留一點：最北邊的點常常就在右上角，會被那一排按鈕蓋住、點不到 */
-const mpFit=()=>MAP.fit(mpNow().map(p=>p.g),MP.W,MP.H,{pad:[40,70,40,30],max:13});
+const mpFit=()=>MAP.fit(MP.tab==='c'?cvView():mpNow().map(p=>p.g),MP.W,MP.H,{pad:[40,70,40,30],max:13});
 function mpSize(){const el=$('#mpg');if(!el)return false;const W=el.clientWidth,H=el.clientHeight;if(!W||!H)return false;MP.W=W;MP.H=H;if(!MP.v)MP.v=mpFit();return true}
 /* ---------- 手勢 ----------
  * 一根手指拖、兩根手指捏（捏的地方不動）、點兩下放大、滑鼠滾輪。點到點上由座標找最近的（重疊時手指不一定點得到那個元素）。
  * 這一塊關掉瀏覽器自己的手勢（touch-action:none），所以「往右滑回上一頁」在地圖上不會動 */
 function mpHitAt(x,y){let best=null,d=26;for(const g of MP.hit){const q=Math.hypot(g.x-x,g.y-y);if(q<d){d=q;best=g}}return best}
-function mpTap(x,y,ts){const g=mpHitAt(x,y),{W,H}=MP;
+function mpTap(x,y,ts){const g=mpHitAt(x,y),{W,H}=MP,c=MP.tab==='c';if(c&&cvTap(x,y,g))return;
   if(g&&g.L.length>1){const f=MAP.fit(g.L.map(q=>q.p.g),W,H,{pad:70,max:17});
-    /* 放到最大也分不開（同一個位置）：不要白白放大，直接列出來讓他選 */if(f.z<MP.v.z+.4||MAP.bunch(g.L.map(q=>MAP.px(f,W,H,q.p.g)),27).length<2){MP.cl=g.L.map(q=>q.p.id);return mpSel('c')}MP.v=f;MP.sel='';mpCardSet();return mpDraw()}
+    /* 放到最大也分不開（同一個位置）：不要白白放大，直接列出來讓他選 */if(f.z<MP.v.z+.4||MAP.bunch(g.L.map(q=>MAP.px(f,W,H,q.p.g)),mpR()).length<2){MP.cl=g.L.map(q=>q.p.id);return mpSel('c')}MP.v=f;MP.sel='';mpCardSet();return mpDraw()}
   if(g)return mpSel(g.L[0].p.id);
   if(ts-MP.tt<340&&Math.hypot(x-MP.tx,y-MP.ty)<40){MP.tt=0;MP.v=MAP.zoom(MP.v,W,H,x,y,MP.v.z+1);return mpDraw()}
-  MP.tt=ts;MP.tx=x;MP.ty=y;if(MP.sel)mpSel('')}
+  MP.tt=ts;MP.tx=x;MP.ty=y;/* 涵蓋：點空的地方＝問這裡收不收得到 */if(c)return cvSpot(x,y);if(MP.sel)mpSel('')}
 function mpBind(){const el=$('#mpg');if(!el)return;const P=new Map();let tap=null;const at=e=>{const r=el.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
   el.onpointerdown=e=>{if(e.pointerType==='mouse'&&e.button)return;try{el.setPointerCapture(e.pointerId)}catch(_){/* 手指已經放開了 */}const p=at(e);P.set(e.pointerId,p);tap=P.size===1?{x:p.x,y:p.y,t:e.timeStamp,ok:true}:null};
   el.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const p=at(e),{W,H}=MP;
@@ -150,12 +154,12 @@ function mpBind(){const el=$('#mpg');if(!el)return;const P=new Map();let tap=nul
   el.addEventListener('wheel',e=>{e.preventDefault();const p=at(e);MP.v=MAP.zoom(MP.v,MP.W,MP.H,p.x,p.y,MP.v.z-Math.max(-1,Math.min(1,e.deltaY/240)));mpSoon();clearTimeout(MP.wt);MP.wt=setTimeout(mpDraw,170)},{passive:false});
   /* iPhone：不擋的話，拖完馬上點旁邊的按鈕，那一下會被吃掉 */el.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
   el.onkeydown=e=>{const d={ArrowLeft:[70,0],ArrowRight:[-70,0],ArrowUp:[0,70],ArrowDown:[0,-70]}[e.key],z={'+':1,'=':1,'-':-1}[e.key];if(!d&&!z)return;e.preventDefault();MP.v=d?MAP.pan(MP.v,d[0],d[1]):MAP.zoom(MP.v,MP.W,MP.H,MP.W/2,MP.H/2,MP.v.z+z);mpDraw()}}
-addEventListener('resize',()=>{if(view.name==='map'&&MP.tab==='m'&&mpSize())mpDraw()});
-for(const k of ['online','offline'])addEventListener(k,()=>{if(view.name!=='map'||MP.tab!=='m')return;if(k==='online'){mtAgain(true);mtPump()}mtNet()});
+addEventListener('resize',()=>{if(view.name==='map'&&MP.tab!=='r'&&mpSize())mpDraw()});
+for(const k of ['online','offline'])addEventListener(k,()=>{if(view.name!=='map'||MP.tab==='r')return;if(k==='online'){mtAgain(true);mtPump()}mtNet()});
 /* ---------- 地圖分頁 ---------- */
 const MPBY={geo:'設備資料的座標',ph:'照片的座標',ro:'單位名單上的位置',addr:'地址寫的鄉鎮市區，大概的位置',unit:'同一個單位別臺的位置'},mpSt=k=>MAP.ST.find(q=>q[0]===k)[1];
 /* 點了之後的那張卡，蓋在地圖下半：不用往下捲就看得到、按得到 */
-function mpCard(){const id=MP.sel;if(!id)return '';const P=mpPts(),ap=trOpt().app,x='<button class="mpcx" data-act="mpClose" aria-label="關掉">✕</button>';
+function mpCard(){const id=MP.sel;if(!id)return '';if(MP.tab==='c')return cvCard(id);const P=mpPts(),ap=trOpt().app,x='<button class="mpcx" data-act="mpClose" aria-label="關掉">✕</button>';
   if(id==='c'){const L=P.filter(p=>MP.cl.includes(p.id));return L.length?`<div class="panel mpc">${x}<p><b>這裡有 ${L.length} 個地點</b></p><div class="mpcl">${L.map(p=>`<button class="pbr" data-act="mpPick" data-id="${esc(p.id)}"><span>${esc(p.n)}<small>${mpSt(p.st)}</small></span><i>›</i></button>`).join('')}</div></div>`:''}
   const p=P.find(p=>p.id===id);if(!p)return '';
   if(p.s){const s=p.s,fx=!s.g&&trFix(s);return `<div class="panel mpc">${x}<p><b>${esc(s.n)}</b>${s.u&&s.u!==s.n?`<small>${esc(s.u)}</small>`:''}</p>
@@ -165,13 +169,15 @@ function mpCard(){const id=MP.sel;if(!id)return '';const P=mpPts(),ap=trOpt().ap
     <div class="two"><button class="b primary" data-act="rlMake1" data-i="${p.r.i}">建立固定臺</button><a class="b" href="${esc(TRIP.link({to:`${e.lat},${e.lng}`},ap))}" target="_blank" rel="noopener">導航</a></div><button class="b ghost" data-act="rlSkip1" data-i="${p.r.i}">這個單位不用建立</button></div>`}
 const mpCardSet=()=>{const el=$('#mpc');if(el)el.innerHTML=mpCard()};
 function mpSel(id){MP.sel=id;mpPins();mpCardSet()}
-function mpPage(o){const P=mpPts(),S=trAll(),n=w=>P.filter(p=>mpHas(p,w)).length,lost=S.filter(s=>!mpAt(s)),hid=rlM().M.rows.filter(r=>r.st==='miss'&&(r.e.lat==null||ROSTER.doubt(r.e))).length,ap=trOpt().app;
-  if(!MP.d)MP.d=MAP.land().map(c=>MAP.path(c.P)).join('');
-  return `<div class="two"><select data-mp="w" aria-label="看哪些地點">${kOpt(MAP.SHOW.map(([v,t])=>[v,`${t}（${n(v)}）`]),o.w)}</select><select data-mp="b" aria-label="底圖">${kOpt(MAP.BASE,o.b)}</select></div>
-  <div class="mpw"><div class="mpg" id="mpg" tabindex="0" role="application" aria-label="地圖。拖曳移動，兩指縮放，點一下地點看內容"><svg class="mpl" id="mpl" preserveAspectRatio="none" aria-hidden="true"><path d="${MP.d}"/></svg><div class="mpt" id="mpt"></div><div class="mpp" id="mpp"></div></div>
+/* 地圖那一塊，兩個分頁共用。lay＝疊在圖磚上、點的下面 */
+function mpFrame(o,lay='',say='點一下地點看內容'){if(!MP.d)MP.d=MAP.land().map(c=>MAP.path(c.P)).join('');
+  return `<div class="mpw"><div class="mpg" id="mpg" tabindex="0" role="application" aria-label="地圖。拖曳移動，兩指縮放，${say}"><svg class="mpl" id="mpl" preserveAspectRatio="none" aria-hidden="true"><path d="${MP.d}"/></svg><div class="mpt" id="mpt"></div>${lay}<div class="mpp" id="mpp"></div></div>
     <div class="mpz"><button data-act="mpZoom" data-d="1" aria-label="放大">＋</button><button data-act="mpZoom" data-d="-1" aria-label="縮小">－</button><button data-act="mpAll" aria-label="看全部的地點">全部</button><button data-act="mpMe" aria-label="我現在的位置">◎</button></div>
     ${o.b?'<span class="mpa">© 內政部國土測繪中心</span>':''}<span class="mps" id="mps"></span>
-    <p class="mpx" id="mpn" hidden>線上地圖載不進來，先看離線簡圖。網路恢復會自己再試，也可以移動一下地圖。</p><div id="mpc">${mpCard()}</div></div>
+    <p class="mpx" id="mpn" hidden>線上地圖載不進來，先看離線簡圖。網路恢復會自己再試，也可以移動一下地圖。</p><div id="mpc">${mpCard()}</div></div>`}
+function mpPage(o){const P=mpPts(),S=trAll(),n=w=>P.filter(p=>mpHas(p,w)).length,lost=S.filter(s=>!mpAt(s)),hid=rlM().M.rows.filter(r=>r.st==='miss'&&(r.e.lat==null||ROSTER.doubt(r.e))).length,ap=trOpt().app;
+  return `<div class="two"><select data-mp="w" aria-label="看哪些地點">${kOpt(MAP.SHOW.map(([v,t])=>[v,`${t}（${n(v)}）`]),o.w)}</select><select data-mp="b" aria-label="底圖">${kOpt(MAP.BASE,o.b)}</select></div>
+  ${mpFrame(o)}
   <div class="mpleg">${MAP.ST.map(([k,t])=>{const c=P.filter(p=>p.st===k).length;return c||k!=='todo'?`<span><i class="mpin ${k}">${MPG[k]}</i>${t} ${c}</span>`:''}).join('')}${P.some(p=>p.s&&p.s.pb==='addr')?'<span><i class="mpin no ab"></i>虛線：只知道鄉鎮市區</span>':''}</div>
   ${P.length?'':`<p class="note">${S.length?'這些地點都還不知道在哪裡。':'還沒有地點。'}到「名單」匯入單位名單，或在設備資料填座標、地址，地圖上就會出現。</p>`}
   ${lost.length?`<details class="panel" data-sec="mplost"${isOpen('mplost',lost.length<6)?' open':''}><summary>還不知道在哪裡（${lost.length}）</summary><div class="trs" style="margin:0">${lost.map(s=>`<div class="trr"><button data-act="trSee" data-id="${s.id}"><i class="idx">·</i><span>${esc(s.n)}<small>${esc(s.ad||(trFix(s)?'沒有座標，也沒有地址':'車、船跟著單位走，那裡還沒有固定臺'))}</small></span></button>${s.to?`<a class="chip" href="${esc(TRIP.link(s,ap))}" target="_blank" rel="noopener" aria-label="導航到${esc(s.n)}">導航</a>`:trFix(s)?`<button class="chip" data-act="trGeo" data-id="${s.id}">填座標</button>`:''}</div>`).join('')}</div></details>`:''}
@@ -204,13 +210,13 @@ const mpTop=()=>{const u=MP.un[MP.un.length-1];return u&&(u.k==='ro'?ROS.R===u.b
 function rlDock(){if(ROS.err)return '';const n=MP.on.size,u=mpTop(),has=ROSTER.live(ROS.R).length;
   return `<div class="dock"><div><div class="dock-s"><span id="rln">${n?`已勾 ${n} 個`:u?`剛剛：${esc(u.msg)}`:has?'把還沒建立的勾起來，一次建立':'先匯入名單'}</span>${u&&!n?'<button class="chip" data-act="mpUndo">↶ 復原</button>':''}</div>
     <div class="two">${n?'<button class="b" data-act="rlSkip">不用建立</button><button class="b primary" data-act="rlMake">建立固定臺</button>':`${rlPickBtn(has?'':'primary')}<button class="b${has?' primary':''}" data-act="rlOut">匯出名單</button>`}</div></div></div>`}
-const MPT=[['m','地圖'],['r','名單']];
+const MPT=[['m','地圖'],['c','涵蓋'],['r','名單']];
 PG.map={n:'地圖與名單',dock:()=>MP.tab==='r'?rlDock():'',
   /* 按過 ◎ 之後，地圖的中心差不多就是手機的位置：那一次打開就不記地圖看到哪裡（手機的位置不可以存） */
   st(v){if(!v)return {tab:MP.tab,v:MP.me?null:MP.v};if(MPT.some(q=>q[0]===v.tab))MP.tab=v.tab;const q=v.v;if(q&&q.c&&[q.z,q.c.lat,q.c.lng].every(Number.isFinite))MP.v=MAP.keep({z:q.z,c:{lat:q.c.lat,lng:q.c.lng}})},
   show(){if(radio.err)return go('list');const T=rlM(),c=ROSTER.tally(T.M),todo=c.miss+c.maybe;
-    app.innerHTML=bar(`${backBtn()}<div class="title">地圖與名單</div>`)+`<main><div class="tabs" role="tablist">${MPT.map(([v,t])=>`<button role="tab" aria-selected="${MP.tab===v}" class="${MP.tab===v?'on':''}" data-act="mpTab" data-v="${v}">${t}${v==='r'&&todo?`（${todo}）`:''}</button>`).join('')}</div>${MP.tab==='r'?rlPage(T):mpPage(mpOpt())}</main>${this.dock()}`;
-    if(MP.tab==='m'){mtReset();MP.net={ok:0,bad:0};if(mpSize()){mpBind();mpDraw()}}}};
+    app.innerHTML=bar(`${backBtn()}<div class="title">地圖與名單</div>`)+`<main><div class="tabs" role="tablist">${MPT.map(([v,t])=>`<button role="tab" aria-selected="${MP.tab===v}" class="${MP.tab===v?'on':''}" data-act="mpTab" data-v="${v}">${t}${v==='r'&&todo?`（${todo}）`:''}</button>`).join('')}</div>${{r:()=>rlPage(T),c:cvPage,m:()=>mpPage(mpOpt())}[MP.tab]()}</main>${this.dock()}`;
+    if(MP.tab==='r')return;mtReset();MP.net={ok:0,bad:0};if(mpSize()){mpBind();mpDraw()}if(MP.tab==='c')cvGo()}};
 /* ---------- 改名單、復原 ----------
  * 名單是一整份換掉的（原本那一份不動），復原就是放回去；動到設備的（建立、改寫法）走整理資料的 tdDo。
  * 兩種照做的順序記在 MP.un，「↶ 復原」一次退一步；之後又改過別的就不可以退 */

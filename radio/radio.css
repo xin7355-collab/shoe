@@ -177,16 +177,39 @@ button.psr{border-color:var(--line)}.psl>button.psr:first-child{border-color:tra
 .mps{bottom:8px;border:2px solid #1B2430;border-top:0;padding:0 4px;text-align:center;white-space:nowrap;background:rgba(255,255,255,.7);box-sizing:content-box}
 .mpx{position:absolute;left:8px;right:60px;top:28px;z-index:2;margin:0;padding:6px 10px;border-radius:8px;background:rgba(27,36,48,.86);color:#fff;font-size:13px;line-height:1.45}
 /* 點了之後的卡片：蓋在地圖下面那一段，不用往下捲 */
-#mpc{position:absolute;left:8px;right:8px;bottom:8px;z-index:3}#mpc:empty{display:none}
-.mpc{display:grid;gap:8px;padding:12px 14px;box-shadow:0 2px 12px rgba(0,0,0,.3)}.mpc p{margin:0;padding-right:34px;overflow-wrap:anywhere}.mpc p small{display:block;color:var(--muted);font-size:14px}
+#mpc{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:grid;max-height:calc(100% - 96px)}#mpc:empty{display:none}
+.mpc{display:grid;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;box-shadow:0 2px 12px rgba(0,0,0,.3)}.mpc p{margin:0;padding-right:34px;overflow-wrap:anywhere}.mpc p small{display:block;color:var(--muted);font-size:14px}
 .mpc .note{padding-right:0;line-height:1.5}.mpc a.b{display:grid;place-items:center;text-decoration:none}.mpc .b{min-height:46px}
 .mpcx{appearance:none;position:absolute;right:4px;top:2px;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:18px}
 .mpcl{max-height:min(34vh,260px);overflow-y:auto;margin:0 -14px -12px;overscroll-behavior:contain}
 .mpleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 2px 12px;font-size:14px;color:var(--muted)}.mpleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .mpleg .mpin{position:static;margin:0;width:18px;height:18px;font-size:11px;flex:none}.mpleg .mpin.todo{font-size:12px}
+/* ---------- 涵蓋（v42） ----------
+ * 清楚／弱訊／收不到三種：顏色之外，線條粗細、虛線、斜線也不一樣。k2、k1、k0 就是三種的代號 */
+.cvo,.cvc{position:absolute;left:0;top:0;pointer-events:none}.cvc{width:100%;height:100%}
+.cvc path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}.cvc .c{stroke:#fff;stroke-width:7;opacity:.85}
+.cvc .k2{stroke:#0B6B53;stroke-width:3}.cvc .k1{stroke:#DB8400;stroke-width:5;stroke-dasharray:7 7}.cvc .k0{stroke:#B42318;stroke-width:6}
+.mpin.cv{width:18px;height:18px;margin:-9px 0 0 -9px;background:#0F3D4C}.mpleg .mpin.cv{margin:0}.mpin.cv.cl{box-shadow:0 0 0 1.5px rgba(27,36,48,.75),0 0 0 4px #fff,0 0 0 5.5px rgba(27,36,48,.75)}.mpin.cv.cl.td{box-shadow:0 0 0 1.5px rgba(27,36,48,.75),0 0 0 4px #fff,0 0 0 6.5px #B42318}
+.cvb{display:grid;place-items:center;min-width:24px;height:24px;padding:0 3px;border-radius:7px;background:#B42318;color:#fff;font-style:normal;font-size:13px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.cvb.k1{background:#FFE8C2;color:#5C3300;box-shadow:inset 0 0 0 2px #DB8400}
+.mpp .cvb{position:absolute;margin:-12px 0 0 -12px;box-shadow:0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.45)}.mpp .cvb.k1{box-shadow:inset 0 0 0 2px #DB8400,0 0 0 1.5px #fff,0 1px 4px rgba(0,0,0,.45)}.mpp .cvb.on{outline:3px solid #0B7285;outline-offset:2px;z-index:2}
+/* 點了哪裡 */
+.cvx{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border:3px solid #1B2430;border-radius:50%;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff}
+.cvs{display:grid;gap:8px;margin:0 2px 12px}.cvs[hidden]{display:none}.cvs p{margin:0;font-size:15px;line-height:1.5}.cvs progress{width:100%;height:8px;accent-color:#0B7285}
+.cvq{display:inline-block;width:22px;height:14px;border-radius:4px}.cvq.k2,.cvr .k2{background:#0F8B6C}.cvq.k1,.cvr .k1{background:#DB8400}.cvq.k0,.cvr .k0{background:repeating-linear-gradient(45deg,#B42318 0 3px,#E58A80 3px 6px)}
+#cvr.old{opacity:.45}#cvr{display:grid;gap:10px;margin-bottom:10px}#cvr>*{margin:0}#cvr h2{margin:8px 2px 0}#cvr>.note{margin:0 2px}#cvr .panel+.panel{margin-top:0}
+.cvh{display:grid;grid-template-columns:1fr minmax(0,1.3fr);gap:10px;align-items:center}#cvr .cvh h2{margin:0 2px}
+.rls small{text-align:center;font-size:13px;line-height:1.4}.rls .cvk{display:grid;justify-items:center;font-size:24px}.rls .cvk i{font-style:normal;font-size:13px;font-weight:600;line-height:1.3;color:var(--muted)}
+.cvg{grid-template-columns:30px minmax(0,1fr) auto;align-items:start}.cvg .cvb{margin-top:1px}.cvg>i{align-self:center}
+.cvt>div{display:grid;gap:4px;padding:10px 14px;border-top:1px solid var(--line)}.cvt span{font-weight:600}.cvt p{display:grid;grid-template-columns:6.6em minmax(0,1fr) 3em;gap:8px;align-items:center;margin:0}.cvt small{color:var(--muted);font-size:13px}.cvt b{text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+.cvr{display:flex;gap:2px;height:12px;border-radius:4px;overflow:hidden;background:var(--bg)}.cvr i{display:block;height:100%}
+/* 出處：英文很長，字小一點 */
+.cvhp .note{margin:0 0 10px}.cvhp .note.cvcr{margin:0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+/* 剖面：天線到點的地方，地、房子、樹、海 */
+.cvz{display:block;width:100%;height:auto;aspect-ratio:340/150;margin:0;border-radius:8px;background:#EAF2F7}.cvz text{font-size:10px;fill:#3B4A57}
+.cvz .g{fill:#CDBE9A}.cvz .w{fill:none;stroke:#2B8CC4;stroke-width:3}.cvz .t{fill:#3E8E5A}.cvz .h{fill:#8A8F98}.cvz .l{fill:none;stroke:#B42318;stroke-width:1.2;stroke-dasharray:4 3}.cvz .m{fill:none;stroke:#1B2430;stroke-width:2}
 /* 名單 */
 .rls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px}
-.rls span{display:grid;justify-items:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:14px;color:var(--muted)}
+.rls span{display:grid;justify-items:center;text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:14px;color:var(--muted)}
 .rls b{font-size:26px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}.rls .hi{border-color:var(--danger)}.rls .hi b{color:var(--danger)}
 .rlsec{margin-bottom:12px}.rlsec>summary{padding:13px 14px;font-weight:700;cursor:pointer}.rlsec[open]>summary{border-bottom:1px solid var(--line)}
 .rlsec .our:first-of-type{border-top:0}.rlh{margin:0;padding:8px 14px;border-bottom:1px solid var(--line)}.rlh b{font-weight:500;color:var(--muted);font-size:14px}
